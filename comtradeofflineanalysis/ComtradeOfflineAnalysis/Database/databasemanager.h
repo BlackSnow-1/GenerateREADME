@@ -18,12 +18,7 @@ public:
     bool initialize(const QString& dbPath = "fault_recorder.db");
     bool isInitialized() const { return m_initialized; }
 
-    // 控制参数设置表操作
-    bool createFaultRecorderConfigTable();
-    bool saveFaultRecorderConfig(const QVariantMap& config);
-    QVariantMap loadFaultRecorderConfig(int id = 1);
-    QList<QVariantMap> getAllFaultRecorderConfigs();
-    bool deleteFaultRecorderConfig(int id);
+
 
     bool createSystemParameterConfigTable();
     bool saveSystemParameterConfig(const QVariantMap& config);

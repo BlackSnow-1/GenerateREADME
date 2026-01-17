@@ -60,7 +60,8 @@ bool ConfigModel::saveSystemConfig()
             if (!configs.isEmpty()) {
                 m_systemConfig.id = configs.last()["id"].toInt();
             }
-        }       
+        }
+        qDebug() << "System configuration saved successfully";
     } else {
         qDebug() << "Failed to save system configuration";
     }

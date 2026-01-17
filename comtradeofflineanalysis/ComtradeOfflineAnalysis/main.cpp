@@ -35,11 +35,11 @@ int main(int argc, char *argv[])
     LoadLastOpenPath();
     g_SoftSetting.LoadSetting();
 
- 
+    // 初始化数据库
     if (!DatabaseManager::instance()->initialize()) {
         qDebug() << "Failed to initialize database!";
         QMessageBox::critical(nullptr, "错误", "数据库初始化失败，某些功能可能无法使用！");
-        
+
     } else {
         qDebug() << "Database initialized successfully";
     }
