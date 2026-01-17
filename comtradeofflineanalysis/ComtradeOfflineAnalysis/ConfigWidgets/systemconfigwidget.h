@@ -9,6 +9,8 @@
 #include <QGroupBox>
 #include <QLabel>
 
+class ConfigModel; 
+
 class SystemConfigWidget : public QWidget
 {
     Q_OBJECT
@@ -18,6 +20,12 @@ public:
 
 private:
     void setupUI();
+    void loadCurrentConfig();
+
+    // 槽函数
+    void onSaveClicked();
+    void onResetClicked();
+    void onLoadClicked();
 
     QLineEdit *m_configNameEdit;
     QSpinBox *m_abSegmentSamplingFreqSpin;
@@ -28,6 +36,9 @@ private:
 
     QPushButton *m_saveButton;
     QPushButton *m_resetButton;
+    QPushButton *m_loadButton;
+
+    ConfigModel *m_configModel = nullptr;
 };
 
 #endif // SYSTEMCONFIGWIDGET_H

@@ -18,10 +18,9 @@ void ConfigModel::setSystemConfig(const SystemConfigData& config)
         emit systemConfigChanged();
     }
 }
-
 bool ConfigModel::loadSystemConfig(int id)
 {
-    QVariantMap data = DatabaseManager::instance()->loadFaultRecorderConfig(id);
+    QVariantMap data = DatabaseManager::instance()->loadSystemParameterConfig(id);
 
     if (data.isEmpty()) {
         qDebug() << "Failed to load system config with id:" << id;
@@ -31,11 +30,11 @@ bool ConfigModel::loadSystemConfig(int id)
     SystemConfigData config;
     config.id = data["id"].toInt();
     config.configName = data["config_name"].toString();
-    config.abSegmentSamplingFreq = data["ab_segment_sampling_freq"].toInt();
-    config.aSectionRecordingTime = data["a_section_recording_time"].toInt();
-    config.bSectionRecordingTime = data["b_section_recording_time"].toInt();
-    config.steadyStateSamplingFreq = data["steady_state_sampling_freq"].toInt();
-    config.steadyStateRecordingTime = data["steady_state_recording_time"].toInt();
+    config.ABSegmentSamplingFrequency = data["ABSegmentSamplingFrequency"].toInt();
+    config.ASectionRecordingTime = data["ASectionRecordingTime"].toInt();
+    config.BSectionRecordingTime = data["BSectionRecordingTime"].toInt();
+    config.SteadyStateSamplingFrequency = data["SteadyStateSamplingFrequency"].toInt();
+    config.SteadyStateRecordingTime = data["SteadyStateRecordingTime"].toInt();
 
     setSystemConfig(config);
     return true;
@@ -46,22 +45,24 @@ bool ConfigModel::saveSystemConfig()
     QVariantMap data;
     data["id"] = m_systemConfig.id;
     data["config_name"] = m_systemConfig.configName;
-    data["ab_segment_sampling_freq"] = m_systemConfig.abSegmentSamplingFreq;
-    data["a_section_recording_time"] = m_systemConfig.aSectionRecordingTime;
-    data["b_section_recording_time"] = m_systemConfig.bSectionRecordingTime;
-    data["steady_state_sampling_freq"] = m_systemConfig.steadyStateSamplingFreq;
-    data["steady_state_recording_time"] = m_systemConfig.steadyStateRecordingTime;
+    data["ABSegmentSamplingFrequency"] = m_systemConfig.ABSegmentSamplingFrequency;
+    data["ASectionRecordingTime"] = m_systemConfig.ASectionRecordingTime;
+    data["BSectionRecordingTime"] = m_systemConfig.BSectionRecordingTime;
+    data["SteadyStateSamplingFrequency"] = m_systemConfig.SteadyStateSamplingFrequency;
+    data["SteadyStateRecordingTime"] = m_systemConfig.SteadyStateRecordingTime;
 
-    bool success = DatabaseManager::instance()->saveFaultRecorderConfig(data);
+    bool success = DatabaseManager::instance()->saveSystemParameterConfig(data);
 
     if (success) {
         // 更新ID（如果是新增配置）
         if (m_systemConfig.id <= 0) {
-            QList<QVariantMap> configs = DatabaseManager::instance()->getAllFaultRecorderConfigs();
+            QList<QVariantMap> configs = DatabaseManager::instance()->getAllSystemParameterConfigs();
             if (!configs.isEmpty()) {
                 m_systemConfig.id = configs.last()["id"].toInt();
             }
-        }
+        }       
+    } else {
+        qDebug() << "Failed to save system configuration";
     }
 
     return success;

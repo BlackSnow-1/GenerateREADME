@@ -34,6 +34,16 @@ int main(int argc, char *argv[])
     g_LastOpenPath =".";
     LoadLastOpenPath();
     g_SoftSetting.LoadSetting();
+
+ 
+    if (!DatabaseManager::instance()->initialize()) {
+        qDebug() << "Failed to initialize database!";
+        QMessageBox::critical(nullptr, "错误", "数据库初始化失败，某些功能可能无法使用！");
+        
+    } else {
+        qDebug() << "Database initialized successfully";
+    }
+
     QTranslator translator;
     if(g_SoftSetting.m_Language == SoftSetting::Chinese)
     {

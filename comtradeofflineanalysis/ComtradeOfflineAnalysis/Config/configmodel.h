@@ -9,21 +9,21 @@ struct SystemConfigData
 {
     int id = 1;
     QString configName = "默认配置";
-    int abSegmentSamplingFreq = 4000;    // AB段采样频率(Hz)
-    int aSectionRecordingTime = 1000;    // A段录波时间(ms)
-    int bSectionRecordingTime = 9000;    // B段录波时间(ms)
-    int steadyStateSamplingFreq = 200;   // 稳态采样频率(Hz)
-    int steadyStateRecordingTime = 1000; // 稳态录波时间(ms)
+    int ABSegmentSamplingFrequency = 12800;    // AB段采样频率(Hz)
+    int ASectionRecordingTime = 100;          // A段录波时间(ms)
+    int BSectionRecordingTime = 1000;         // B段录波时间(ms)
+    int SteadyStateSamplingFrequency = 12800; // 稳态采样频率(Hz)
+    int SteadyStateRecordingTime = 168;       // 稳态录波时间(h)
 
     bool operator==(const SystemConfigData& other) const
     {
         return id == other.id &&
                configName == other.configName &&
-               abSegmentSamplingFreq == other.abSegmentSamplingFreq &&
-               aSectionRecordingTime == other.aSectionRecordingTime &&
-               bSectionRecordingTime == other.bSectionRecordingTime &&
-               steadyStateSamplingFreq == other.steadyStateSamplingFreq &&
-               steadyStateRecordingTime == other.steadyStateRecordingTime;
+               ABSegmentSamplingFrequency == other.ABSegmentSamplingFrequency &&
+               ASectionRecordingTime == other.ASectionRecordingTime &&
+               BSectionRecordingTime == other.BSectionRecordingTime &&
+               SteadyStateSamplingFrequency == other.SteadyStateSamplingFrequency &&
+               SteadyStateRecordingTime == other.SteadyStateRecordingTime;
     }
 
     bool operator!=(const SystemConfigData& other) const

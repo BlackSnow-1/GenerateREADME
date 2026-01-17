@@ -25,6 +25,12 @@ public:
     QList<QVariantMap> getAllFaultRecorderConfigs();
     bool deleteFaultRecorderConfig(int id);
 
+    bool createSystemParameterConfigTable();
+    bool saveSystemParameterConfig(const QVariantMap& config);
+    QVariantMap loadSystemParameterConfig(int id = 1);
+    QList<QVariantMap> getAllSystemParameterConfigs();
+    bool deleteSystemParameterConfig(int id);
+
 private:
     explicit DatabaseManager(QObject *parent = nullptr);
     static DatabaseManager* m_instance;
