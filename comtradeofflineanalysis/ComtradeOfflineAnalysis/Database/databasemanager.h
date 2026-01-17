@@ -18,6 +18,12 @@ public:
     bool initialize(const QString& dbPath = "fault_recorder.db");
     bool isInitialized() const { return m_initialized; }
 
+    // Kafka配置表操作
+    bool createKafkaConfigTable();
+    bool saveKafkaConfig(const QVariantMap& config);
+    QVariantMap loadKafkaConfig(int id = 1);
+    QList<QVariantMap> getAllKafkaConfigs();
+    bool deleteKafkaConfig(int id);
 
 
     bool createSystemParameterConfigTable();

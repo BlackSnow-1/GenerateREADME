@@ -1,14 +1,157 @@
 #include "configmainwindow.h"
 #include "systemconfigwidget.h"
-#include <QTabWidget>
-#include <QVBoxLayout>
-#include <QMenuBar>
-#include <QToolBar>
-#include <QStatusBar>
+#include "../Config/configmodel.h"
 #include <QDebug>
 
+
+NetworkConfigWidget::NetworkConfigWidget(QWidget *parent)
+    : QWidget(parent)
+{
+    m_configModel = new ConfigModel(this);
+    setupUI();
+    loadCurrentConfig();
+}
+
+void NetworkConfigWidget::setupUI()
+{
+    QVBoxLayout *mainLayout = new QVBoxLayout(this);
+    mainLayout->setContentsMargins(10, 10, 10, 10);
+    mainLayout->setSpacing(10);
+
+    // Kafka服务器配置组
+    QGroupBox *kafkaGroup = new QGroupBox("Kafka服务器配置", this);
+    QFormLayout *kafkaLayout = new QFormLayout(kafkaGroup);
+    kafkaLayout->setSpacing(8);
+
+    m_configNameEdit = new QLineEdit(this);
+    m_configNameEdit->setPlaceholderText("请输入配置名称");
+    m_configNameEdit->setText("默认Kafka配置");
+    kafkaLayout->addRow("配置名称:", m_configNameEdit);
+
+    m_urlEdit = new QLineEdit(this);
+    m_urlEdit->setPlaceholderText("例如: 192.168.1.1:9094");
+    m_urlEdit->setText("192.168.1.1:9094");
+    kafkaLayout->addRow("Kafka服务器地址:", m_urlEdit);
+
+    // 添加格式说明
+    QLabel *hintLabel = new QLabel("格式: IP地址:端口号 (例如: 192.168.1.1:9094)", this);
+    hintLabel->setStyleSheet("color: #666; font-size: 12px;");
+    kafkaLayout->addRow("", hintLabel);
+
+    // 按钮组
+    QWidget *buttonWidget = new QWidget(this);
+    QHBoxLayout *buttonLayout = new QHBoxLayout(buttonWidget);
+    buttonLayout->setContentsMargins(0, 10, 0, 0);
+
+    m_saveButton = new QPushButton("保存", this);
+    m_resetButton = new QPushButton("重置", this);
+    m_loadButton = new QPushButton("加载", this);
+    buttonLayout->addStretch();
+    buttonLayout->addWidget(m_loadButton);
+    buttonLayout->addWidget(m_resetButton);
+    buttonLayout->addWidget(m_saveButton);
+
+    // 连接槽函数
+    connect(m_saveButton, &QPushButton::clicked, this, &NetworkConfigWidget::onSaveClicked);
+    connect(m_resetButton, &QPushButton::clicked, this, &NetworkConfigWidget::onResetClicked);
+    connect(m_loadButton, &QPushButton::clicked, this, &NetworkConfigWidget::onLoadClicked);
+
+    // 添加到主布局
+    mainLayout->addWidget(kafkaGroup);
+    mainLayout->addWidget(buttonWidget);
+    mainLayout->addStretch();
+}
+
+void NetworkConfigWidget::onSaveClicked()
+{
+    KafkaConfigData config;
+    config.configName = m_configNameEdit->text().trimmed();
+    if (config.configName.isEmpty()) {
+        config.configName = "默认Kafka配置";
+        m_configNameEdit->setText(config.configName);
+    }
+
+    config.URL = m_urlEdit->text().trimmed();
+    if (config.URL.isEmpty()) {
+        QMessageBox::warning(this, "警告", "Kafka服务器地址不能为空！");
+        m_urlEdit->setFocus();
+        return;
+    }
+
+    // 验证URL格式
+    if (!isValidUrl(config.URL)) {
+        QMessageBox::warning(this, "警告", "Kafka服务器地址格式不正确！\n格式应为: IP地址:端口号 (例如: 192.168.1.1:9094)");
+        m_urlEdit->setFocus();
+        return;
+    }
+
+    // 使用当前配置的ID
+    config.id = m_configModel->kafkaConfig().id;
+
+    m_configModel->setKafkaConfig(config);
+
+    if (m_configModel->saveKafkaConfig()) {
+        QMessageBox::information(this, "提示", "Kafka配置保存成功！");
+        qDebug() << "Kafka configuration saved successfully";
+    } else {
+        QMessageBox::warning(this, "警告", "Kafka配置保存失败！");
+        qDebug() << "Failed to save Kafka configuration";
+    }
+}
+
+void NetworkConfigWidget::onResetClicked()
+{
+    int result = QMessageBox::question(this, "确认", "确定要重置为默认值吗？",
+                                      QMessageBox::Yes | QMessageBox::No);
+
+    if (result == QMessageBox::Yes) {
+        m_configNameEdit->setText("默认Kafka配置");
+        m_urlEdit->setText("192.168.1.1:9094");
+        qDebug() << "Kafka configuration reset to defaults";
+    }
+}
+
+void NetworkConfigWidget::onLoadClicked()
+{
+    if (m_configModel->loadKafkaConfig(1)) { // 加载ID为1的配置
+        KafkaConfigData config = m_configModel->kafkaConfig();
+
+        m_configNameEdit->setText(config.configName);
+        m_urlEdit->setText(config.URL);
+
+        QMessageBox::information(this, "提示", "Kafka配置加载成功！");
+        qDebug() << "Kafka configuration loaded successfully";
+    } else {
+        QMessageBox::warning(this, "警告", "Kafka配置加载失败！");
+        qDebug() << "Failed to load Kafka configuration";
+    }
+}
+
+void NetworkConfigWidget::loadCurrentConfig()
+{
+    // 尝试加载配置
+    if (m_configModel->loadKafkaConfig(1)) {
+        KafkaConfigData config = m_configModel->kafkaConfig();
+
+        m_configNameEdit->setText(config.configName);
+        m_urlEdit->setText(config.URL);
+
+        qDebug() << "Current Kafka configuration loaded";
+    } else {
+        qDebug() << "Using default Kafka configuration values";
+    }
+}
+
+bool NetworkConfigWidget::isValidUrl(const QString& url)
+{
+    // 简单的URL格式验证：IP:端口
+    QRegExp urlRegex("^\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}:\\d{1,5}$");
+    return urlRegex.exactMatch(url);
+}
+
+// ConfigMainWindow 实现
 ConfigMainWindow::ConfigMainWindow(QWidget *parent)
-    : QWidget(parent)  // 注意：改为继承自QWidget
+    : QWidget(parent)
 {
     qDebug() << "ConfigMainWindow constructor started";
     setupUI();
@@ -29,18 +172,15 @@ void ConfigMainWindow::setupUI()
     m_tabWidget->setTabPosition(QTabWidget::North);
 
     // 创建系统参数配置页面
-    qDebug() << "Creating SystemConfigWidget...";
+
     m_systemConfigWidget = new SystemConfigWidget(this);
     m_tabWidget->addTab(m_systemConfigWidget, "系统参数配置");
 
-    // 添加其他配置标签页
-    QWidget *networkTab = new QWidget();
-    QLabel *networkLabel = new QLabel("网络连接配置（开发中...）", networkTab);
-    QVBoxLayout *networkLayout = new QVBoxLayout(networkTab);
-    networkLayout->addWidget(networkLabel);
-    networkLayout->addStretch();
-    m_tabWidget->addTab(networkTab, "网络连接配置");
+    // 创建网络连接配置页面
+    NetworkConfigWidget *networkConfigWidget = new NetworkConfigWidget(this);
+    m_tabWidget->addTab(networkConfigWidget, "网络连接配置");
 
+    // 添加其他配置标签页（开发中...）
     QWidget *voltageTab = new QWidget();
     QLabel *voltageLabel = new QLabel("电压模拟量通道配置（开发中...）", voltageTab);
     QVBoxLayout *voltageLayout = new QVBoxLayout(voltageTab);
@@ -50,8 +190,6 @@ void ConfigMainWindow::setupUI()
 
     // 添加到主布局
     mainLayout->addWidget(m_tabWidget);
-
-    // 不需要设置中央部件，因为现在是QWidget
 
     qDebug() << "ConfigMainWindow UI setup completed";
 }

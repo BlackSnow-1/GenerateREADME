@@ -1,12 +1,49 @@
 #ifndef CONFIGMAINWINDOW_H
 #define CONFIGMAINWINDOW_H
 
-#include <QWidget>  // 改为QWidget
+#include <QWidget>
 #include <QTabWidget>
+#include <QVBoxLayout>
+#include <QHBoxLayout>
+#include <QFormLayout>
+#include <QLineEdit>
+#include <QPushButton>
+#include <QGroupBox>
+#include <QLabel>
+#include <QMessageBox>
+#include <QRegExp>
 
 class SystemConfigWidget;
+class ConfigModel;
 
-class ConfigMainWindow : public QWidget  // 改为继承QWidget
+// 网络连接配置界面类
+class NetworkConfigWidget : public QWidget
+{
+    Q_OBJECT
+
+public:
+    explicit NetworkConfigWidget(QWidget *parent = nullptr);
+
+private:
+    void setupUI();
+    void loadCurrentConfig();
+    bool isValidUrl(const QString& url);
+
+private slots:
+    void onSaveClicked();
+    void onResetClicked();
+    void onLoadClicked();
+
+private:
+    QLineEdit *m_configNameEdit = nullptr;
+    QLineEdit *m_urlEdit = nullptr;
+    QPushButton *m_saveButton = nullptr;
+    QPushButton *m_resetButton = nullptr;
+    QPushButton *m_loadButton = nullptr;
+    ConfigModel *m_configModel = nullptr;
+};
+
+class ConfigMainWindow : public QWidget
 {
     Q_OBJECT
 
@@ -16,7 +53,7 @@ public:
 private:
     void setupUI();
 
-    QTabWidget *m_tabWidget;
+    QTabWidget *m_tabWidget = nullptr;
     SystemConfigWidget *m_systemConfigWidget = nullptr;
 };
 

@@ -51,7 +51,8 @@ bool DatabaseManager::initialize(const QString& dbPath)
     }
 
     // 创建表
-    if (createSystemParameterConfigTable()) {
+    if (createSystemParameterConfigTable()&&
+            createKafkaConfigTable()) {
         m_initialized = true;
         return true;
     }
@@ -196,3 +197,113 @@ bool DatabaseManager::deleteSystemParameterConfig(int id)
     return query.exec();
 }
 
+bool DatabaseManager::createKafkaConfigTable()
+{
+    QString sql = R"(
+        CREATE TABLE IF NOT EXISTS KafkaConfigTable (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            config_name VARCHAR(100) NOT NULL DEFAULT '默认Kafka配置',
+            URL TEXT NOT NULL DEFAULT '192.168.1.1:9094',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    )";
+
+    QSqlQuery query(m_database);
+    if (!query.exec(sql)) {
+        qDebug() << "Create KafkaConfigTable failed:" << query.lastError().text();
+        return false;
+    }
+
+    // 检查是否有数据，如果没有则插入默认配置
+    query.exec("SELECT COUNT(*) FROM KafkaConfigTable");
+    if (query.next() && query.value(0).toInt() == 0) {
+        QVariantMap defaultConfig;
+        defaultConfig["config_name"] = "默认Kafka配置";
+        defaultConfig["URL"] = "192.168.1.1:9094";
+
+        if (!saveKafkaConfig(defaultConfig)) {
+            qDebug() << "Failed to insert default Kafka configuration";
+            return false;
+        }
+        qDebug() << "Inserted default Kafka configuration";
+    }
+
+    return true;
+}
+
+bool DatabaseManager::saveKafkaConfig(const QVariantMap& config)
+{
+    QSqlQuery query(m_database);
+
+    if (config.contains("id") && config["id"].toInt() > 0) {
+        // 更新
+        query.prepare(R"(
+            UPDATE KafkaConfigTable SET
+                config_name = :config_name,
+                URL = :URL
+            WHERE id = :id
+        )");
+        query.bindValue(":id", config["id"]);
+    } else {
+        // 插入
+        query.prepare(R"(
+            INSERT INTO KafkaConfigTable
+            (config_name, URL)
+            VALUES (:config_name, :URL)
+        )");
+    }
+
+    query.bindValue(":config_name", config["config_name"]);
+    query.bindValue(":URL", config["URL"]);
+
+    bool success = query.exec();
+    if (!success) {
+        qDebug() << "Save Kafka config failed:" << query.lastError().text();
+    }
+    return success;
+}
+
+QVariantMap DatabaseManager::loadKafkaConfig(int id)
+{
+    QSqlQuery query(m_database);
+    query.prepare("SELECT * FROM KafkaConfigTable WHERE id = :id");
+    query.bindValue(":id", id);
+
+    QVariantMap config;
+    if (query.exec() && query.next()) {
+        config["id"] = query.value("id");
+        config["config_name"] = query.value("config_name");
+        config["URL"] = query.value("URL");
+        config["created_at"] = query.value("created_at");
+    } else {
+        qDebug() << "Load Kafka config failed:" << query.lastError().text();
+    }
+
+    return config;
+}
+
+QList<QVariantMap> DatabaseManager::getAllKafkaConfigs()
+{
+    QList<QVariantMap> configs;
+    QSqlQuery query(m_database);
+    query.exec("SELECT * FROM KafkaConfigTable ORDER BY id");
+
+    while (query.next()) {
+        QVariantMap config;
+        config["id"] = query.value("id");
+        config["config_name"] = query.value("config_name");
+        config["URL"] = query.value("URL");
+        config["created_at"] = query.value("created_at");
+        configs.append(config);
+    }
+
+    return configs;
+}
+
+bool DatabaseManager::deleteKafkaConfig(int id)
+{
+    QSqlQuery query(m_database);
+    query.prepare("DELETE FROM KafkaConfigTable WHERE id = :id");
+    query.bindValue(":id", id);
+    return query.exec();
+}

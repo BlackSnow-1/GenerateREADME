@@ -18,6 +18,18 @@ void ConfigModel::setSystemConfig(const SystemConfigData& config)
         emit systemConfigChanged();
     }
 }
+KafkaConfigData ConfigModel::kafkaConfig() const
+{
+    return m_kafkaConfig;
+}
+
+void ConfigModel::setKafkaConfig(const KafkaConfigData& config)
+{
+    if (m_kafkaConfig != config) {
+        m_kafkaConfig = config;
+        emit kafkaConfigChanged();
+    }
+}
 bool ConfigModel::loadSystemConfig(int id)
 {
     QVariantMap data = DatabaseManager::instance()->loadSystemParameterConfig(id);
@@ -64,6 +76,49 @@ bool ConfigModel::saveSystemConfig()
         qDebug() << "System configuration saved successfully";
     } else {
         qDebug() << "Failed to save system configuration";
+    }
+
+    return success;
+}
+
+bool ConfigModel::loadKafkaConfig(int id)
+{
+    QVariantMap data = DatabaseManager::instance()->loadKafkaConfig(id);
+
+    if (data.isEmpty()) {
+        qDebug() << "Failed to load Kafka config with id:" << id;
+        return false;
+    }
+
+    KafkaConfigData config;
+    config.id = data["id"].toInt();
+    config.configName = data["config_name"].toString();
+    config.URL = data["URL"].toString();
+
+    setKafkaConfig(config);
+    return true;
+}
+
+bool ConfigModel::saveKafkaConfig()
+{
+    QVariantMap data;
+    data["id"] = m_kafkaConfig.id;
+    data["config_name"] = m_kafkaConfig.configName;
+    data["URL"] = m_kafkaConfig.URL;
+
+    bool success = DatabaseManager::instance()->saveKafkaConfig(data);
+
+    if (success) {
+        // 更新ID（如果是新增配置）
+        if (m_kafkaConfig.id <= 0) {
+            QList<QVariantMap> configs = DatabaseManager::instance()->getAllKafkaConfigs();
+            if (!configs.isEmpty()) {
+                m_kafkaConfig.id = configs.last()["id"].toInt();
+            }
+        }
+        qDebug() << "Kafka configuration saved successfully";
+    } else {
+        qDebug() << "Failed to save Kafka configuration";
     }
 
     return success;
