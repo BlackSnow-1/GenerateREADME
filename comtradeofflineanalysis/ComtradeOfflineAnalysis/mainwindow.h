@@ -98,6 +98,8 @@ private:
     void setupUI();
     void SetMenu();
     void setupConfigMenu();
+    void SaveRecentFiles();
+    void LoadRecentFiles();
     bool CheckComtradeFile(ComtradeData *pComtradeData,QString cfgpath,QString datapath);
     struct errunit ReadCFG(ComtradeData *pComtradeData,const QString &path);//读取CFG
 

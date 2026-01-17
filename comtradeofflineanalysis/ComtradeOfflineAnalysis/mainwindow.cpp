@@ -30,6 +30,7 @@ MainWindow::MainWindow(QWidget *parent) :
   m_configSubWindow(nullptr)
 {
     ui->setupUi(this);
+    LoadRecentFiles();
     setupUI();
     connect(ui->actionAbout, SIGNAL(triggered()), this, SLOT(slotAbout()));
 
@@ -51,13 +52,14 @@ void MainWindow::setupUI()
     m_tabWidget->setTabPosition(QTabWidget::North);
     m_tabWidget->setTabShape(QTabWidget::Rounded);
 
-    // 创建波形显示页面（使用QMdiArea）
+    // 创建波形显示页面 - 使用原来的 ui->mdiArea
     QWidget *waveTab = new QWidget();
     QVBoxLayout *waveLayout = new QVBoxLayout(waveTab);
     waveLayout->setContentsMargins(0, 0, 0, 0);
     waveLayout->setSpacing(0);
-
-    m_waveMdiArea = new QMdiArea(waveTab);
+   
+    m_waveMdiArea = ui->mdiArea;  // 将指针指向UI中已有的mdiArea
+    m_waveMdiArea->setParent(waveTab);  // 修改父对象到waveTab
     m_waveMdiArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     m_waveMdiArea->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     m_waveMdiArea->setViewMode(QMdiArea::TabbedView);
@@ -82,11 +84,7 @@ void MainWindow::setupUI()
     // 设置中心部件
     setCentralWidget(centralWidget);
 
-    // 设置菜单（原逻辑）
-    QSettings settings("lastOpen.ini",QSettings::IniFormat);
-    settings.beginGroup("SoftSet");
-    m_LastOpenList = settings.allKeys();
-    settings.endGroup();
+
     SetMenu();
 }
 void MainWindow::onTabChanged(int index)
@@ -143,25 +141,59 @@ bool isFileExists_fopen(QString name)
 void MainWindow::SetMenu()
 {
     ui->menuFile_F->clear();
-    QAction *pAction = new QAction(QIcon(QPixmap(":res/Icon/Open.ico")),tr("Open File"));
+    QAction *pAction = new QAction(QIcon(QPixmap(":res/Icon/Open.ico")), tr("Open File"));
     ui->menuFile_F->addAction(pAction);
-    connect(pAction,SIGNAL(triggered()),this,SLOT(slotOpenFile()));
+    connect(pAction, SIGNAL(triggered()), this, SLOT(slotOpenFile()));
 
     ui->menuFile_F->addSeparator();
 
-    for(int i = m_LastOpenList.size()-1;i>=0;i--)
+    // 显示最近文件列表
+    for(int i = 0; i < m_LastOpenList.size(); i++)
     {
-        QAction *pA = new QAction(QIcon(QPixmap(":res/Icon/File.ico")),m_LastOpenList[i]);
-        pA->setObjectName(m_LastOpenList[i]);
-        connect(pA,SIGNAL(triggered()),this,SLOT(slotOpenLast()));
+        QString filePath = m_LastOpenList[i];
+        QFileInfo fileInfo(filePath);
+
+        if(!fileInfo.exists())
+            continue;
+
+        QString fileName = fileInfo.fileName();
+        QString dirPath = fileInfo.absolutePath();
+
+        // 简化路径显示
+        QString displayPath;
+        if(dirPath.length() > 30)
+        {
+            // 显示最后两级目录
+            QStringList parts = dirPath.split('/');
+            if(parts.size() >= 2)
+            {
+                displayPath = ".../" + parts[parts.size()-2] + "/" + parts[parts.size()-1];
+            }
+            else
+            {
+                displayPath = dirPath;
+            }
+        }
+        else
+        {
+            displayPath = dirPath;
+        }
+
+        QString menuText = QString("%1 - %2").arg(fileName).arg(displayPath);
+
+        QAction *pA = new QAction(QIcon(QPixmap(":res/Icon/File.ico")), menuText);
+        pA->setData(filePath);  // 存储完整路径
+        connect(pA, SIGNAL(triggered()), this, SLOT(slotOpenLast()));
         ui->menuFile_F->addAction(pA);
     }
-    if(m_LastOpenList.size() !=0)
+
+    if(m_LastOpenList.size() != 0)
         ui->menuFile_F->addSeparator();
-    QAction *pSet = new QAction(QIcon(QPixmap(":res/Icon/Setting.ico")),tr("Options"));
-    connect(pSet,SIGNAL(triggered()),this,SLOT(slotOptions()));
-    QAction *pESC = new QAction(QIcon(QPixmap(":res/Icon/Exit.ico")),tr("Exit"));
-    connect(pESC,SIGNAL(triggered()),this,SLOT(slotESC()));
+
+    QAction *pSet = new QAction(QIcon(QPixmap(":res/Icon/Setting.ico")), tr("Options"));
+    connect(pSet, SIGNAL(triggered()), this, SLOT(slotOptions()));
+    QAction *pESC = new QAction(QIcon(QPixmap(":res/Icon/Exit.ico")), tr("Exit"));
+    connect(pESC, SIGNAL(triggered()), this, SLOT(slotESC()));
     ui->menuFile_F->addAction(pSet);
     ui->menuFile_F->addAction(pESC);
 }
@@ -241,17 +273,38 @@ void MainWindow::onConfigActionTriggered()
 }
 void MainWindow::slotOpenLast()
 {
-    QObject *pSender = sender();
-    QString strPath = pSender->objectName();
-    QFileInfo fileInfo(strPath);
-    QString absolutePath = fileInfo.absoluteFilePath();
+    QAction *action = qobject_cast<QAction*>(sender());
+    if(!action)
+        return;
 
-    qDebug() << "slotOpenLast - Original path:" << strPath;
-    qDebug() << "slotOpenLast - Absolute path:" << absolutePath;
+    QString strPath = action->data().toString();
+    if(strPath.isEmpty())
+        return;
+
+    QFileInfo fileInfo(strPath);
+    if(!fileInfo.exists())
+    {
+        // 文件不存在，从列表中移除
+        for(int i = 0; i < m_LastOpenList.size(); i++)
+        {
+            if(m_LastOpenList[i] == strPath)
+            {
+                m_LastOpenList.removeAt(i);
+                SaveRecentFiles();
+                SetMenu();
+                break;
+            }
+        }
+
+        QMessageBox::warning(this, tr("Error"), tr("File does not exist: %1").arg(strPath));
+        return;
+    }
+
+    QString absolutePath = fileInfo.absoluteFilePath();
+    qDebug() << "Opening file:" << absolutePath;
 
     QString strFilename = absolutePath.left(absolutePath.size()-4);
-    QString str = strPath.left(strPath.size()-4);
-    SetMdiArea(str);
+    SetMdiArea(strFilename);
 }
 void MainWindow::slotOptions()
 {
@@ -268,43 +321,103 @@ void MainWindow::slotESC()
 #include"Dialog/hadlg.h"
 void MainWindow::slotOpenFile()
 {
-    QString path=QFileDialog::getOpenFileName(this,tr("Select cfg"),g_LastOpenPath,"*.cfg");
+    QString path = QFileDialog::getOpenFileName(this, tr("Select cfg"), g_LastOpenPath, "*.cfg");
     if(path.isEmpty())
         return;
-    QString strFilename = path.left(path.size()-4);
-    int index = path.lastIndexOf(QRegExp("/"));
-    if(index == -1)
-        index = path.lastIndexOf(QRegExp("\\"));
-    if(index != -1)
-    {
-        g_LastOpenPath =  path.left(index);
-        SaveLastOpenPath();
-    }
 
-//    qDebug()<<strFilename;
+    // 确保使用绝对路径
+    QFileInfo fileInfo(path);
+    QString absolutePath = fileInfo.absoluteFilePath();
+
+    // 更新最后打开的目录
+    QFileInfo dirInfo(absolutePath);
+    g_LastOpenPath = dirInfo.absolutePath();
+    SaveLastOpenPath();
+
+    QString strFilename = absolutePath.left(absolutePath.size()-4);
     SetMdiArea(strFilename);
-    QFileInfo newFileInfo(path);
-    QString newAbsolutePath = newFileInfo.absoluteFilePath();
 
+    // 添加到最近文件列表（确保是绝对路径）
+    QString pathToStore = absolutePath;
+
+    // 检查是否已存在，如果存在则移到最前面
+    int existingIndex = -1;
     for(int i = 0; i < m_LastOpenList.size(); i++)
     {
         QFileInfo existingInfo(m_LastOpenList[i]);
-        if(existingInfo.absoluteFilePath().compare(newAbsolutePath) == 0)
-            return;
+        if(existingInfo.absoluteFilePath().compare(absolutePath, Qt::CaseInsensitive) == 0)
+        {
+            existingIndex = i;
+            break;
+        }
     }
-     m_LastOpenList.push_back(path);
-    if(m_LastOpenList.size()>7)
-        m_LastOpenList.pop_front();
-    QSettings settings("lastOpen.ini",QSettings::IniFormat);
-    settings.clear();
-    settings.beginGroup("SoftSet");
-    for(int i = 0;i<m_LastOpenList.size();i++)
+
+    if(existingIndex >= 0)
     {
-        settings.setValue(m_LastOpenList[i],0);
+        // 移除已存在的项，重新添加到开头
+        m_LastOpenList.removeAt(existingIndex);
+    }
+
+    // 添加到列表开头（最新）
+    m_LastOpenList.prepend(pathToStore);
+
+    // 限制列表大小
+    while(m_LastOpenList.size() > 7)
+    {
+        m_LastOpenList.removeLast();
+    }
+
+    // 保存到 QSettings
+    SaveRecentFiles();
+
+    SetMenu();
+}
+
+// 新增函数：保存最近文件列表
+void MainWindow::SaveRecentFiles()
+{
+    QSettings settings("lastOpen.ini", QSettings::IniFormat);
+    settings.beginGroup("RecentFiles");
+    settings.remove(""); // 清除旧的
+
+    for(int i = 0; i < m_LastOpenList.size(); i++)
+    {
+        // 使用固定键名，避免路径作为键名的问题
+        QString key = QString("%1").arg(i, 2, 10, QChar('0')); // 两位数字，如 00, 01, 02
+        settings.setValue(key, m_LastOpenList[i]);
     }
     settings.endGroup();
-    SetMenu();
+}
 
+//加载最近文件列表
+void MainWindow::LoadRecentFiles()
+{
+    QSettings settings("lastOpen.ini", QSettings::IniFormat);
+    settings.beginGroup("RecentFiles");
+
+    m_LastOpenList.clear();
+
+    // 按顺序加载，最多7个
+    for(int i = 0; i < 7; i++)
+    {
+        QString key = QString("%1").arg(i, 2, 10, QChar('0'));
+        if(settings.contains(key))
+        {
+            QString filePath = settings.value(key).toString();
+
+            // 验证文件是否存在
+            if(!filePath.isEmpty())
+            {
+                QFileInfo fileInfo(filePath);
+                if(fileInfo.exists() && fileInfo.isFile())
+                {
+                    m_LastOpenList.append(filePath);
+                }
+            }
+        }
+    }
+
+    settings.endGroup();
 }
 
 void MainWindow::keyPressEvent(QKeyEvent *e)
@@ -318,24 +431,27 @@ int MainWindow::SetMdiArea(QString &strFileName)
     // 确保切换到波形页面
     m_tabWidget->setCurrentIndex(0);
 
-    // 使用 m_waveMdiArea 替代 ui->mdiArea
+    // 使用 m_waveMdiArea（现在就是原来的 ui->mdiArea）
     QStringList deleteList;
-    for(int i = 0;i<gFileList.size();i++)
+    for(int i = 0; i < gFileList.size(); i++)
     {
         bool del = true;
         foreach (QMdiSubWindow *window, m_waveMdiArea->subWindowList())
         {
             FileWindow *mdiChild = qobject_cast<FileWindow *>(window->widget());
-            if(mdiChild->m_strFileName.compare(gFileList[i].m_FileName) == 0)
+            // 添加空指针检查
+            if(mdiChild && mdiChild->m_strFileName.compare(gFileList[i].m_FileName) == 0)
                 del = false;
         }
         if(del)
             deleteList.push_back(gFileList[i].m_FileName);
     }
 
-    for(int i = 0;i<deleteList.size();i++)
+
+    // 清理不再使用的文件数据
+    for(int i = 0; i < deleteList.size(); i++)
     {
-        for(int j = 0;j<gFileList.size();j++)
+        for(int j = 0; j < gFileList.size(); j++)
         {
             if(gFileList[j].m_FileName.compare(deleteList[i]) == 0)
             {
@@ -347,11 +463,12 @@ int MainWindow::SetMdiArea(QString &strFileName)
     }
     deleteList.clear();
 
-    bool bNew= true;
+    // 检查是否已打开
+    bool bNew = true;
     foreach (QMdiSubWindow *window, m_waveMdiArea->subWindowList())
     {
         FileWindow *mdiChild = qobject_cast<FileWindow *>(window->widget());
-        if(mdiChild->m_strFileName.compare(strFileName) == 0)
+        if(mdiChild && mdiChild->m_strFileName.compare(strFileName) == 0)
         {
             bNew = false;
             m_waveMdiArea->setActiveSubWindow(window);
