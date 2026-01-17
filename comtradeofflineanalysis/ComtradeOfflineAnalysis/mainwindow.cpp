@@ -31,33 +31,8 @@ MainWindow::MainWindow(QWidget *parent) :
 {
     ui->setupUi(this);
     setupUI();
-
-
     connect(ui->actionAbout, SIGNAL(triggered()), this, SLOT(slotAbout()));
 
-
-//    ui->mdiArea->setTabShape(QTabWidget::Rounded);   // 设置table标签样式
-//    ui->mdiArea->setTabsClosable(true);              // 设置table标签没有关闭按钮图标
-//    ui->mdiArea->setViewMode(QMdiArea::TabbedView);  // 设置table模式
-//    ui->mdiArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
-//    ui->mdiArea->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
-//    ui->mdiArea->setBackground(Qt::NoBrush);
-//    ui->mdiArea->setStyleSheet("QMdiArea{border-image: url(./image/bkgnd.png);}");
-
-////    if (!DatabaseManager::instance()->isInitialized()) {
-////        if (!DatabaseManager::instance()->initialize()) {
-////            qDebug() << "Failed to initialize database";
-////            QMessageBox::warning(this, "警告", "数据库初始化失败，配置功能可能无法使用");
-////        }
-////    }
-
-//    QSettings settings("lastOpen.ini",QSettings::IniFormat);
-//    settings.beginGroup("SoftSet");
-//    m_LastOpenList = settings.allKeys();
-//    settings.endGroup();
-//    SetMenu();
-//    setupConfigMenu();
-//    connect(ui->actionAbout,SIGNAL(triggered()),this,SLOT(slotAbout()));
 }
 void MainWindow::setupUI()
 {
@@ -263,83 +238,7 @@ void MainWindow::onConfigActionTriggered()
         qDebug() << "Unknown exception creating config window";
         QMessageBox::critical(this, "错误", "创建配置窗口时出现未知错误");
     }
-}/*
-void MainWindow::onConfigActionTriggered()
-{
-    qDebug() << "=== Config menu clicked ===";
-    qDebug() << "m_configWindow:" << m_configWindow;
-    qDebug() << "m_configSubWindow:" << m_configSubWindow;
-
-    // 如果配置窗口已存在，则激活
-    if (m_configWindow) {
-        qDebug() << "Config window already exists";
-        if (m_configSubWindow) {
-            qDebug() << "Activating existing subwindow";
-            ui->mdiArea->setActiveSubWindow(m_configSubWindow);
-        }
-        return;
-    }
-
-    qDebug() << "Creating new ConfigMainWindow...";
-
-    try {
-        // 创建配置窗口
-        m_configWindow = new ConfigMainWindow();
-        qDebug() << "ConfigMainWindow created";
-
-        m_configSubWindow = ui->mdiArea->addSubWindow(m_configWindow);
-        qDebug() << "Subwindow added to MDI area";
-
-        m_configSubWindow->setWindowTitle(tr("故障录波参数配置"));
-        m_configSubWindow->setWindowIcon(QIcon(":/res/Icon/Setting.ico"));
-        m_configSubWindow->setAttribute(Qt::WA_DeleteOnClose, false);
-        m_configSubWindow->resize(800, 600);
-        m_configSubWindow->show();
-
-        qDebug() << "Config window shown";
-
-        // 窗口关闭时清理
-        connect(m_configSubWindow, &QMdiSubWindow::destroyed, this, [this]() {
-            qDebug() << "Config subwindow destroyed";
-            m_configWindow = nullptr;
-            m_configSubWindow = nullptr;
-        });
-
-        qDebug() << "=== Config window setup complete ===";
-    } catch (const std::exception& e) {
-        qDebug() << "Exception creating config window:" << e.what();
-        QMessageBox::critical(this, "错误", QString("创建配置窗口时出错: %1").arg(e.what()));
-    } catch (...) {
-        qDebug() << "Unknown exception creating config window";
-        QMessageBox::critical(this, "错误", "创建配置窗口时出现未知错误");
-    }
-}*/
-/*
-void MainWindow::onConfigActionTriggered()
-{
-    // 如果配置窗口已存在，则激活
-    if (m_configWindow) {
-        if (m_configSubWindow) {
-            ui->mdiArea->setActiveSubWindow(m_configSubWindow);
-        }
-        return;
-    }
-
-    // 创建配置窗口
-    m_configWindow = new ConfigMainWindow();
-    m_configSubWindow = ui->mdiArea->addSubWindow(m_configWindow);
-    m_configSubWindow->setWindowTitle(tr("故障录波参数配置"));
-    m_configSubWindow->setWindowIcon(QIcon(":/res/Icon/Setting.ico"));
-    m_configSubWindow->setAttribute(Qt::WA_DeleteOnClose, false);
-    m_configSubWindow->resize(1000, 700);
-    m_configSubWindow->show();
-
-    // 窗口关闭时清理
-    connect(m_configSubWindow, &QMdiSubWindow::destroyed, this, [this]() {
-        m_configWindow = nullptr;
-        m_configSubWindow = nullptr;
-    });
-}*/
+}
 void MainWindow::slotOpenLast()
 {
     QObject *pSender = sender();
@@ -525,109 +424,7 @@ int MainWindow::SetMdiArea(QString &strFileName)
 
     return 1;
 }
-//int MainWindow::SetMdiArea(QString &strFileName)
-//{
-//    QStringList deleteList;
-//    for(int i = 0;i<gFileList.size();i++)
-//    {
-//        bool del = true;
-//        foreach (QMdiSubWindow *window, ui->mdiArea->subWindowList())
-//        {
-//            FileWindow *mdiChild = qobject_cast<FileWindow *>(window->widget());
-//            if(mdiChild && mdiChild->m_strFileName.compare(gFileList[i].m_FileName) == 0)
-//                del = false;
-//                break;
-//        }
-//        if(del)
-//            deleteList.push_back(gFileList[i].m_FileName);
-//    }
-//    for(int i = 0;i<deleteList.size();i++)
-//    {
-//        for(int j = 0;j<gFileList.size();j++)
-//        {
-//            if(gFileList[j].m_FileName.compare(deleteList[i]) == 0)
-//            {
-//                gFileList[j].FreeData();
-//                gFileList.removeAt(j);
-//                break;
-//            }
-//        }
-//    }
-//    deleteList.clear();
-//    bool bNew= true;
-//    foreach (QMdiSubWindow *window, ui->mdiArea->subWindowList())
-//    {
-//        FileWindow *mdiChild = qobject_cast<FileWindow *>(window->widget());
-//        if(mdiChild && mdiChild->m_strFileName.compare(strFileName) == 0)
-//        {
-//            bNew = false;
-//            ui->mdiArea->setActiveSubWindow(window);
-//            break;
-//        }
-//    }
-//    if(bNew)
-//    {
-//        ComtradeInfo tmp;
-//        gFileList.push_back(tmp);
-//        QList<ComtradeInfo>::iterator iter = gFileList.end()-1;
-//        QString cfg = strFileName +".cfg";
-//        QString dat = strFileName +".dat";
 
-////        errunit rt = ReadComtradeFile(&iter->m_Data,cfg,dat);
-//        bool brt = CheckComtradeFile(&iter->m_Data,cfg,dat);
-//        if(!brt)
-//        {
-//            QMessageBox::warning(this,tr("Read Comtrade File"),tr("Read Comtrade File failed!"));
-//            iter->FreeData();
-//            gFileList.removeAt(gFileList.size()-1);
-//            return 0;
-//        }
-//        //先读取CFG
-//        errunit rt = ReadCFG(&iter->m_Data,cfg);
-//        if(rt.rt != 0)
-//        {
-//            qDebug()<<rt.errstr.c_str();
-//            QMessageBox::warning(this,tr("Read Comtrade File"),tr("Read Comtrade File failed!Read *.cfg failed!"));
-//            iter->FreeData();
-//            gFileList.removeAt(gFileList.size()-1);
-//            return 0;
-//        }
-//        //判断读取点数如果大于32万点则显示进度条对话框。如果不大于三十二万点则一直等待
-//        ReadFileThread *pReadThread = new ReadFileThread(&iter->m_Data,dat);
-//        pReadThread->start();
-//        if(iter->m_Data.m_nTotalSection>320000)
-//        {
-//            MyProgessBarDlg dlg(dat);
-//            connect(&dlg,SIGNAL(stopRead()),pReadThread,SLOT(slotStopRead()));
-//            connect(pReadThread,SIGNAL(progress(int)),&dlg,SLOT(slotBarVal(int)));
-//            if(QDialog::Rejected==dlg.exec())
-//            {
-//                QMessageBox::warning(this,tr("Read Comtrade File"),tr("Read Comtrade File failed!Read *.cfg failed!"));
-//                pReadThread->wait();
-//                iter->FreeData();
-//                gFileList.removeAt(gFileList.size()-1);
-//                return 0;
-//            }
-//        }
-//        else
-//        {
-//            while(pReadThread->m_State == 1)
-//            {
-//                QThread::usleep(1000);
-//            }
-//        }
-//        iter->m_FileName = strFileName;
-//        iter->GetWaveInfo();
-//        iter->SetPos();
-//        FileWindow *pFileWindow = new FileWindow(&*iter,ui->mdiArea);
-//        ui->mdiArea->addSubWindow(pFileWindow);
-//        pFileWindow->show();
-//        if(g_SoftSetting.m_AutoHideD)
-//            pFileWindow->slotHideDChn();
-//        return 2;
-//    }
-//    return 1;
-//}
 bool MainWindow::CheckComtradeFile(ComtradeData *pComtradeData,QString cfgpath,QString datapath)
 {
     bool b1 = (pComtradeData == nullptr);
@@ -695,11 +492,7 @@ struct errunit MainWindow::ReadCFG(ComtradeData *pComtradeData,const QString &pa
         int An =1;
         if(strData.size()>=1)
             An = atoi(strData.at(0).toStdString().c_str());
-//        if(An != i+1)
-//        {
-//            file.close();
-//            return errunit(_err_badAnline,"bad An channelline: bad ID");
-//        }
+
         ChnDataA tmp;//只能实例插入队列，不能再该临时变量里处理指针
         pComtradeData->ChannelA.push_back(tmp);
         vector<ChnDataA>::iterator iter = pComtradeData->ChannelA.end()-1;
@@ -875,65 +668,7 @@ void MainWindow::on_mdiArea_subWindowActivated(QMdiSubWindow *arg1)
             p->SetDockState(false);
     }
 }
-//void MainWindow::on_mdiArea_subWindowActivated(QMdiSubWindow *arg1)
-//{
-//    if (arg1 == nullptr) {
-//        return;
-//    }
 
-//    QWidget *activeWidget = arg1->widget();
-//    qDebug() << "Active subwindow widget type:" << activeWidget->metaObject()->className();
-
-//    // 如果是 FileWindow 类型
-//    if (isFileWindow(activeWidget)) {
-//        FileWindow *mdiSel = static_cast<FileWindow*>(activeWidget);
-//        qDebug() << "Activated FileWindow:" << mdiSel->m_strFileName;
-
-//        // 遍历所有子窗口，只对 FileWindow 类型设置 dock 状态
-//        foreach (QMdiSubWindow *window, ui->mdiArea->subWindowList()) {
-//            QWidget *widget = window->widget();
-//            if (isFileWindow(widget)) {
-//                FileWindow *p = static_cast<FileWindow*>(widget);
-//                if (p->m_strFileName.compare(mdiSel->m_strFileName) == 0) {
-//                    p->SetDockState(true);
-//                } else {
-//                    p->SetDockState(false);
-//                }
-//            }
-//        }
-//    }
-//    // 如果是配置窗口类型
-//    else if (isConfigWindow(activeWidget)) {
-//        qDebug() << "Activated config window, no dock state update needed";
-//        // 配置窗口不需要设置 dock 状态，所以什么都不做
-//    }
-//    else {
-//        qDebug() << "Unknown window type activated";
-//    }
-//}
-//void MainWindow::on_mdiArea_subWindowActivated(QMdiSubWindow *arg1)
-//{
-//    if(arg1 == nullptr)
-//        return;
-////    SetDockState(bool isShow)
-//    FileWindow *mdiSel = qobject_cast<FileWindow *>(arg1->widget());
-
-//    if (mdiSel == nullptr) {
-//        qDebug() << "Activated window is not a FileWindow, skipping dock state update";
-//        return;
-//    }
-
-//    foreach (QMdiSubWindow *window, ui->mdiArea->subWindowList())
-//    {
-//        FileWindow *p = qobject_cast<FileWindow *>(window->widget());
-//        if(p->m_strFileName.compare(mdiSel->m_strFileName) == 0)
-//        {
-//            p->SetDockState(true);
-//        }
-//        else
-//            p->SetDockState(false);
-//    }
-//}
 /////////////////////////////////////////////////////////////////////////////////
 ReadFileThread::ReadFileThread(ComtradeData *pComtradeData,const QString &datapath)
 {
