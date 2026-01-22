@@ -27,9 +27,12 @@ win32:QMAKE_CXXFLAGS += /bigobj
 SOURCES += \
     Config/configmodel.cpp \
     ConfigWidgets/configmainwindow.cpp \
+    ConfigWidgets/currentanalogconfigwidget.cpp \
     ConfigWidgets/currentmoduleconfigwidget.cpp \
+    ConfigWidgets/digitalchannelconfigwidget.cpp \
     ConfigWidgets/digitalmoduleconfigwidget.cpp \
     ConfigWidgets/systemconfigwidget.cpp \
+    ConfigWidgets/voltageanalogconfigwidget.cpp \
     ConfigWidgets/voltagemoduleconfigwidget.cpp \
     Database/databasemanager.cpp \
     Delegate/Delegate.cpp \
@@ -71,9 +74,12 @@ SOURCES += \
 HEADERS += \
     Config/configmodel.h \
     ConfigWidgets/configmainwindow.h \
+    ConfigWidgets/currentanalogconfigwidget.h \
     ConfigWidgets/currentmoduleconfigwidget.h \
+    ConfigWidgets/digitalchannelconfigwidget.h \
     ConfigWidgets/digitalmoduleconfigwidget.h \
     ConfigWidgets/systemconfigwidget.h \
+    ConfigWidgets/voltageanalogconfigwidget.h \
     ConfigWidgets/voltagemoduleconfigwidget.h \
     Database/databasemanager.h \
     Delegate/delegate.h \

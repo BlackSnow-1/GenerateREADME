@@ -468,7 +468,6 @@ QList<CurrentModuleChannelConfig> DatabaseManager::getCurrentModuleChannelConfig
 
     return configs;
 }
-// databasemanager.cpp 中添加
 
 // ==================== 电压模块通道配置表方法 ====================
 bool DatabaseManager::createVoltageModuleChannelConfigTable() {
@@ -774,4 +773,774 @@ QList<DigitalModuleChannelConfig> DatabaseManager::getDigitalModuleChannelConfig
     }
 
     return configs;
+}
+bool DatabaseManager::createVoltageAnalogChannelConfigTable() {
+    QSqlQuery query(m_database);
+
+    QString sql = "CREATE TABLE IF NOT EXISTS VoltageAnalogChannelConfigTable ("
+                  "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                  "channel_id INTEGER UNIQUE NOT NULL, "
+                  "channel_name TEXT NOT NULL, "
+                  "high_limit_value REAL DEFAULT 120.0, "
+                  "high_limit_enabled INTEGER DEFAULT 1, "
+                  "low_limit_value REAL DEFAULT 80.0, "
+                  "low_limit_enabled INTEGER DEFAULT 1, "
+                  "sudden_change_value REAL DEFAULT 0.1, "
+                  "sudden_change_enabled INTEGER DEFAULT 1, "
+                  "harmonic_2nd_value REAL DEFAULT 0.1, "
+                  "harmonic_2nd_enabled INTEGER DEFAULT 0, "
+                  "harmonic_3rd_value REAL DEFAULT 0.1, "
+                  "harmonic_3rd_enabled INTEGER DEFAULT 0, "
+                  "harmonic_5th_value REAL DEFAULT 0.1, "
+                  "harmonic_5th_enabled INTEGER DEFAULT 0, "
+                  "harmonic_7th_value REAL DEFAULT 0.1, "
+                  "harmonic_7th_enabled INTEGER DEFAULT 0, "
+                  "FOREIGN KEY (channel_id) REFERENCES VoltageModuleChannelConfigTable(id) ON DELETE CASCADE"
+                  ")";
+
+    if (!query.exec(sql)) {
+        qDebug() << "Failed to create VoltageAnalogChannelConfigTable:" << query.lastError().text();
+        return false;
+    }
+
+    return true;
+}
+
+bool DatabaseManager::saveVoltageAnalogChannelConfig(const VoltageAnalogChannelConfig& config) {
+    QSqlQuery query(m_database);
+
+    if (config.id <= 0) {
+        // 新增
+        query.prepare("INSERT INTO VoltageAnalogChannelConfigTable "
+                      "(channel_id, channel_name, high_limit_value, high_limit_enabled, "
+                      "low_limit_value, low_limit_enabled, sudden_change_value, sudden_change_enabled, "
+                      "harmonic_2nd_value, harmonic_2nd_enabled, harmonic_3rd_value, harmonic_3rd_enabled, "
+                      "harmonic_5th_value, harmonic_5th_enabled, harmonic_7th_value, harmonic_7th_enabled) "
+                      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+
+        query.addBindValue(config.channelId);
+        query.addBindValue(config.channelName);
+        query.addBindValue(config.highLimitValue);
+        query.addBindValue(config.highLimitEnabled);
+        query.addBindValue(config.lowLimitValue);
+        query.addBindValue(config.lowLimitEnabled);
+        query.addBindValue(config.suddenChangeValue);
+        query.addBindValue(config.suddenChangeEnabled);
+        query.addBindValue(config.harmonic2ndValue);
+        query.addBindValue(config.harmonic2ndEnabled);
+        query.addBindValue(config.harmonic3rdValue);
+        query.addBindValue(config.harmonic3rdEnabled);
+        query.addBindValue(config.harmonic5thValue);
+        query.addBindValue(config.harmonic5thEnabled);
+        query.addBindValue(config.harmonic7thValue);
+        query.addBindValue(config.harmonic7thEnabled);
+    } else {
+        // 更新
+        query.prepare("UPDATE VoltageAnalogChannelConfigTable SET "
+                      "high_limit_value = ?, high_limit_enabled = ?, "
+                      "low_limit_value = ?, low_limit_enabled = ?, "
+                      "sudden_change_value = ?, sudden_change_enabled = ?, "
+                      "harmonic_2nd_value = ?, harmonic_2nd_enabled = ?, "
+                      "harmonic_3rd_value = ?, harmonic_3rd_enabled = ?, "
+                      "harmonic_5th_value = ?, harmonic_5th_enabled = ?, "
+                      "harmonic_7th_value = ?, harmonic_7th_enabled = ? "
+                      "WHERE id = ?");
+
+        query.addBindValue(config.highLimitValue);
+        query.addBindValue(config.highLimitEnabled);
+        query.addBindValue(config.lowLimitValue);
+        query.addBindValue(config.lowLimitEnabled);
+        query.addBindValue(config.suddenChangeValue);
+        query.addBindValue(config.suddenChangeEnabled);
+        query.addBindValue(config.harmonic2ndValue);
+        query.addBindValue(config.harmonic2ndEnabled);
+        query.addBindValue(config.harmonic3rdValue);
+        query.addBindValue(config.harmonic3rdEnabled);
+        query.addBindValue(config.harmonic5thValue);
+        query.addBindValue(config.harmonic5thEnabled);
+        query.addBindValue(config.harmonic7thValue);
+        query.addBindValue(config.harmonic7thEnabled);
+        query.addBindValue(config.id);
+    }
+
+    if (!query.exec()) {
+        qDebug() << "Failed to save VoltageAnalogChannelConfig:" << query.lastError().text();
+        return false;
+    }
+
+    return true;
+}
+
+bool DatabaseManager::updateVoltageAnalogChannelConfig(const VoltageAnalogChannelConfig& config) {
+    return saveVoltageAnalogChannelConfig(config);
+}
+
+bool DatabaseManager::deleteVoltageAnalogChannelConfig(int id) {
+    QSqlQuery query(m_database);
+    query.prepare("DELETE FROM VoltageAnalogChannelConfigTable WHERE id = ?");
+    query.addBindValue(id);
+
+    if (!query.exec()) {
+        qDebug() << "Failed to delete VoltageAnalogChannelConfig:" << query.lastError().text();
+        return false;
+    }
+
+    return true;
+}
+
+VoltageAnalogChannelConfig DatabaseManager::loadVoltageAnalogChannelConfig(int id) {
+    VoltageAnalogChannelConfig config;
+
+    QSqlQuery query(m_database);
+    query.prepare("SELECT * FROM VoltageAnalogChannelConfigTable WHERE id = ?");
+    query.addBindValue(id);
+
+    if (query.exec() && query.next()) {
+        config.id = query.value("id").toInt();
+        config.channelId = query.value("channel_id").toInt();
+        config.channelName = query.value("channel_name").toString();
+        config.highLimitValue = query.value("high_limit_value").toDouble();
+        config.highLimitEnabled = query.value("high_limit_enabled").toInt();
+        config.lowLimitValue = query.value("low_limit_value").toDouble();
+        config.lowLimitEnabled = query.value("low_limit_enabled").toInt();
+        config.suddenChangeValue = query.value("sudden_change_value").toDouble();
+        config.suddenChangeEnabled = query.value("sudden_change_enabled").toInt();
+        config.harmonic2ndValue = query.value("harmonic_2nd_value").toDouble();
+        config.harmonic2ndEnabled = query.value("harmonic_2nd_enabled").toInt();
+        config.harmonic3rdValue = query.value("harmonic_3rd_value").toDouble();
+        config.harmonic3rdEnabled = query.value("harmonic_3rd_enabled").toInt();
+        config.harmonic5thValue = query.value("harmonic_5th_value").toDouble();
+        config.harmonic5thEnabled = query.value("harmonic_5th_enabled").toInt();
+        config.harmonic7thValue = query.value("harmonic_7th_value").toDouble();
+        config.harmonic7thEnabled = query.value("harmonic_7th_enabled").toInt();
+    }
+
+    return config;
+}
+
+VoltageAnalogChannelConfig DatabaseManager::loadVoltageAnalogChannelConfigByChannelId(int channelId) {
+    VoltageAnalogChannelConfig config;
+
+    QSqlQuery query(m_database);
+    query.prepare("SELECT * FROM VoltageAnalogChannelConfigTable WHERE channel_id = ?");
+    query.addBindValue(channelId);
+
+    if (query.exec() && query.next()) {
+        config.id = query.value("id").toInt();
+        config.channelId = query.value("channel_id").toInt();
+        config.channelName = query.value("channel_name").toString();
+        config.highLimitValue = query.value("high_limit_value").toDouble();
+        config.highLimitEnabled = query.value("high_limit_enabled").toInt();
+        config.lowLimitValue = query.value("low_limit_value").toDouble();
+        config.lowLimitEnabled = query.value("low_limit_enabled").toInt();
+        config.suddenChangeValue = query.value("sudden_change_value").toDouble();
+        config.suddenChangeEnabled = query.value("sudden_change_enabled").toInt();
+        config.harmonic2ndValue = query.value("harmonic_2nd_value").toDouble();
+        config.harmonic2ndEnabled = query.value("harmonic_2nd_enabled").toInt();
+        config.harmonic3rdValue = query.value("harmonic_3rd_value").toDouble();
+        config.harmonic3rdEnabled = query.value("harmonic_3rd_enabled").toInt();
+        config.harmonic5thValue = query.value("harmonic_5th_value").toDouble();
+        config.harmonic5thEnabled = query.value("harmonic_5th_enabled").toInt();
+        config.harmonic7thValue = query.value("harmonic_7th_value").toDouble();
+        config.harmonic7thEnabled = query.value("harmonic_7th_enabled").toInt();
+    }
+
+    return config;
+}
+
+QList<VoltageAnalogChannelConfig> DatabaseManager::getAllVoltageAnalogChannelConfigs() {
+    QList<VoltageAnalogChannelConfig> configs;
+
+    QSqlQuery query(m_database);
+    query.prepare("SELECT * FROM VoltageAnalogChannelConfigTable ORDER BY channel_id");
+
+    if (query.exec()) {
+        while (query.next()) {
+            VoltageAnalogChannelConfig config;
+            config.id = query.value("id").toInt();
+            config.channelId = query.value("channel_id").toInt();
+            config.channelName = query.value("channel_name").toString();
+            config.highLimitValue = query.value("high_limit_value").toDouble();
+            config.highLimitEnabled = query.value("high_limit_enabled").toInt();
+            config.lowLimitValue = query.value("low_limit_value").toDouble();
+            config.lowLimitEnabled = query.value("low_limit_enabled").toInt();
+            config.suddenChangeValue = query.value("sudden_change_value").toDouble();
+            config.suddenChangeEnabled = query.value("sudden_change_enabled").toInt();
+            config.harmonic2ndValue = query.value("harmonic_2nd_value").toDouble();
+            config.harmonic2ndEnabled = query.value("harmonic_2nd_enabled").toInt();
+            config.harmonic3rdValue = query.value("harmonic_3rd_value").toDouble();
+            config.harmonic3rdEnabled = query.value("harmonic_3rd_enabled").toInt();
+            config.harmonic5thValue = query.value("harmonic_5th_value").toDouble();
+            config.harmonic5thEnabled = query.value("harmonic_5th_enabled").toInt();
+            config.harmonic7thValue = query.value("harmonic_7th_value").toDouble();
+            config.harmonic7thEnabled = query.value("harmonic_7th_enabled").toInt();
+            configs.append(config);
+        }
+    }
+
+    return configs;
+}
+
+QList<VoltageAnalogChannelConfig> DatabaseManager::getVoltageAnalogChannelConfigsByTopic(const QString& topicName) {
+    QList<VoltageAnalogChannelConfig> configs;
+
+    // 这个查询需要联表查询，这里简化处理，直接返回所有
+    // 后续可以根据需要实现复杂的SQL查询
+    Q_UNUSED(topicName);
+
+    return getAllVoltageAnalogChannelConfigs();
+}
+
+bool DatabaseManager::syncVoltageAnalogChannelsFromModuleConfig() {
+    QSqlQuery query(m_database);
+
+    // 首先检查是否有VoltageAnalogChannelConfigTable，如果没有则创建
+    if (!query.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='VoltageAnalogChannelConfigTable'")) {
+        qDebug() << "Error checking table existence:" << query.lastError().text();
+        return false;
+    }
+
+    bool tableExists = query.next();
+    if (!tableExists) {
+        if (!createVoltageAnalogChannelConfigTable()) {
+            return false;
+        }
+    }
+
+    // 获取所有电压模块通道配置
+    QList<VoltageModuleChannelConfig> moduleConfigs = getAllVoltageModuleChannelConfigs();
+
+    // 开始事务
+    m_database.transaction();
+
+    try {
+        for (const auto& moduleConfig : moduleConfigs) {
+            // 检查是否已存在对应的模拟量通道配置
+            query.prepare("SELECT id FROM VoltageAnalogChannelConfigTable WHERE channel_id = ?");
+            query.addBindValue(moduleConfig.id);
+
+            if (!query.exec()) {
+                qDebug() << "Error checking channel existence:" << query.lastError().text();
+                m_database.rollback();
+                return false;
+            }
+
+            if (!query.next()) {
+                // 不存在，创建默认配置
+                query.prepare("INSERT INTO VoltageAnalogChannelConfigTable "
+                              "(channel_id, channel_name, "
+                              "high_limit_value, high_limit_enabled, "
+                              "low_limit_value, low_limit_enabled, "
+                              "sudden_change_value, sudden_change_enabled, "
+                              "harmonic_2nd_value, harmonic_2nd_enabled, "
+                              "harmonic_3rd_value, harmonic_3rd_enabled, "
+                              "harmonic_5th_value, harmonic_5th_enabled, "
+                              "harmonic_7th_value, harmonic_7th_enabled) "
+                              "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+
+                query.addBindValue(moduleConfig.id);
+                query.addBindValue(moduleConfig.channelName);
+                query.addBindValue(120.0);    // high_limit_value
+                query.addBindValue(1);        // high_limit_enabled
+                query.addBindValue(80.0);     // low_limit_value
+                query.addBindValue(1);        // low_limit_enabled
+                query.addBindValue(0.1);      // sudden_change_value
+                query.addBindValue(1);        // sudden_change_enabled
+                query.addBindValue(0.1);      // harmonic_2nd_value
+                query.addBindValue(0);        // harmonic_2nd_enabled
+                query.addBindValue(0.1);      // harmonic_3rd_value
+                query.addBindValue(0);        // harmonic_3rd_enabled
+                query.addBindValue(0.1);      // harmonic_5th_value
+                query.addBindValue(0);        // harmonic_5th_enabled
+                query.addBindValue(0.1);      // harmonic_7th_value
+                query.addBindValue(0);        // harmonic_7th_enabled
+
+                if (!query.exec()) {
+                    qDebug() << "Error inserting default config for channel" << moduleConfig.id
+                             << ":" << query.lastError().text();
+                    m_database.rollback();
+                    return false;
+                }
+            } else {
+                // 已存在，更新通道名称（如果发生了变化）
+                query.prepare("UPDATE VoltageAnalogChannelConfigTable SET channel_name = ? WHERE channel_id = ?");
+                query.addBindValue(moduleConfig.channelName);
+                query.addBindValue(moduleConfig.id);
+
+                if (!query.exec()) {
+                    qDebug() << "Error updating channel name for channel" << moduleConfig.id
+                             << ":" << query.lastError().text();
+                    m_database.rollback();
+                    return false;
+                }
+            }
+        }
+
+        // 提交事务
+        m_database.commit();
+        return true;
+
+    } catch (...) {
+        m_database.rollback();
+        return false;
+    }
+}
+// databasemanager.cpp 中添加
+
+// ==================== 电流模拟量通道配置表方法 ====================
+bool DatabaseManager::createCurrentAnalogChannelConfigTable() {
+    QSqlQuery query(m_database);
+
+    QString sql = "CREATE TABLE IF NOT EXISTS CurrentAnalogChannelConfigTable ("
+                  "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                  "channel_id INTEGER UNIQUE NOT NULL, "
+                  "channel_name TEXT NOT NULL, "
+                  "high_limit_value REAL DEFAULT 6.0, "
+                  "high_limit_enabled INTEGER DEFAULT 1, "
+                  "low_limit_value REAL DEFAULT 0.1, "
+                  "low_limit_enabled INTEGER DEFAULT 0, "
+                  "sudden_change_value REAL DEFAULT 0.5, "
+                  "sudden_change_enabled INTEGER DEFAULT 1, "
+                  "current_difference_value REAL DEFAULT 0.2, "
+                  "current_difference_enabled INTEGER DEFAULT 1, "
+                  "FOREIGN KEY (channel_id) REFERENCES CurrentModuleChannelConfigTable(id) ON DELETE CASCADE"
+                  ")";
+
+    if (!query.exec(sql)) {
+        qDebug() << "Failed to create CurrentAnalogChannelConfigTable:" << query.lastError().text();
+        return false;
+    }
+
+    return true;
+}
+
+bool DatabaseManager::saveCurrentAnalogChannelConfig(const CurrentAnalogChannelConfig& config) {
+    QSqlQuery query(m_database);
+
+    if (config.id <= 0) {
+        // 新增
+        query.prepare("INSERT INTO CurrentAnalogChannelConfigTable "
+                      "(channel_id, channel_name, high_limit_value, high_limit_enabled, "
+                      "low_limit_value, low_limit_enabled, sudden_change_value, sudden_change_enabled, "
+                      "current_difference_value, current_difference_enabled) "
+                      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+
+        query.addBindValue(config.channelId);
+        query.addBindValue(config.channelName);
+        query.addBindValue(config.highLimitValue);
+        query.addBindValue(config.highLimitEnabled);
+        query.addBindValue(config.lowLimitValue);
+        query.addBindValue(config.lowLimitEnabled);
+        query.addBindValue(config.suddenChangeValue);
+        query.addBindValue(config.suddenChangeEnabled);
+        query.addBindValue(config.currentDifferenceValue);
+        query.addBindValue(config.currentDifferenceEnabled);
+    } else {
+        // 更新
+        query.prepare("UPDATE CurrentAnalogChannelConfigTable SET "
+                      "high_limit_value = ?, high_limit_enabled = ?, "
+                      "low_limit_value = ?, low_limit_enabled = ?, "
+                      "sudden_change_value = ?, sudden_change_enabled = ?, "
+                      "current_difference_value = ?, current_difference_enabled = ? "
+                      "WHERE id = ?");
+
+        query.addBindValue(config.highLimitValue);
+        query.addBindValue(config.highLimitEnabled);
+        query.addBindValue(config.lowLimitValue);
+        query.addBindValue(config.lowLimitEnabled);
+        query.addBindValue(config.suddenChangeValue);
+        query.addBindValue(config.suddenChangeEnabled);
+        query.addBindValue(config.currentDifferenceValue);
+        query.addBindValue(config.currentDifferenceEnabled);
+        query.addBindValue(config.id);
+    }
+
+    if (!query.exec()) {
+        qDebug() << "Failed to save CurrentAnalogChannelConfig:" << query.lastError().text();
+        return false;
+    }
+
+    return true;
+}
+
+bool DatabaseManager::updateCurrentAnalogChannelConfig(const CurrentAnalogChannelConfig& config) {
+    return saveCurrentAnalogChannelConfig(config);
+}
+
+bool DatabaseManager::deleteCurrentAnalogChannelConfig(int id) {
+    QSqlQuery query(m_database);
+    query.prepare("DELETE FROM CurrentAnalogChannelConfigTable WHERE id = ?");
+    query.addBindValue(id);
+
+    if (!query.exec()) {
+        qDebug() << "Failed to delete CurrentAnalogChannelConfig:" << query.lastError().text();
+        return false;
+    }
+
+    return true;
+}
+
+CurrentAnalogChannelConfig DatabaseManager::loadCurrentAnalogChannelConfig(int id) {
+    CurrentAnalogChannelConfig config;
+
+    QSqlQuery query(m_database);
+    query.prepare("SELECT * FROM CurrentAnalogChannelConfigTable WHERE id = ?");
+    query.addBindValue(id);
+
+    if (query.exec() && query.next()) {
+        config.id = query.value("id").toInt();
+        config.channelId = query.value("channel_id").toInt();
+        config.channelName = query.value("channel_name").toString();
+        config.highLimitValue = query.value("high_limit_value").toDouble();
+        config.highLimitEnabled = query.value("high_limit_enabled").toInt();
+        config.lowLimitValue = query.value("low_limit_value").toDouble();
+        config.lowLimitEnabled = query.value("low_limit_enabled").toInt();
+        config.suddenChangeValue = query.value("sudden_change_value").toDouble();
+        config.suddenChangeEnabled = query.value("sudden_change_enabled").toInt();
+        config.currentDifferenceValue = query.value("current_difference_value").toDouble();
+        config.currentDifferenceEnabled = query.value("current_difference_enabled").toInt();
+    }
+
+    return config;
+}
+
+CurrentAnalogChannelConfig DatabaseManager::loadCurrentAnalogChannelConfigByChannelId(int channelId) {
+    CurrentAnalogChannelConfig config;
+
+    QSqlQuery query(m_database);
+    query.prepare("SELECT * FROM CurrentAnalogChannelConfigTable WHERE channel_id = ?");
+    query.addBindValue(channelId);
+
+    if (query.exec() && query.next()) {
+        config.id = query.value("id").toInt();
+        config.channelId = query.value("channel_id").toInt();
+        config.channelName = query.value("channel_name").toString();
+        config.highLimitValue = query.value("high_limit_value").toDouble();
+        config.highLimitEnabled = query.value("high_limit_enabled").toInt();
+        config.lowLimitValue = query.value("low_limit_value").toDouble();
+        config.lowLimitEnabled = query.value("low_limit_enabled").toInt();
+        config.suddenChangeValue = query.value("sudden_change_value").toDouble();
+        config.suddenChangeEnabled = query.value("sudden_change_enabled").toInt();
+        config.currentDifferenceValue = query.value("current_difference_value").toDouble();
+        config.currentDifferenceEnabled = query.value("current_difference_enabled").toInt();
+    }
+
+    return config;
+}
+
+QList<CurrentAnalogChannelConfig> DatabaseManager::getAllCurrentAnalogChannelConfigs() {
+    QList<CurrentAnalogChannelConfig> configs;
+
+    QSqlQuery query(m_database);
+    query.prepare("SELECT * FROM CurrentAnalogChannelConfigTable ORDER BY channel_id");
+
+    if (query.exec()) {
+        while (query.next()) {
+            CurrentAnalogChannelConfig config;
+            config.id = query.value("id").toInt();
+            config.channelId = query.value("channel_id").toInt();
+            config.channelName = query.value("channel_name").toString();
+            config.highLimitValue = query.value("high_limit_value").toDouble();
+            config.highLimitEnabled = query.value("high_limit_enabled").toInt();
+            config.lowLimitValue = query.value("low_limit_value").toDouble();
+            config.lowLimitEnabled = query.value("low_limit_enabled").toInt();
+            config.suddenChangeValue = query.value("sudden_change_value").toDouble();
+            config.suddenChangeEnabled = query.value("sudden_change_enabled").toInt();
+            config.currentDifferenceValue = query.value("current_difference_value").toDouble();
+            config.currentDifferenceEnabled = query.value("current_difference_enabled").toInt();
+            configs.append(config);
+        }
+    }
+
+    return configs;
+}
+
+// ==================== 开关量通道配置表方法 ====================
+bool DatabaseManager::createDigitalChannelConfigTable() {
+    QSqlQuery query(m_database);
+
+    QString sql = "CREATE TABLE IF NOT EXISTS DigitalChannelConfigTable ("
+                  "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                  "channel_id INTEGER UNIQUE NOT NULL, "
+                  "channel_name TEXT NOT NULL, "
+                  "enabled INTEGER DEFAULT 1, "
+                  "trigger_mode INTEGER DEFAULT 3, "
+                  "FOREIGN KEY (channel_id) REFERENCES DigitalModuleChannelConfigTable(id) ON DELETE CASCADE"
+                  ")";
+
+    if (!query.exec(sql)) {
+        qDebug() << "Failed to create DigitalChannelConfigTable:" << query.lastError().text();
+        return false;
+    }
+
+    return true;
+}
+
+bool DatabaseManager::saveDigitalChannelConfig(const DigitalChannelConfig& config) {
+    QSqlQuery query(m_database);
+
+    if (config.id <= 0) {
+        // 新增
+        query.prepare("INSERT INTO DigitalChannelConfigTable "
+                      "(channel_id, channel_name, enabled, trigger_mode) "
+                      "VALUES (?, ?, ?, ?)");
+
+        query.addBindValue(config.channelId);
+        query.addBindValue(config.channelName);
+        query.addBindValue(config.enabled);
+        query.addBindValue(config.triggerMode);
+    } else {
+        // 更新
+        query.prepare("UPDATE DigitalChannelConfigTable SET "
+                      "enabled = ?, trigger_mode = ? "
+                      "WHERE id = ?");
+
+        query.addBindValue(config.enabled);
+        query.addBindValue(config.triggerMode);
+        query.addBindValue(config.id);
+    }
+
+    if (!query.exec()) {
+        qDebug() << "Failed to save DigitalChannelConfig:" << query.lastError().text();
+        return false;
+    }
+
+    return true;
+}
+
+bool DatabaseManager::updateDigitalChannelConfig(const DigitalChannelConfig& config) {
+    return saveDigitalChannelConfig(config);
+}
+
+bool DatabaseManager::deleteDigitalChannelConfig(int id) {
+    QSqlQuery query(m_database);
+    query.prepare("DELETE FROM DigitalChannelConfigTable WHERE id = ?");
+    query.addBindValue(id);
+
+    if (!query.exec()) {
+        qDebug() << "Failed to delete DigitalChannelConfig:" << query.lastError().text();
+        return false;
+    }
+
+    return true;
+}
+
+DigitalChannelConfig DatabaseManager::loadDigitalChannelConfig(int id) {
+    DigitalChannelConfig config;
+
+    QSqlQuery query(m_database);
+    query.prepare("SELECT * FROM DigitalChannelConfigTable WHERE id = ?");
+    query.addBindValue(id);
+
+    if (query.exec() && query.next()) {
+        config.id = query.value("id").toInt();
+        config.channelId = query.value("channel_id").toInt();
+        config.channelName = query.value("channel_name").toString();
+        config.enabled = query.value("enabled").toInt();
+        config.triggerMode = query.value("trigger_mode").toInt();
+    }
+
+    return config;
+}
+
+DigitalChannelConfig DatabaseManager::loadDigitalChannelConfigByChannelId(int channelId) {
+    DigitalChannelConfig config;
+
+    QSqlQuery query(m_database);
+    query.prepare("SELECT * FROM DigitalChannelConfigTable WHERE channel_id = ?");
+    query.addBindValue(channelId);
+
+    if (query.exec() && query.next()) {
+        config.id = query.value("id").toInt();
+        config.channelId = query.value("channel_id").toInt();
+        config.channelName = query.value("channel_name").toString();
+        config.enabled = query.value("enabled").toInt();
+        config.triggerMode = query.value("trigger_mode").toInt();
+    }
+
+    return config;
+}
+
+QList<DigitalChannelConfig> DatabaseManager::getAllDigitalChannelConfigs() {
+    QList<DigitalChannelConfig> configs;
+
+    QSqlQuery query(m_database);
+    query.prepare("SELECT * FROM DigitalChannelConfigTable ORDER BY channel_id");
+
+    if (query.exec()) {
+        while (query.next()) {
+            DigitalChannelConfig config;
+            config.id = query.value("id").toInt();
+            config.channelId = query.value("channel_id").toInt();
+            config.channelName = query.value("channel_name").toString();
+            config.enabled = query.value("enabled").toInt();
+            config.triggerMode = query.value("trigger_mode").toInt();
+            configs.append(config);
+        }
+    }
+
+    return configs;
+}
+
+// ==================== 同步方法 ====================
+bool DatabaseManager::syncCurrentAnalogChannelsFromModuleConfig() {
+    QSqlQuery query(m_database);
+
+    // 首先检查是否有CurrentAnalogChannelConfigTable，如果没有则创建
+    if (!query.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='CurrentAnalogChannelConfigTable'")) {
+        qDebug() << "Error checking table existence:" << query.lastError().text();
+        return false;
+    }
+
+    bool tableExists = query.next();
+    if (!tableExists) {
+        if (!createCurrentAnalogChannelConfigTable()) {
+            return false;
+        }
+    }
+
+    // 获取所有电流模块通道配置
+    QList<CurrentModuleChannelConfig> moduleConfigs = getAllCurrentModuleChannelConfigs();
+
+    // 开始事务
+    m_database.transaction();
+
+    try {
+        for (const auto& moduleConfig : moduleConfigs) {
+            // 检查是否已存在对应的模拟量通道配置
+            query.prepare("SELECT id FROM CurrentAnalogChannelConfigTable WHERE channel_id = ?");
+            query.addBindValue(moduleConfig.id);
+
+            if (!query.exec()) {
+                qDebug() << "Error checking channel existence:" << query.lastError().text();
+                m_database.rollback();
+                return false;
+            }
+
+            if (!query.next()) {
+                // 不存在，创建默认配置
+                query.prepare("INSERT INTO CurrentAnalogChannelConfigTable "
+                              "(channel_id, channel_name, "
+                              "high_limit_value, high_limit_enabled, "
+                              "low_limit_value, low_limit_enabled, "
+                              "sudden_change_value, sudden_change_enabled, "
+                              "current_difference_value, current_difference_enabled) "
+                              "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+
+                query.addBindValue(moduleConfig.id);
+                query.addBindValue(moduleConfig.channelName);
+                query.addBindValue(6.0);     // high_limit_value
+                query.addBindValue(1);       // high_limit_enabled
+                query.addBindValue(0.1);     // low_limit_value
+                query.addBindValue(0);       // low_limit_enabled
+                query.addBindValue(0.5);     // sudden_change_value
+                query.addBindValue(1);       // sudden_change_enabled
+                query.addBindValue(0.2);     // current_difference_value
+                query.addBindValue(1);       // current_difference_enabled
+
+                if (!query.exec()) {
+                    qDebug() << "Error inserting default config for channel" << moduleConfig.id
+                             << ":" << query.lastError().text();
+                    m_database.rollback();
+                    return false;
+                }
+            } else {
+                // 已存在，更新通道名称（如果发生了变化）
+                query.prepare("UPDATE CurrentAnalogChannelConfigTable SET channel_name = ? WHERE channel_id = ?");
+                query.addBindValue(moduleConfig.channelName);
+                query.addBindValue(moduleConfig.id);
+
+                if (!query.exec()) {
+                    qDebug() << "Error updating channel name for channel" << moduleConfig.id
+                             << ":" << query.lastError().text();
+                    m_database.rollback();
+                    return false;
+                }
+            }
+        }
+
+        // 提交事务
+        m_database.commit();
+        return true;
+
+    } catch (...) {
+        m_database.rollback();
+        return false;
+    }
+}
+
+bool DatabaseManager::syncDigitalChannelsFromModuleConfig() {
+    QSqlQuery query(m_database);
+
+    // 首先检查是否有DigitalChannelConfigTable，如果没有则创建
+    if (!query.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='DigitalChannelConfigTable'")) {
+        qDebug() << "Error checking table existence:" << query.lastError().text();
+        return false;
+    }
+
+    bool tableExists = query.next();
+    if (!tableExists) {
+        if (!createDigitalChannelConfigTable()) {
+            return false;
+        }
+    }
+
+    // 获取所有开关量模块通道配置
+    QList<DigitalModuleChannelConfig> moduleConfigs = getAllDigitalModuleChannelConfigs();
+
+    // 开始事务
+    m_database.transaction();
+
+    try {
+        for (const auto& moduleConfig : moduleConfigs) {
+            // 检查是否已存在对应的开关量通道配置
+            query.prepare("SELECT id FROM DigitalChannelConfigTable WHERE channel_id = ?");
+            query.addBindValue(moduleConfig.id);
+
+            if (!query.exec()) {
+                qDebug() << "Error checking channel existence:" << query.lastError().text();
+                m_database.rollback();
+                return false;
+            }
+
+            if (!query.next()) {
+                // 不存在，创建默认配置
+                query.prepare("INSERT INTO DigitalChannelConfigTable "
+                              "(channel_id, channel_name, enabled, trigger_mode) "
+                              "VALUES (?, ?, ?, ?)");
+
+                query.addBindValue(moduleConfig.id);
+                query.addBindValue(moduleConfig.channelName);
+                query.addBindValue(1);       // enabled
+                query.addBindValue(3);       // trigger_mode
+
+                if (!query.exec()) {
+                    qDebug() << "Error inserting default config for channel" << moduleConfig.id
+                             << ":" << query.lastError().text();
+                    m_database.rollback();
+                    return false;
+                }
+            } else {
+                // 已存在，更新通道名称（如果发生了变化）
+                query.prepare("UPDATE DigitalChannelConfigTable SET channel_name = ? WHERE channel_id = ?");
+                query.addBindValue(moduleConfig.channelName);
+                query.addBindValue(moduleConfig.id);
+
+                if (!query.exec()) {
+                    qDebug() << "Error updating channel name for channel" << moduleConfig.id
+                             << ":" << query.lastError().text();
+                    m_database.rollback();
+                    return false;
+                }
+            }
+        }
+
+        // 提交事务
+        m_database.commit();
+        return true;
+
+    } catch (...) {
+        m_database.rollback();
+        return false;
+    }
 }

@@ -62,6 +62,37 @@ int main(int argc, char *argv[])
         } else {
             qDebug() << "Digital module channel config table created successfully";
         }
+        // 创建电压模拟量通道配置表
+        if (!DatabaseManager::instance()->createVoltageAnalogChannelConfigTable()) {
+            qDebug() << "Failed to create voltage analog channel config table!";
+            QMessageBox::warning(nullptr, "警告", "电压模拟量通道配置表创建失败，相关功能可能无法使用！");
+        } else {
+            qDebug() << "Voltage analog channel config table created successfully";
+
+            // 同步通道数据
+            DatabaseManager::instance()->syncVoltageAnalogChannelsFromModuleConfig();
+        }
+        // 创建电流模拟量通道配置表
+        if (!DatabaseManager::instance()->createCurrentAnalogChannelConfigTable()) {
+            qDebug() << "Failed to create current analog channel config table!";
+            QMessageBox::warning(nullptr, "警告", "电流模拟量通道配置表创建失败，相关功能可能无法使用！");
+        } else {
+            qDebug() << "Current analog channel config table created successfully";
+
+            // 同步通道数据
+            DatabaseManager::instance()->syncCurrentAnalogChannelsFromModuleConfig();
+        }
+
+        // 创建开关量通道配置表
+        if (!DatabaseManager::instance()->createDigitalChannelConfigTable()) {
+            qDebug() << "Failed to create digital channel config table!";
+            QMessageBox::warning(nullptr, "警告", "开关量通道配置表创建失败，相关功能可能无法使用！");
+        } else {
+           
+
+            // 同步通道数据
+            DatabaseManager::instance()->syncDigitalChannelsFromModuleConfig();
+        }
     }
 
     QTranslator translator;

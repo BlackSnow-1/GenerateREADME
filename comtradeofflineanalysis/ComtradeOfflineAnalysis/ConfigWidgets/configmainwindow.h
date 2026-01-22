@@ -15,11 +15,14 @@
 #include "currentmoduleconfigwidget.h"
 #include "voltagemoduleconfigwidget.h"
 #include "digitalmoduleconfigwidget.h"
+#include "voltageanalogconfigwidget.h"
+#include "currentanalogconfigwidget.h"
+#include "digitalchannelconfigwidget.h"
 
 class SystemConfigWidget;
 class ConfigModel;
 
-// 网络连接配置界面类
+// 网络连接配置界面类 - 在头文件中定义
 class NetworkConfigWidget : public QWidget
 {
     Q_OBJECT
@@ -66,6 +69,10 @@ private:
 
     QTabWidget *m_tabWidget = nullptr;
     SystemConfigWidget *m_systemConfigWidget = nullptr;
+    VoltageAnalogConfigWidget *m_voltageAnalogWidget = nullptr;
+    CurrentAnalogConfigWidget *m_currentAnalogWidget = nullptr;
+    DigitalChannelConfigWidget *m_digitalChannelWidget = nullptr;
+
 };
 
 #endif // CONFIGMAINWINDOW_H

@@ -195,24 +195,26 @@ void ConfigMainWindow::setupUI()
     m_tabWidget->setTabPosition(QTabWidget::North);
 
     // 创建系统参数配置页面
-
     m_systemConfigWidget = new SystemConfigWidget(this);
     m_tabWidget->addTab(m_systemConfigWidget, "系统参数配置");
 
-    // 创建Kafka相关配置页面
-    NetworkConfigWidget *networkConfigWidget = new NetworkConfigWidget(this);
-    m_tabWidget->addTab(networkConfigWidget, "Kafka相关配置");
 
-    // 添加其他配置标签页（开发中...）
-    QWidget *voltageTab = new QWidget();
-    QLabel *voltageLabel = new QLabel("电压模拟量通道配置（开发中...）", voltageTab);
-    QVBoxLayout *voltageLayout = new QVBoxLayout(voltageTab);
-    voltageLayout->addWidget(voltageLabel);
-    voltageLayout->addStretch();
-    m_tabWidget->addTab(voltageTab, "电压模拟量通道");
+    // 创建网络连接配置页面
+    NetworkConfigWidget *networkConfigWidget = new NetworkConfigWidget(this);
+    m_tabWidget->addTab(networkConfigWidget, "Kafka参数配置");
+
+    m_voltageAnalogWidget = new VoltageAnalogConfigWidget(this);
+    m_tabWidget->addTab(m_voltageAnalogWidget,"电压模拟量通道配置");
+
+    // 创建电流模拟量通道配置页面
+    m_currentAnalogWidget = new CurrentAnalogConfigWidget(this);
+    m_tabWidget->addTab(m_currentAnalogWidget, "电流模拟量通道配置");
+
+    // 创建开关量通道配置页面
+    m_digitalChannelWidget = new DigitalChannelConfigWidget(this);
+    m_tabWidget->addTab(m_digitalChannelWidget, "开关量通道配置");
 
     // 添加到主布局
     mainLayout->addWidget(m_tabWidget);
 
-    qDebug() << "ConfigMainWindow UI setup completed";
 }
