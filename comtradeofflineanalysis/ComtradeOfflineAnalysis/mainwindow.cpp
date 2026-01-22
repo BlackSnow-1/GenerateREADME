@@ -373,7 +373,7 @@ void MainWindow::slotOpenFile()
     SetMenu();
 }
 
-// 新增函数：保存最近文件列表
+// 保存最近文件列表
 void MainWindow::SaveRecentFiles()
 {
     QSettings settings("lastOpen.ini", QSettings::IniFormat);

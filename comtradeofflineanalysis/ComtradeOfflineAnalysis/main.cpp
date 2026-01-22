@@ -42,6 +42,26 @@ int main(int argc, char *argv[])
 
     } else {
         qDebug() << "Database initialized successfully";
+        // 创建Kafka通道配置表
+        if (!DatabaseManager::instance()->createCurrentModuleChannelConfigTable()) {
+            qDebug() << "Failed to create current module channel config table!";
+            QMessageBox::warning(nullptr, "警告", "Kafka通道配置表创建失败，相关功能可能无法使用！");
+        } else {
+            qDebug() << "Current module channel config table created successfully";
+        }
+        if (!DatabaseManager::instance()->createVoltageModuleChannelConfigTable()) {
+            qDebug() << "Failed to create voltage module channel config table!";
+            QMessageBox::warning(nullptr, "警告", "Kafka电压通道配置表创建失败，相关功能可能无法使用！");
+        } else {
+            qDebug() << "Voltage module channel config table created successfully";
+        }
+
+        if (!DatabaseManager::instance()->createDigitalModuleChannelConfigTable()) {
+            qDebug() << "Failed to create digital module channel config table!";
+            QMessageBox::warning(nullptr, "警告", "Kafka开关量通道配置表创建失败，相关功能可能无法使用！");
+        } else {
+            qDebug() << "Digital module channel config table created successfully";
+        }
     }
 
     QTranslator translator;

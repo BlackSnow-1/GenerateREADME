@@ -12,6 +12,9 @@
 #include <QLabel>
 #include <QMessageBox>
 #include <QRegExp>
+#include "currentmoduleconfigwidget.h"
+#include "voltagemoduleconfigwidget.h"
+#include "digitalmoduleconfigwidget.h"
 
 class SystemConfigWidget;
 class ConfigModel;
@@ -35,12 +38,20 @@ private slots:
     void onLoadClicked();
 
 private:
+    QTabWidget *m_tabWidget = nullptr;
+
+    // Kafka服务器配置
     QLineEdit *m_configNameEdit = nullptr;
     QLineEdit *m_urlEdit = nullptr;
     QPushButton *m_saveButton = nullptr;
     QPushButton *m_resetButton = nullptr;
     QPushButton *m_loadButton = nullptr;
     ConfigModel *m_configModel = nullptr;
+
+    // Kafka通道配置
+    CurrentModuleConfigWidget *m_currentModuleWidget = nullptr;
+    VoltageModuleConfigWidget *m_voltageModuleWidget = nullptr;
+    DigitalModuleConfigWidget *m_digitalModuleWidget = nullptr;
 };
 
 class ConfigMainWindow : public QWidget

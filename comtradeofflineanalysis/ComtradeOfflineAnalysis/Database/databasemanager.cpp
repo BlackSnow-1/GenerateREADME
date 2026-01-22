@@ -5,6 +5,7 @@
 #include <QStandardPaths>
 #include <QUuid>
 
+
 DatabaseManager* DatabaseManager::m_instance = nullptr;
 
 DatabaseManager::DatabaseManager(QObject *parent) : QObject(parent)
@@ -306,4 +307,471 @@ bool DatabaseManager::deleteKafkaConfig(int id)
     query.prepare("DELETE FROM KafkaConfigTable WHERE id = :id");
     query.bindValue(":id", id);
     return query.exec();
+}
+
+
+
+bool DatabaseManager::createCurrentModuleChannelConfigTable() {
+    QSqlQuery query(m_database);
+
+    QString sql = "CREATE TABLE IF NOT EXISTS CurrentModuleChannelConfigTable ("
+                  "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                  "channel_name TEXT NOT NULL UNIQUE, "
+                  "channel_type TEXT DEFAULT '电流', "
+                  "phase TEXT, "
+                  "kafka_topic_name TEXT NOT NULL, "
+                  "kafka_channel_number INTEGER NOT NULL, "
+                  "conversion_coefficient REAL DEFAULT 1.0, "
+                  "UNIQUE(kafka_topic_name, kafka_channel_number)"
+                  ")";
+
+    if (!query.exec(sql)) {
+        qDebug() << "Failed to create CurrentModuleChannelConfigTable:" << query.lastError().text();
+        return false;
+    }
+
+    return true;
+}
+
+bool DatabaseManager::saveCurrentModuleChannelConfig(const CurrentModuleChannelConfig& config) {
+    QSqlQuery query(m_database);
+
+    // 检查是否已存在相同的topic和channel_number组合
+    query.prepare("SELECT id FROM CurrentModuleChannelConfigTable "
+                  "WHERE kafka_topic_name = ? AND kafka_channel_number = ? AND id != ?");
+    query.addBindValue(config.kafkaTopicName);
+    query.addBindValue(config.kafkaChannelNumber);
+    query.addBindValue(config.id);
+
+    if (query.exec() && query.next()) {
+        qDebug() << "Duplicate kafka_topic_name and kafka_channel_number combination found";
+        return false;
+    }
+
+    if (config.id <= 0) {
+        // 新增
+        query.prepare("INSERT INTO CurrentModuleChannelConfigTable "
+                      "(channel_name, channel_type, phase, kafka_topic_name, kafka_channel_number, conversion_coefficient) "
+                      "VALUES (?, ?, ?, ?, ?, ?)");
+    } else {
+        // 更新
+        query.prepare("UPDATE CurrentModuleChannelConfigTable SET "
+                      "channel_name = ?, channel_type = ?, phase = ?, "
+                      "kafka_topic_name = ?, kafka_channel_number = ?, conversion_coefficient = ? "
+                      "WHERE id = ?");
+        query.addBindValue(config.channelName);
+        query.addBindValue(config.channelType);
+        query.addBindValue(config.phase);
+        query.addBindValue(config.kafkaTopicName);
+        query.addBindValue(config.kafkaChannelNumber);
+        query.addBindValue(config.conversionCoefficient);
+        query.addBindValue(config.id);
+    }
+
+    if (config.id <= 0) {
+        query.addBindValue(config.channelName);
+        query.addBindValue(config.channelType);
+        query.addBindValue(config.phase);
+        query.addBindValue(config.kafkaTopicName);
+        query.addBindValue(config.kafkaChannelNumber);
+        query.addBindValue(config.conversionCoefficient);
+    }
+
+    if (!query.exec()) {
+        qDebug() << "Failed to save CurrentModuleChannelConfig:" << query.lastError().text();
+        return false;
+    }
+
+    return true;
+}
+
+bool DatabaseManager::updateCurrentModuleChannelConfig(const CurrentModuleChannelConfig& config) {
+    return saveCurrentModuleChannelConfig(config);
+}
+
+bool DatabaseManager::deleteCurrentModuleChannelConfig(int id) {
+    QSqlQuery query(m_database);
+    query.prepare("DELETE FROM CurrentModuleChannelConfigTable WHERE id = ?");
+    query.addBindValue(id);
+
+    if (!query.exec()) {
+        qDebug() << "Failed to delete CurrentModuleChannelConfig:" << query.lastError().text();
+        return false;
+    }
+
+    return true;
+}
+
+CurrentModuleChannelConfig DatabaseManager::loadCurrentModuleChannelConfig(int id) {
+    CurrentModuleChannelConfig config;
+
+    QSqlQuery query(m_database);
+    query.prepare("SELECT * FROM CurrentModuleChannelConfigTable WHERE id = ?");
+    query.addBindValue(id);
+
+    if (query.exec() && query.next()) {
+        config.id = query.value("id").toInt();
+        config.channelName = query.value("channel_name").toString();
+        config.channelType = query.value("channel_type").toString();
+        config.phase = query.value("phase").toString();
+        config.kafkaTopicName = query.value("kafka_topic_name").toString();
+        config.kafkaChannelNumber = query.value("kafka_channel_number").toInt();
+        config.conversionCoefficient = query.value("conversion_coefficient").toDouble();
+    }
+
+    return config;
+}
+
+QList<CurrentModuleChannelConfig> DatabaseManager::getAllCurrentModuleChannelConfigs() {
+    QList<CurrentModuleChannelConfig> configs;
+
+    QSqlQuery query(m_database);
+    query.prepare("SELECT * FROM CurrentModuleChannelConfigTable ORDER BY id");
+
+    if (query.exec()) {
+        while (query.next()) {
+            CurrentModuleChannelConfig config;
+            config.id = query.value("id").toInt();
+            config.channelName = query.value("channel_name").toString();
+            config.channelType = query.value("channel_type").toString();
+            config.phase = query.value("phase").toString();
+            config.kafkaTopicName = query.value("kafka_topic_name").toString();
+            config.kafkaChannelNumber = query.value("kafka_channel_number").toInt();
+            config.conversionCoefficient = query.value("conversion_coefficient").toDouble();
+            configs.append(config);
+        }
+    }
+
+    return configs;
+}
+
+QList<CurrentModuleChannelConfig> DatabaseManager::getCurrentModuleChannelConfigsByTopic(const QString& topicName) {
+    QList<CurrentModuleChannelConfig> configs;
+
+    QSqlQuery query(m_database);
+    query.prepare("SELECT * FROM CurrentModuleChannelConfigTable WHERE kafka_topic_name = ? ORDER BY kafka_channel_number");
+    query.addBindValue(topicName);
+
+    if (query.exec()) {
+        while (query.next()) {
+            CurrentModuleChannelConfig config;
+            config.id = query.value("id").toInt();
+            config.channelName = query.value("channel_name").toString();
+            config.channelType = query.value("channel_type").toString();
+            config.phase = query.value("phase").toString();
+            config.kafkaTopicName = query.value("kafka_topic_name").toString();
+            config.kafkaChannelNumber = query.value("kafka_channel_number").toInt();
+            config.conversionCoefficient = query.value("conversion_coefficient").toDouble();
+            configs.append(config);
+        }
+    }
+
+    return configs;
+}
+// databasemanager.cpp 中添加
+
+// ==================== 电压模块通道配置表方法 ====================
+bool DatabaseManager::createVoltageModuleChannelConfigTable() {
+    QSqlQuery query(m_database);
+
+    QString sql = "CREATE TABLE IF NOT EXISTS VoltageModuleChannelConfigTable ("
+                  "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                  "channel_name TEXT NOT NULL UNIQUE, "
+                  "channel_type TEXT DEFAULT '电压', "
+                  "phase TEXT, "
+                  "kafka_topic_name TEXT NOT NULL, "
+                  "kafka_channel_number INTEGER NOT NULL, "
+                  "conversion_coefficient REAL DEFAULT 1.0, "
+                  "UNIQUE(kafka_topic_name, kafka_channel_number)"
+                  ")";
+
+    if (!query.exec(sql)) {
+        qDebug() << "Failed to create VoltageModuleChannelConfigTable:" << query.lastError().text();
+        return false;
+    }
+
+    return true;
+}
+
+bool DatabaseManager::saveVoltageModuleChannelConfig(const VoltageModuleChannelConfig& config) {
+    QSqlQuery query(m_database);
+
+    // 检查是否已存在相同的topic和channel_number组合
+    query.prepare("SELECT id FROM VoltageModuleChannelConfigTable "
+                  "WHERE kafka_topic_name = ? AND kafka_channel_number = ? AND id != ?");
+    query.addBindValue(config.kafkaTopicName);
+    query.addBindValue(config.kafkaChannelNumber);
+    query.addBindValue(config.id);
+
+    if (query.exec() && query.next()) {
+        qDebug() << "Duplicate kafka_topic_name and kafka_channel_number combination found for voltage module";
+        return false;
+    }
+
+    if (config.id <= 0) {
+        // 新增
+        query.prepare("INSERT INTO VoltageModuleChannelConfigTable "
+                      "(channel_name, channel_type, phase, kafka_topic_name, kafka_channel_number, conversion_coefficient) "
+                      "VALUES (?, ?, ?, ?, ?, ?)");
+        query.addBindValue(config.channelName);
+        query.addBindValue(config.channelType);
+        query.addBindValue(config.phase);
+        query.addBindValue(config.kafkaTopicName);
+        query.addBindValue(config.kafkaChannelNumber);
+        query.addBindValue(config.conversionCoefficient);
+    } else {
+        // 更新
+        query.prepare("UPDATE VoltageModuleChannelConfigTable SET "
+                      "channel_name = ?, channel_type = ?, phase = ?, "
+                      "kafka_topic_name = ?, kafka_channel_number = ?, conversion_coefficient = ? "
+                      "WHERE id = ?");
+        query.addBindValue(config.channelName);
+        query.addBindValue(config.channelType);
+        query.addBindValue(config.phase);
+        query.addBindValue(config.kafkaTopicName);
+        query.addBindValue(config.kafkaChannelNumber);
+        query.addBindValue(config.conversionCoefficient);
+        query.addBindValue(config.id);
+    }
+
+    if (!query.exec()) {
+        qDebug() << "Failed to save VoltageModuleChannelConfig:" << query.lastError().text();
+        return false;
+    }
+
+    return true;
+}
+
+bool DatabaseManager::updateVoltageModuleChannelConfig(const VoltageModuleChannelConfig& config) {
+    return saveVoltageModuleChannelConfig(config);
+}
+
+bool DatabaseManager::deleteVoltageModuleChannelConfig(int id) {
+    QSqlQuery query(m_database);
+    query.prepare("DELETE FROM VoltageModuleChannelConfigTable WHERE id = ?");
+    query.addBindValue(id);
+
+    if (!query.exec()) {
+        qDebug() << "Failed to delete VoltageModuleChannelConfig:" << query.lastError().text();
+        return false;
+    }
+
+    return true;
+}
+
+VoltageModuleChannelConfig DatabaseManager::loadVoltageModuleChannelConfig(int id) {
+    VoltageModuleChannelConfig config;
+
+    QSqlQuery query(m_database);
+    query.prepare("SELECT * FROM VoltageModuleChannelConfigTable WHERE id = ?");
+    query.addBindValue(id);
+
+    if (query.exec() && query.next()) {
+        config.id = query.value("id").toInt();
+        config.channelName = query.value("channel_name").toString();
+        config.channelType = query.value("channel_type").toString();
+        config.phase = query.value("phase").toString();
+        config.kafkaTopicName = query.value("kafka_topic_name").toString();
+        config.kafkaChannelNumber = query.value("kafka_channel_number").toInt();
+        config.conversionCoefficient = query.value("conversion_coefficient").toDouble();
+    }
+
+    return config;
+}
+
+QList<VoltageModuleChannelConfig> DatabaseManager::getAllVoltageModuleChannelConfigs() {
+    QList<VoltageModuleChannelConfig> configs;
+
+    QSqlQuery query(m_database);
+    query.prepare("SELECT * FROM VoltageModuleChannelConfigTable ORDER BY id");
+
+    if (query.exec()) {
+        while (query.next()) {
+            VoltageModuleChannelConfig config;
+            config.id = query.value("id").toInt();
+            config.channelName = query.value("channel_name").toString();
+            config.channelType = query.value("channel_type").toString();
+            config.phase = query.value("phase").toString();
+            config.kafkaTopicName = query.value("kafka_topic_name").toString();
+            config.kafkaChannelNumber = query.value("kafka_channel_number").toInt();
+            config.conversionCoefficient = query.value("conversion_coefficient").toDouble();
+            configs.append(config);
+        }
+    }
+
+    return configs;
+}
+
+QList<VoltageModuleChannelConfig> DatabaseManager::getVoltageModuleChannelConfigsByTopic(const QString& topicName) {
+    QList<VoltageModuleChannelConfig> configs;
+
+    QSqlQuery query(m_database);
+    query.prepare("SELECT * FROM VoltageModuleChannelConfigTable WHERE kafka_topic_name = ? ORDER BY kafka_channel_number");
+    query.addBindValue(topicName);
+
+    if (query.exec()) {
+        while (query.next()) {
+            VoltageModuleChannelConfig config;
+            config.id = query.value("id").toInt();
+            config.channelName = query.value("channel_name").toString();
+            config.channelType = query.value("channel_type").toString();
+            config.phase = query.value("phase").toString();
+            config.kafkaTopicName = query.value("kafka_topic_name").toString();
+            config.kafkaChannelNumber = query.value("kafka_channel_number").toInt();
+            config.conversionCoefficient = query.value("conversion_coefficient").toDouble();
+            configs.append(config);
+        }
+    }
+
+    return configs;
+}
+
+// ==================== 开关量模块通道配置表方法 ====================
+bool DatabaseManager::createDigitalModuleChannelConfigTable() {
+    QSqlQuery query(m_database);
+
+    QString sql = "CREATE TABLE IF NOT EXISTS DigitalModuleChannelConfigTable ("
+                  "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                  "channel_name TEXT NOT NULL UNIQUE, "
+                  "channel_type TEXT DEFAULT '开关量', "
+                  "phase TEXT, "
+                  "kafka_topic_name TEXT NOT NULL, "
+                  "kafka_channel_number INTEGER NOT NULL, "
+                  "UNIQUE(kafka_topic_name, kafka_channel_number)"
+                  ")";
+
+    if (!query.exec(sql)) {
+        qDebug() << "Failed to create DigitalModuleChannelConfigTable:" << query.lastError().text();
+        return false;
+    }
+
+    return true;
+}
+
+bool DatabaseManager::saveDigitalModuleChannelConfig(const DigitalModuleChannelConfig& config) {
+    QSqlQuery query(m_database);
+
+    // 检查是否已存在相同的topic和channel_number组合
+    query.prepare("SELECT id FROM DigitalModuleChannelConfigTable "
+                  "WHERE kafka_topic_name = ? AND kafka_channel_number = ? AND id != ?");
+    query.addBindValue(config.kafkaTopicName);
+    query.addBindValue(config.kafkaChannelNumber);
+    query.addBindValue(config.id);
+
+    if (query.exec() && query.next()) {
+        qDebug() << "Duplicate kafka_topic_name and kafka_channel_number combination found for digital module";
+        return false;
+    }
+
+    if (config.id <= 0) {
+        // 新增
+        query.prepare("INSERT INTO DigitalModuleChannelConfigTable "
+                      "(channel_name, channel_type, phase, kafka_topic_name, kafka_channel_number) "
+                      "VALUES (?, ?, ?, ?, ?)");
+        query.addBindValue(config.channelName);
+        query.addBindValue(config.channelType);
+        query.addBindValue(config.phase);
+        query.addBindValue(config.kafkaTopicName);
+        query.addBindValue(config.kafkaChannelNumber);
+    } else {
+        // 更新
+        query.prepare("UPDATE DigitalModuleChannelConfigTable SET "
+                      "channel_name = ?, channel_type = ?, phase = ?, "
+                      "kafka_topic_name = ?, kafka_channel_number = ? "
+                      "WHERE id = ?");
+        query.addBindValue(config.channelName);
+        query.addBindValue(config.channelType);
+        query.addBindValue(config.phase);
+        query.addBindValue(config.kafkaTopicName);
+        query.addBindValue(config.kafkaChannelNumber);
+        query.addBindValue(config.id);
+    }
+
+    if (!query.exec()) {
+        qDebug() << "Failed to save DigitalModuleChannelConfig:" << query.lastError().text();
+        return false;
+    }
+
+    return true;
+}
+
+bool DatabaseManager::updateDigitalModuleChannelConfig(const DigitalModuleChannelConfig& config) {
+    return saveDigitalModuleChannelConfig(config);
+}
+
+bool DatabaseManager::deleteDigitalModuleChannelConfig(int id) {
+    QSqlQuery query(m_database);
+    query.prepare("DELETE FROM DigitalModuleChannelConfigTable WHERE id = ?");
+    query.addBindValue(id);
+
+    if (!query.exec()) {
+        qDebug() << "Failed to delete DigitalModuleChannelConfig:" << query.lastError().text();
+        return false;
+    }
+
+    return true;
+}
+
+DigitalModuleChannelConfig DatabaseManager::loadDigitalModuleChannelConfig(int id) {
+    DigitalModuleChannelConfig config;
+
+    QSqlQuery query(m_database);
+    query.prepare("SELECT * FROM DigitalModuleChannelConfigTable WHERE id = ?");
+    query.addBindValue(id);
+
+    if (query.exec() && query.next()) {
+        config.id = query.value("id").toInt();
+        config.channelName = query.value("channel_name").toString();
+        config.channelType = query.value("channel_type").toString();
+        config.phase = query.value("phase").toString();
+        config.kafkaTopicName = query.value("kafka_topic_name").toString();
+        config.kafkaChannelNumber = query.value("kafka_channel_number").toInt();
+    }
+
+    return config;
+}
+
+QList<DigitalModuleChannelConfig> DatabaseManager::getAllDigitalModuleChannelConfigs() {
+    QList<DigitalModuleChannelConfig> configs;
+
+    QSqlQuery query(m_database);
+    query.prepare("SELECT * FROM DigitalModuleChannelConfigTable ORDER BY id");
+
+    if (query.exec()) {
+        while (query.next()) {
+            DigitalModuleChannelConfig config;
+            config.id = query.value("id").toInt();
+            config.channelName = query.value("channel_name").toString();
+            config.channelType = query.value("channel_type").toString();
+            config.phase = query.value("phase").toString();
+            config.kafkaTopicName = query.value("kafka_topic_name").toString();
+            config.kafkaChannelNumber = query.value("kafka_channel_number").toInt();
+            configs.append(config);
+        }
+    }
+
+    return configs;
+}
+
+QList<DigitalModuleChannelConfig> DatabaseManager::getDigitalModuleChannelConfigsByTopic(const QString& topicName) {
+    QList<DigitalModuleChannelConfig> configs;
+
+    QSqlQuery query(m_database);
+    query.prepare("SELECT * FROM DigitalModuleChannelConfigTable WHERE kafka_topic_name = ? ORDER BY kafka_channel_number");
+    query.addBindValue(topicName);
+
+    if (query.exec()) {
+        while (query.next()) {
+            DigitalModuleChannelConfig config;
+            config.id = query.value("id").toInt();
+            config.channelName = query.value("channel_name").toString();
+            config.channelType = query.value("channel_type").toString();
+            config.phase = query.value("phase").toString();
+            config.kafkaTopicName = query.value("kafka_topic_name").toString();
+            config.kafkaChannelNumber = query.value("kafka_channel_number").toInt();
+            configs.append(config);
+        }
+    }
+
+    return configs;
 }
