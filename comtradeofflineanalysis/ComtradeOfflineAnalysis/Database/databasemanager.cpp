@@ -1392,11 +1392,38 @@ bool DatabaseManager::syncVoltageAnalogChannelsFromModuleConfig() {
     m_database.transaction();
 
     try {
+        // 1. 删除孤儿记录（在模块配置中已不存在的通道）
+        QSet<int> existingChannelIds;
+        query.prepare("SELECT channel_id FROM VoltageAnalogChannelConfigTable");
+        if (!query.exec()) {
+            qDebug() << "Error getting existing channel ids:" << query.lastError().text();
+            m_database.rollback();
+            return false;
+        }
+        while (query.next()) {
+            existingChannelIds.insert(query.value(0).toInt());
+        }
+
+        QSet<int> moduleChannelIds;
         for (const auto& moduleConfig : moduleConfigs) {
-            // 检查是否已存在
+            moduleChannelIds.insert(moduleConfig.id);
+        }
+
+        QSet<int> toDelete = existingChannelIds - moduleChannelIds;
+        for (int channelId : toDelete) {
+            query.prepare("DELETE FROM VoltageAnalogChannelConfigTable WHERE channel_id = ?");
+            query.addBindValue(channelId);
+            if (!query.exec()) {
+                qDebug() << "Error deleting orphan channel" << channelId << ":" << query.lastError().text();
+                m_database.rollback();
+                return false;
+            }
+        }
+
+        // 2. 处理现有通道（插入或更新）
+        for (const auto& moduleConfig : moduleConfigs) {
             query.prepare("SELECT id FROM VoltageAnalogChannelConfigTable WHERE channel_id = ?");
             query.addBindValue(moduleConfig.id);
-
             if (!query.exec()) {
                 qDebug() << "Error checking channel existence:" << query.lastError().text();
                 m_database.rollback();
@@ -1465,7 +1492,6 @@ bool DatabaseManager::syncVoltageAnalogChannelsFromModuleConfig() {
     }
 }
 
-
 bool DatabaseManager::syncCurrentAnalogChannelsFromModuleConfig() {
     QSqlQuery query(m_database);
 
@@ -1486,10 +1512,38 @@ bool DatabaseManager::syncCurrentAnalogChannelsFromModuleConfig() {
     m_database.transaction();
 
     try {
+        // 1. 删除孤儿记录
+        QSet<int> existingChannelIds;
+        query.prepare("SELECT channel_id FROM CurrentAnalogChannelConfigTable");
+        if (!query.exec()) {
+            qDebug() << "Error getting existing channel ids:" << query.lastError().text();
+            m_database.rollback();
+            return false;
+        }
+        while (query.next()) {
+            existingChannelIds.insert(query.value(0).toInt());
+        }
+
+        QSet<int> moduleChannelIds;
+        for (const auto& moduleConfig : moduleConfigs) {
+            moduleChannelIds.insert(moduleConfig.id);
+        }
+
+        QSet<int> toDelete = existingChannelIds - moduleChannelIds;
+        for (int channelId : toDelete) {
+            query.prepare("DELETE FROM CurrentAnalogChannelConfigTable WHERE channel_id = ?");
+            query.addBindValue(channelId);
+            if (!query.exec()) {
+                qDebug() << "Error deleting orphan channel" << channelId << ":" << query.lastError().text();
+                m_database.rollback();
+                return false;
+            }
+        }
+
+        // 2. 处理现有通道
         for (const auto& moduleConfig : moduleConfigs) {
             query.prepare("SELECT id FROM CurrentAnalogChannelConfigTable WHERE channel_id = ?");
             query.addBindValue(moduleConfig.id);
-
             if (!query.exec()) {
                 qDebug() << "Error checking channel existence:" << query.lastError().text();
                 m_database.rollback();
