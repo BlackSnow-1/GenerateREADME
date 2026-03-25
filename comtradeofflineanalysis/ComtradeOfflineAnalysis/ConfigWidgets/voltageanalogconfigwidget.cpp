@@ -23,9 +23,9 @@ void VoltageAnalogConfigWidget::setupUI()
     m_model = new QStandardItemModel(this);
     qDebug() << "Created table view and model";
 
-    // 表头增加“设备内通道号”列
+    // 表头：增加“相别”列
     QStringList headers;
-    headers << "全局ID" << "设备内通道号" << "通道名称"
+    headers << "全局ID" << "设备内通道号" << "通道名称" << "相别"
             << "高越限值(V)" << "高越限投入"
             << "低越限值(V)" << "低越限投入"
             << "突变量(V)" << "突变量投入"
@@ -40,25 +40,26 @@ void VoltageAnalogConfigWidget::setupUI()
     m_tableView->setSelectionMode(QAbstractItemView::SingleSelection);
     m_tableView->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
 
-    // 列宽
+    // 列宽调整（索引变化）
     m_tableView->horizontalHeader()->setStretchLastSection(true);
     m_tableView->setColumnWidth(0, 60);   // 全局ID
     m_tableView->setColumnWidth(1, 100);  // 设备内通道号
     m_tableView->setColumnWidth(2, 120);  // 通道名称
-    m_tableView->setColumnWidth(3, 80);   // 高越限值
-    m_tableView->setColumnWidth(4, 70);   // 高越限投入
-    m_tableView->setColumnWidth(5, 80);   // 低越限值
-    m_tableView->setColumnWidth(6, 70);   // 低越限投入
-    m_tableView->setColumnWidth(7, 80);   // 突变量
-    m_tableView->setColumnWidth(8, 70);   // 突变量投入
-    m_tableView->setColumnWidth(9, 80);   // 2次谐波
-    m_tableView->setColumnWidth(10, 70);  // 2次谐波投入
-    m_tableView->setColumnWidth(11, 80);  // 3次谐波
-    m_tableView->setColumnWidth(12, 70);  // 3次谐波投入
-    m_tableView->setColumnWidth(13, 80);  // 5次谐波
-    m_tableView->setColumnWidth(14, 70);  // 5次谐波投入
-    m_tableView->setColumnWidth(15, 80);  // 7次谐波
-    m_tableView->setColumnWidth(16, 70);  // 7次谐波投入
+    m_tableView->setColumnWidth(3, 80);   // 相别
+    m_tableView->setColumnWidth(4, 80);   // 高越限值
+    m_tableView->setColumnWidth(5, 70);   // 高越限投入
+    m_tableView->setColumnWidth(6, 80);   // 低越限值
+    m_tableView->setColumnWidth(7, 70);   // 低越限投入
+    m_tableView->setColumnWidth(8, 80);   // 突变量
+    m_tableView->setColumnWidth(9, 70);   // 突变量投入
+    m_tableView->setColumnWidth(10, 80);  // 2次谐波
+    m_tableView->setColumnWidth(11, 70);  // 2次谐波投入
+    m_tableView->setColumnWidth(12, 80);  // 3次谐波
+    m_tableView->setColumnWidth(13, 70);  // 3次谐波投入
+    m_tableView->setColumnWidth(14, 80);  // 5次谐波
+    m_tableView->setColumnWidth(15, 70);  // 5次谐波投入
+    m_tableView->setColumnWidth(16, 80);  // 7次谐波
+    m_tableView->setColumnWidth(17, 70);  // 7次谐波投入
 
     // 按钮组
     QWidget *buttonWidget = new QWidget(this);
@@ -132,16 +133,22 @@ void VoltageAnalogConfigWidget::loadConfigs()
         deviceNumberItem->setTextAlignment(Qt::AlignCenter);
         m_model->setItem(row, 1, deviceNumberItem);
 
-        // 通道名称
+        // 通道名称（只读）
         QStandardItem *channelNameItem = new QStandardItem(config.channelName);
         channelNameItem->setEditable(false);
         channelNameItem->setTextAlignment(Qt::AlignLeft | Qt::AlignVCenter);
         m_model->setItem(row, 2, channelNameItem);
 
+        // 相别（只读）
+        QStandardItem *phaseItem = new QStandardItem(config.phase);
+        phaseItem->setEditable(false);
+        phaseItem->setTextAlignment(Qt::AlignCenter);
+        m_model->setItem(row, 3, phaseItem);
+
         // 高越限值
         QStandardItem *highLimitValueItem = new QStandardItem(QString::number(config.highLimitValue, 'f', 2));
         highLimitValueItem->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
-        m_model->setItem(row, 3, highLimitValueItem);
+        m_model->setItem(row, 4, highLimitValueItem);
 
         // 高越限投入
         QStandardItem *highLimitEnabledItem = new QStandardItem();
@@ -149,12 +156,12 @@ void VoltageAnalogConfigWidget::loadConfigs()
         highLimitEnabledItem->setCheckState(config.highLimitEnabled ? Qt::Checked : Qt::Unchecked);
         highLimitEnabledItem->setTextAlignment(Qt::AlignCenter);
         highLimitEnabledItem->setEditable(true);
-        m_model->setItem(row, 4, highLimitEnabledItem);
+        m_model->setItem(row, 5, highLimitEnabledItem);
 
         // 低越限值
         QStandardItem *lowLimitValueItem = new QStandardItem(QString::number(config.lowLimitValue, 'f', 2));
         lowLimitValueItem->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
-        m_model->setItem(row, 5, lowLimitValueItem);
+        m_model->setItem(row, 6, lowLimitValueItem);
 
         // 低越限投入
         QStandardItem *lowLimitEnabledItem = new QStandardItem();
@@ -162,12 +169,12 @@ void VoltageAnalogConfigWidget::loadConfigs()
         lowLimitEnabledItem->setCheckState(config.lowLimitEnabled ? Qt::Checked : Qt::Unchecked);
         lowLimitEnabledItem->setTextAlignment(Qt::AlignCenter);
         lowLimitEnabledItem->setEditable(true);
-        m_model->setItem(row, 6, lowLimitEnabledItem);
+        m_model->setItem(row, 7, lowLimitEnabledItem);
 
         // 突变量
         QStandardItem *suddenChangeValueItem = new QStandardItem(QString::number(config.suddenChangeValue, 'f', 3));
         suddenChangeValueItem->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
-        m_model->setItem(row, 7, suddenChangeValueItem);
+        m_model->setItem(row, 8, suddenChangeValueItem);
 
         // 突变量投入
         QStandardItem *suddenChangeEnabledItem = new QStandardItem();
@@ -175,12 +182,12 @@ void VoltageAnalogConfigWidget::loadConfigs()
         suddenChangeEnabledItem->setCheckState(config.suddenChangeEnabled ? Qt::Checked : Qt::Unchecked);
         suddenChangeEnabledItem->setTextAlignment(Qt::AlignCenter);
         suddenChangeEnabledItem->setEditable(true);
-        m_model->setItem(row, 8, suddenChangeEnabledItem);
+        m_model->setItem(row, 9, suddenChangeEnabledItem);
 
         // 2次谐波
         QStandardItem *harmonic2ndValueItem = new QStandardItem(QString::number(config.harmonic2ndValue, 'f', 3));
         harmonic2ndValueItem->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
-        m_model->setItem(row, 9, harmonic2ndValueItem);
+        m_model->setItem(row, 10, harmonic2ndValueItem);
 
         // 2次谐波投入
         QStandardItem *harmonic2ndEnabledItem = new QStandardItem();
@@ -188,12 +195,12 @@ void VoltageAnalogConfigWidget::loadConfigs()
         harmonic2ndEnabledItem->setCheckState(config.harmonic2ndEnabled ? Qt::Checked : Qt::Unchecked);
         harmonic2ndEnabledItem->setTextAlignment(Qt::AlignCenter);
         harmonic2ndEnabledItem->setEditable(true);
-        m_model->setItem(row, 10, harmonic2ndEnabledItem);
+        m_model->setItem(row, 11, harmonic2ndEnabledItem);
 
         // 3次谐波
         QStandardItem *harmonic3rdValueItem = new QStandardItem(QString::number(config.harmonic3rdValue, 'f', 3));
         harmonic3rdValueItem->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
-        m_model->setItem(row, 11, harmonic3rdValueItem);
+        m_model->setItem(row, 12, harmonic3rdValueItem);
 
         // 3次谐波投入
         QStandardItem *harmonic3rdEnabledItem = new QStandardItem();
@@ -201,12 +208,12 @@ void VoltageAnalogConfigWidget::loadConfigs()
         harmonic3rdEnabledItem->setCheckState(config.harmonic3rdEnabled ? Qt::Checked : Qt::Unchecked);
         harmonic3rdEnabledItem->setTextAlignment(Qt::AlignCenter);
         harmonic3rdEnabledItem->setEditable(true);
-        m_model->setItem(row, 12, harmonic3rdEnabledItem);
+        m_model->setItem(row, 13, harmonic3rdEnabledItem);
 
         // 5次谐波
         QStandardItem *harmonic5thValueItem = new QStandardItem(QString::number(config.harmonic5thValue, 'f', 3));
         harmonic5thValueItem->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
-        m_model->setItem(row, 13, harmonic5thValueItem);
+        m_model->setItem(row, 14, harmonic5thValueItem);
 
         // 5次谐波投入
         QStandardItem *harmonic5thEnabledItem = new QStandardItem();
@@ -214,12 +221,12 @@ void VoltageAnalogConfigWidget::loadConfigs()
         harmonic5thEnabledItem->setCheckState(config.harmonic5thEnabled ? Qt::Checked : Qt::Unchecked);
         harmonic5thEnabledItem->setTextAlignment(Qt::AlignCenter);
         harmonic5thEnabledItem->setEditable(true);
-        m_model->setItem(row, 14, harmonic5thEnabledItem);
+        m_model->setItem(row, 15, harmonic5thEnabledItem);
 
         // 7次谐波
         QStandardItem *harmonic7thValueItem = new QStandardItem(QString::number(config.harmonic7thValue, 'f', 3));
         harmonic7thValueItem->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
-        m_model->setItem(row, 15, harmonic7thValueItem);
+        m_model->setItem(row, 16, harmonic7thValueItem);
 
         // 7次谐波投入
         QStandardItem *harmonic7thEnabledItem = new QStandardItem();
@@ -227,7 +234,7 @@ void VoltageAnalogConfigWidget::loadConfigs()
         harmonic7thEnabledItem->setCheckState(config.harmonic7thEnabled ? Qt::Checked : Qt::Unchecked);
         harmonic7thEnabledItem->setTextAlignment(Qt::AlignCenter);
         harmonic7thEnabledItem->setEditable(true);
-        m_model->setItem(row, 16, harmonic7thEnabledItem);
+        m_model->setItem(row, 17, harmonic7thEnabledItem);
 
         m_configCache[config.channelId] = config;
     }
@@ -273,7 +280,7 @@ void VoltageAnalogConfigWidget::onSaveClicked()
 void VoltageAnalogConfigWidget::onSyncClicked()
 {
     int result = QMessageBox::question(this, "确认同步",
-        "同步将从Kafka电压模块配置更新通道列表，是否继续？",
+        "同步将从Kafka电压模块配置更新通道列表和相别，是否继续？",
         QMessageBox::Yes | QMessageBox::No);
 
     if (result == QMessageBox::Yes) {
@@ -294,20 +301,20 @@ void VoltageAnalogConfigWidget::onResetClicked()
 
     if (result == QMessageBox::Yes) {
         for (int row = 0; row < m_model->rowCount(); ++row) {
-            m_model->item(row, 3)->setText("120.00");   // 高越限值
-            m_model->item(row, 4)->setCheckState(Qt::Checked);
-            m_model->item(row, 5)->setText("80.00");
-            m_model->item(row, 6)->setCheckState(Qt::Checked);
-            m_model->item(row, 7)->setText("0.100");
-            m_model->item(row, 8)->setCheckState(Qt::Checked);
-            m_model->item(row, 9)->setText("0.100");
-            m_model->item(row, 10)->setCheckState(Qt::Unchecked);
-            m_model->item(row, 11)->setText("0.100");
-            m_model->item(row, 12)->setCheckState(Qt::Unchecked);
-            m_model->item(row, 13)->setText("0.100");
-            m_model->item(row, 14)->setCheckState(Qt::Unchecked);
-            m_model->item(row, 15)->setText("0.100");
-            m_model->item(row, 16)->setCheckState(Qt::Unchecked);
+            m_model->item(row, 4)->setText("120.00");   // 高越限值
+            m_model->item(row, 5)->setCheckState(Qt::Checked);
+            m_model->item(row, 6)->setText("80.00");
+            m_model->item(row, 7)->setCheckState(Qt::Checked);
+            m_model->item(row, 8)->setText("0.100");
+            m_model->item(row, 9)->setCheckState(Qt::Checked);
+            m_model->item(row, 10)->setText("0.100");
+            m_model->item(row, 11)->setCheckState(Qt::Unchecked);
+            m_model->item(row, 12)->setText("0.100");
+            m_model->item(row, 13)->setCheckState(Qt::Unchecked);
+            m_model->item(row, 14)->setText("0.100");
+            m_model->item(row, 15)->setCheckState(Qt::Unchecked);
+            m_model->item(row, 16)->setText("0.100");
+            m_model->item(row, 17)->setCheckState(Qt::Unchecked);
         }
         QMessageBox::information(this, "提示", "已重置所有值为默认值！");
     }
@@ -325,20 +332,20 @@ void VoltageAnalogConfigWidget::onCellChanged(QStandardItem *item)
     int row = item->row();
     int col = item->column();
 
-    QVector<int> valueColumns = {3, 5, 7, 9, 11, 13, 15};
+    QVector<int> valueColumns = {4, 6, 8, 10, 12, 14, 16}; // 更新后的数值列索引
     if (valueColumns.contains(col)) {
         if (!validateConfig(row)) {
             int channelId = m_model->item(row, 0)->text().toInt();
             if (m_configCache.contains(channelId)) {
                 VoltageAnalogChannelConfig config = m_configCache[channelId];
                 switch (col) {
-                    case 3: item->setText(QString::number(config.highLimitValue, 'f', 2)); break;
-                    case 5: item->setText(QString::number(config.lowLimitValue, 'f', 2)); break;
-                    case 7: item->setText(QString::number(config.suddenChangeValue, 'f', 3)); break;
-                    case 9: item->setText(QString::number(config.harmonic2ndValue, 'f', 3)); break;
-                    case 11: item->setText(QString::number(config.harmonic3rdValue, 'f', 3)); break;
-                    case 13: item->setText(QString::number(config.harmonic5thValue, 'f', 3)); break;
-                    case 15: item->setText(QString::number(config.harmonic7thValue, 'f', 3)); break;
+                    case 4: item->setText(QString::number(config.highLimitValue, 'f', 2)); break;
+                    case 6: item->setText(QString::number(config.lowLimitValue, 'f', 2)); break;
+                    case 8: item->setText(QString::number(config.suddenChangeValue, 'f', 3)); break;
+                    case 10: item->setText(QString::number(config.harmonic2ndValue, 'f', 3)); break;
+                    case 12: item->setText(QString::number(config.harmonic3rdValue, 'f', 3)); break;
+                    case 14: item->setText(QString::number(config.harmonic5thValue, 'f', 3)); break;
+                    case 16: item->setText(QString::number(config.harmonic7thValue, 'f', 3)); break;
                 }
                 disconnect(m_model, &QStandardItemModel::itemChanged, this, &VoltageAnalogConfigWidget::onCellChanged);
                 m_model->setItem(row, col, item);
@@ -355,24 +362,25 @@ void VoltageAnalogConfigWidget::updateConfigFromRow(int row)
     VoltageAnalogChannelConfig config;
     config.channelId = channelId;
     config.channelName = m_model->item(row, 2)->text();
+    config.phase = m_model->item(row, 3)->text(); // 相别只读，但为了缓存完整性读取（实际不会修改）
     if (m_configCache.contains(channelId)) {
         config.id = m_configCache[channelId].id;
     }
 
-    config.highLimitValue = m_model->item(row, 3)->text().toDouble();
-    config.highLimitEnabled = m_model->item(row, 4)->checkState() == Qt::Checked ? 1 : 0;
-    config.lowLimitValue = m_model->item(row, 5)->text().toDouble();
-    config.lowLimitEnabled = m_model->item(row, 6)->checkState() == Qt::Checked ? 1 : 0;
-    config.suddenChangeValue = m_model->item(row, 7)->text().toDouble();
-    config.suddenChangeEnabled = m_model->item(row, 8)->checkState() == Qt::Checked ? 1 : 0;
-    config.harmonic2ndValue = m_model->item(row, 9)->text().toDouble();
-    config.harmonic2ndEnabled = m_model->item(row, 10)->checkState() == Qt::Checked ? 1 : 0;
-    config.harmonic3rdValue = m_model->item(row, 11)->text().toDouble();
-    config.harmonic3rdEnabled = m_model->item(row, 12)->checkState() == Qt::Checked ? 1 : 0;
-    config.harmonic5thValue = m_model->item(row, 13)->text().toDouble();
-    config.harmonic5thEnabled = m_model->item(row, 14)->checkState() == Qt::Checked ? 1 : 0;
-    config.harmonic7thValue = m_model->item(row, 15)->text().toDouble();
-    config.harmonic7thEnabled = m_model->item(row, 16)->checkState() == Qt::Checked ? 1 : 0;
+    config.highLimitValue = m_model->item(row, 4)->text().toDouble();
+    config.highLimitEnabled = m_model->item(row, 5)->checkState() == Qt::Checked ? 1 : 0;
+    config.lowLimitValue = m_model->item(row, 6)->text().toDouble();
+    config.lowLimitEnabled = m_model->item(row, 7)->checkState() == Qt::Checked ? 1 : 0;
+    config.suddenChangeValue = m_model->item(row, 8)->text().toDouble();
+    config.suddenChangeEnabled = m_model->item(row, 9)->checkState() == Qt::Checked ? 1 : 0;
+    config.harmonic2ndValue = m_model->item(row, 10)->text().toDouble();
+    config.harmonic2ndEnabled = m_model->item(row, 11)->checkState() == Qt::Checked ? 1 : 0;
+    config.harmonic3rdValue = m_model->item(row, 12)->text().toDouble();
+    config.harmonic3rdEnabled = m_model->item(row, 13)->checkState() == Qt::Checked ? 1 : 0;
+    config.harmonic5thValue = m_model->item(row, 14)->text().toDouble();
+    config.harmonic5thEnabled = m_model->item(row, 15)->checkState() == Qt::Checked ? 1 : 0;
+    config.harmonic7thValue = m_model->item(row, 16)->text().toDouble();
+    config.harmonic7thEnabled = m_model->item(row, 17)->checkState() == Qt::Checked ? 1 : 0;
 
     m_configCache[channelId] = config;
 }
@@ -381,7 +389,7 @@ bool VoltageAnalogConfigWidget::validateConfig(int row)
 {
     if (row < 0 || row >= m_model->rowCount()) return false;
 
-    QVector<int> valueColumns = {3, 5, 7, 9, 11, 13, 15};
+    QVector<int> valueColumns = {4, 6, 8, 10, 12, 14, 16}; // 更新后的数值列索引
     for (int col : valueColumns) {
         QStandardItem* item = m_model->item(row, col);
         if (!item) continue;
@@ -395,8 +403,8 @@ bool VoltageAnalogConfigWidget::validateConfig(int row)
         }
     }
 
-    QStandardItem* highItem = m_model->item(row, 3);
-    QStandardItem* lowItem = m_model->item(row, 5);
+    QStandardItem* highItem = m_model->item(row, 4);
+    QStandardItem* lowItem = m_model->item(row, 6);
     if (highItem && lowItem && !highItem->text().isEmpty() && !lowItem->text().isEmpty()) {
         bool ok1, ok2;
         double highLimit = highItem->text().toDouble(&ok1);

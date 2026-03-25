@@ -14,6 +14,7 @@ struct CurrentAnalogChannelConfig {
     int id = 0;
     int channelId;                 // 对应CurrentModuleChannelConfigTable的id
     QString channelName;           // 通道名称（从CurrentModuleChannelConfigTable读取）
+    QString phase;                 // 相别（从模块配置同步）
 
     double highLimitValue = 6.0;
     int highLimitEnabled = 1;
@@ -44,6 +45,7 @@ struct VoltageAnalogChannelConfig {
     int id = 0;
     int channelId;                 // 对应VoltageModuleChannelConfigTable的id
     QString channelName;
+    QString phase;                 // 相别（从模块配置同步）
 
     double highLimitValue = 120.0;
     int highLimitEnabled = 1;

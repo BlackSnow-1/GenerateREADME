@@ -83,8 +83,8 @@ void NetworkConfigWidget::setupUI()
 
     // 添加所有标签页
     m_tabWidget->addTab(kafkaServerTab, "Kafka服务器配置");
-    m_tabWidget->addTab(m_currentModuleWidget, "Kafka电流模块通道配置");
     m_tabWidget->addTab(m_voltageModuleWidget, "Kafka电压模块通道配置");
+    m_tabWidget->addTab(m_currentModuleWidget, "Kafka电流模块通道配置");
     m_tabWidget->addTab(m_digitalModuleWidget, "Kafka开关量模块通道配置");
 
     // 添加到主布局

@@ -1,4 +1,3 @@
-// ==================== currentanalogconfigwidget.h ====================
 #ifndef CURRENTANALOGCONFIGWIDGET_H
 #define CURRENTANALOGCONFIGWIDGET_H
 
@@ -33,7 +32,6 @@ private:
     void loadChannelsFromModuleConfig();
     void updateConfigFromRow(int row);
     bool validateConfig(int row);
-    // 辅助函数：根据channelId获取设备内通道号
     int getDeviceChannelNumber(int channelId);
 
 private:
@@ -44,9 +42,7 @@ private:
     QPushButton *m_resetButton = nullptr;
     QPushButton *m_refreshButton = nullptr;
 
-    // 缓存当前配置
     QMap<int, CurrentAnalogChannelConfig> m_configCache;
-    // 缓存模块配置的设备内通道号
     QMap<int, int> m_deviceChannelNumberCache;
 };
 

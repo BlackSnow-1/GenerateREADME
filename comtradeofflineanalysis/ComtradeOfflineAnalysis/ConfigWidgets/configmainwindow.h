@@ -55,6 +55,7 @@ private:
     CurrentModuleConfigWidget *m_currentModuleWidget = nullptr;
     VoltageModuleConfigWidget *m_voltageModuleWidget = nullptr;
     DigitalModuleConfigWidget *m_digitalModuleWidget = nullptr;
+
 };
 
 class ConfigMainWindow : public QWidget

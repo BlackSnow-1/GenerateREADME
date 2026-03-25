@@ -36,7 +36,7 @@ private:
     void loadChannelsFromModuleConfig();
     void updateConfigFromRow(int row);
     bool validateConfig(int row);
-    int getDeviceChannelNumber(int channelId);  // 新增辅助函数
+    int getDeviceChannelNumber(int channelId);
 
 private:
     QTableView *m_tableView = nullptr;
@@ -47,7 +47,7 @@ private:
     QPushButton *m_refreshButton = nullptr;
 
     QMap<int, VoltageAnalogChannelConfig> m_configCache;
-    QMap<int, int> m_deviceChannelNumberCache;  // 缓存模块配置的设备内通道号
+    QMap<int, int> m_deviceChannelNumberCache;
 };
 
 #endif // VOLTAGEANALOGCONFIGWIDGET_H
