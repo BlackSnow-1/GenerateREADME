@@ -19,13 +19,12 @@ void DigitalModuleConfigWidget::setupUI()
     mainLayout->setContentsMargins(10, 10, 10, 10);
     mainLayout->setSpacing(10);
 
-    // 表格视图
     m_tableView = new QTableView(this);
     m_model = new QStandardItemModel(this);
 
-    // 设置表头
+    // 表头增加“设备内通道号”列
     QStringList headers;
-    headers << "通道号ID" << "通道名称" << "通道类型" << "相别"
+    headers << "全局ID" << "设备内通道号" << "通道名称" << "通道类型" << "相别"
             << "Kafka Topic通道名称" << "Kafka Topic通道号";
     m_model->setHorizontalHeaderLabels(headers);
 
@@ -34,16 +33,15 @@ void DigitalModuleConfigWidget::setupUI()
     m_tableView->setSelectionMode(QAbstractItemView::SingleSelection);
     m_tableView->setEditTriggers(QAbstractItemView::NoEditTriggers);
 
-    // 设置列宽
     m_tableView->horizontalHeader()->setStretchLastSection(true);
-    m_tableView->setColumnWidth(0, 80);
-    m_tableView->setColumnWidth(1, 150);
-    m_tableView->setColumnWidth(2, 80);
-    m_tableView->setColumnWidth(3, 60);
-    m_tableView->setColumnWidth(4, 150);
-    m_tableView->setColumnWidth(5, 120);
+    m_tableView->setColumnWidth(0, 70);
+    m_tableView->setColumnWidth(1, 100);
+    m_tableView->setColumnWidth(2, 150);
+    m_tableView->setColumnWidth(3, 80);
+    m_tableView->setColumnWidth(4, 60);
+    m_tableView->setColumnWidth(5, 150);
+    m_tableView->setColumnWidth(6, 120);
 
-    // 按钮组
     QWidget *buttonWidget = new QWidget(this);
     QHBoxLayout *buttonLayout = new QHBoxLayout(buttonWidget);
     buttonLayout->setContentsMargins(0, 0, 0, 0);
@@ -59,14 +57,12 @@ void DigitalModuleConfigWidget::setupUI()
     buttonLayout->addWidget(m_deleteButton);
     buttonLayout->addWidget(m_refreshButton);
 
-    // 连接信号槽
     connect(m_addButton, &QPushButton::clicked, this, &DigitalModuleConfigWidget::onAddClicked);
     connect(m_editButton, &QPushButton::clicked, this, &DigitalModuleConfigWidget::onEditClicked);
     connect(m_deleteButton, &QPushButton::clicked, this, &DigitalModuleConfigWidget::onDeleteClicked);
     connect(m_refreshButton, &QPushButton::clicked, this, &DigitalModuleConfigWidget::onRefreshClicked);
     connect(m_tableView, &QTableView::doubleClicked, this, &DigitalModuleConfigWidget::onTableDoubleClicked);
 
-    // 添加到主布局
     mainLayout->addWidget(m_tableView);
     mainLayout->addWidget(buttonWidget);
 }
@@ -81,6 +77,7 @@ void DigitalModuleConfigWidget::loadConfigs()
         QList<QStandardItem*> rowItems;
 
         rowItems << new QStandardItem(QString::number(config.id));
+        rowItems << new QStandardItem(QString::number(config.deviceChannelNumber));  // 新增
         rowItems << new QStandardItem(config.channelName);
         rowItems << new QStandardItem(config.channelType);
         rowItems << new QStandardItem(config.phase);
@@ -121,7 +118,7 @@ void DigitalModuleConfigWidget::onDeleteClicked()
 
     int row = selected.first().row();
     int id = m_model->item(row, 0)->text().toInt();
-    QString channelName = m_model->item(row, 1)->text();
+    QString channelName = m_model->item(row, 2)->text();
 
     int result = QMessageBox::question(this, "确认删除",
         QString("确定要删除通道 '%1' 吗？").arg(channelName),
@@ -155,6 +152,12 @@ void DigitalModuleConfigWidget::showEditDialog(const DigitalModuleChannelConfig&
 
     QFormLayout *formLayout = new QFormLayout(&dialog);
 
+    // 设备内通道号输入框
+    QSpinBox *deviceChannelSpin = new QSpinBox(&dialog);
+    deviceChannelSpin->setRange(0, 9999);
+    deviceChannelSpin->setValue(config.deviceChannelNumber);
+    formLayout->addRow("设备内通道号:", deviceChannelSpin);
+
     QLineEdit *channelNameEdit = new QLineEdit(&dialog);
     channelNameEdit->setText(config.channelName);
     channelNameEdit->setPlaceholderText("例如: 1#线路断路器状态");
@@ -184,6 +187,7 @@ void DigitalModuleConfigWidget::showEditDialog(const DigitalModuleChannelConfig&
 
     if (dialog.exec() == QDialog::Accepted) {
         DigitalModuleChannelConfig newConfig = config;
+        newConfig.deviceChannelNumber = deviceChannelSpin->value();  // 新增
         newConfig.channelName = channelNameEdit->text().trimmed();
         newConfig.phase = phaseComboBox->currentText();
         newConfig.kafkaTopicName = topicNameEdit->text().trimmed();

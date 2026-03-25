@@ -9,42 +9,22 @@
 #include <QList>
 #include <QMap>
 
-
 // 电流模拟量通道配置结构体
 struct CurrentAnalogChannelConfig {
     int id = 0;
     int channelId;                 // 对应CurrentModuleChannelConfigTable的id
     QString channelName;           // 通道名称（从CurrentModuleChannelConfigTable读取）
 
-    // 高越限配置
     double highLimitValue = 6.0;
-    int highLimitEnabled = 1;      // 0-不投入，1-投入
-
-    // 低越限配置
+    int highLimitEnabled = 1;
     double lowLimitValue = 0.1;
-    int lowLimitEnabled = 0;       // 0-不投入，1-投入
-
-    // 突变量配置
+    int lowLimitEnabled = 0;
     double suddenChangeValue = 0.5;
-    int suddenChangeEnabled = 1;   // 0-不投入，1-投入
-
-    // 电流变差配置
+    int suddenChangeEnabled = 1;
     double currentDifferenceValue = 0.2;
-    int currentDifferenceEnabled = 1;   // 0-不投入，1-投入
+    int currentDifferenceEnabled = 1;
 
-    bool operator==(const CurrentAnalogChannelConfig& other) const {
-        return id == other.id &&
-               channelId == other.channelId &&
-               channelName == other.channelName &&
-               highLimitValue == other.highLimitValue &&
-               highLimitEnabled == other.highLimitEnabled &&
-               lowLimitValue == other.lowLimitValue &&
-               lowLimitEnabled == other.lowLimitEnabled &&
-               suddenChangeValue == other.suddenChangeValue &&
-               suddenChangeEnabled == other.suddenChangeEnabled &&
-               currentDifferenceValue == other.currentDifferenceValue &&
-               currentDifferenceEnabled == other.currentDifferenceEnabled;
-    }
+    bool operator==(const CurrentAnalogChannelConfig& other) const;
 };
 
 // 开关量通道配置结构体
@@ -53,75 +33,40 @@ struct DigitalChannelConfig {
     int channelId;                 // 对应DigitalModuleChannelConfigTable的id
     QString channelName;           // 通道名称（从DigitalModuleChannelConfigTable读取）
 
-    int enabled = 1;               // 是否投入此判据，0-不投入，1-投入
-    int triggerMode = 3;           // 触发方式：1:0变1触发, 2:1变0触发, 3:变化触发
+    int enabled = 1;
+    int triggerMode = 3;
 
-    bool operator==(const DigitalChannelConfig& other) const {
-        return id == other.id &&
-               channelId == other.channelId &&
-               channelName == other.channelName &&
-               enabled == other.enabled &&
-               triggerMode == other.triggerMode;
-    }
+    bool operator==(const DigitalChannelConfig& other) const;
 };
 
 // 电压模拟量通道配置结构体
 struct VoltageAnalogChannelConfig {
     int id = 0;
     int channelId;                 // 对应VoltageModuleChannelConfigTable的id
-    QString channelName;           // 通道名称（从VoltageModuleChannelConfigTable读取）
+    QString channelName;
 
-    // 高越限配置
     double highLimitValue = 120.0;
-    int highLimitEnabled = 1;      // 0-不投入，1-投入
-
-    // 低越限配置
+    int highLimitEnabled = 1;
     double lowLimitValue = 80.0;
-    int lowLimitEnabled = 1;       // 0-不投入，1-投入
-
-    // 突变量配置
+    int lowLimitEnabled = 1;
     double suddenChangeValue = 0.1;
-    int suddenChangeEnabled = 1;   // 0-不投入，1-投入
-
-    // 2次谐波配置
+    int suddenChangeEnabled = 1;
     double harmonic2ndValue = 0.1;
-    int harmonic2ndEnabled = 0;    // 0-不投入，1-投入
-
-    // 3次谐波配置
+    int harmonic2ndEnabled = 0;
     double harmonic3rdValue = 0.1;
-    int harmonic3rdEnabled = 0;    // 0-不投入，1-投入
-
-    // 5次谐波配置
+    int harmonic3rdEnabled = 0;
     double harmonic5thValue = 0.1;
-    int harmonic5thEnabled = 0;    // 0-不投入，1-投入
-
-    // 7次谐波配置
+    int harmonic5thEnabled = 0;
     double harmonic7thValue = 0.1;
-    int harmonic7thEnabled = 0;    // 0-不投入，1-投入
+    int harmonic7thEnabled = 0;
 
-    bool operator==(const VoltageAnalogChannelConfig& other) const {
-        return id == other.id &&
-               channelId == other.channelId &&
-               channelName == other.channelName &&
-               highLimitValue == other.highLimitValue &&
-               highLimitEnabled == other.highLimitEnabled &&
-               lowLimitValue == other.lowLimitValue &&
-               lowLimitEnabled == other.lowLimitEnabled &&
-               suddenChangeValue == other.suddenChangeValue &&
-               suddenChangeEnabled == other.suddenChangeEnabled &&
-               harmonic2ndValue == other.harmonic2ndValue &&
-               harmonic2ndEnabled == other.harmonic2ndEnabled &&
-               harmonic3rdValue == other.harmonic3rdValue &&
-               harmonic3rdEnabled == other.harmonic3rdEnabled &&
-               harmonic5thValue == other.harmonic5thValue &&
-               harmonic5thEnabled == other.harmonic5thEnabled &&
-               harmonic7thValue == other.harmonic7thValue &&
-               harmonic7thEnabled == other.harmonic7thEnabled;
-    }
+    bool operator==(const VoltageAnalogChannelConfig& other) const;
 };
+
 // Kafka电流模块通道配置结构体
 struct CurrentModuleChannelConfig {
     int id = 0;
+    int deviceChannelNumber = 0;      // 设备内通道号
     QString channelName;
     QString channelType = "电流";
     QString phase;
@@ -129,19 +74,13 @@ struct CurrentModuleChannelConfig {
     int kafkaChannelNumber = 0;
     double conversionCoefficient = 1.0;
 
-    bool operator==(const CurrentModuleChannelConfig& other) const {
-        return id == other.id &&
-               channelName == other.channelName &&
-               channelType == other.channelType &&
-               phase == other.phase &&
-               kafkaTopicName == other.kafkaTopicName &&
-               kafkaChannelNumber == other.kafkaChannelNumber &&
-               conversionCoefficient == other.conversionCoefficient;
-    }
+    bool operator==(const CurrentModuleChannelConfig& other) const;
 };
+
 // Kafka电压模块通道配置结构体
 struct VoltageModuleChannelConfig {
     int id = 0;
+    int deviceChannelNumber = 0;      // 设备内通道号
     QString channelName;
     QString channelType = "电压";
     QString phase;
@@ -149,35 +88,22 @@ struct VoltageModuleChannelConfig {
     int kafkaChannelNumber = 0;
     double conversionCoefficient = 1.0;
 
-    bool operator==(const VoltageModuleChannelConfig& other) const {
-        return id == other.id &&
-               channelName == other.channelName &&
-               channelType == other.channelType &&
-               phase == other.phase &&
-               kafkaTopicName == other.kafkaTopicName &&
-               kafkaChannelNumber == other.kafkaChannelNumber &&
-               conversionCoefficient == other.conversionCoefficient;
-    }
+    bool operator==(const VoltageModuleChannelConfig& other) const;
 };
 
 // Kafka开关量模块通道配置结构体
 struct DigitalModuleChannelConfig {
     int id = 0;
+    int deviceChannelNumber = 0;      // 设备内通道号
     QString channelName;
     QString channelType = "开关量";
     QString phase;
     QString kafkaTopicName;
     int kafkaChannelNumber = 0;
 
-    bool operator==(const DigitalModuleChannelConfig& other) const {
-        return id == other.id &&
-               channelName == other.channelName &&
-               channelType == other.channelType &&
-               phase == other.phase &&
-               kafkaTopicName == other.kafkaTopicName &&
-               kafkaChannelNumber == other.kafkaChannelNumber;
-    }
+    bool operator==(const DigitalModuleChannelConfig& other) const;
 };
+
 class DatabaseManager : public QObject
 {
     Q_OBJECT
@@ -194,14 +120,13 @@ public:
     QList<QVariantMap> getAllKafkaConfigs();
     bool deleteKafkaConfig(int id);
 
-
     bool createSystemParameterConfigTable();
     bool saveSystemParameterConfig(const QVariantMap& config);
     QVariantMap loadSystemParameterConfig(int id = 1);
     QList<QVariantMap> getAllSystemParameterConfigs();
     bool deleteSystemParameterConfig(int id);
 
-    // Kafka电流模块通道配置相关方法
+    // 电流模块通道配置相关
     bool createCurrentModuleChannelConfigTable();
     bool saveCurrentModuleChannelConfig(const CurrentModuleChannelConfig& config);
     bool updateCurrentModuleChannelConfig(const CurrentModuleChannelConfig& config);
@@ -210,7 +135,7 @@ public:
     QList<CurrentModuleChannelConfig> getAllCurrentModuleChannelConfigs();
     QList<CurrentModuleChannelConfig> getCurrentModuleChannelConfigsByTopic(const QString& topicName);
 
-    // Kafka电压模块通道配置相关方法
+    // 电压模块通道配置相关
     bool createVoltageModuleChannelConfigTable();
     bool saveVoltageModuleChannelConfig(const VoltageModuleChannelConfig& config);
     bool updateVoltageModuleChannelConfig(const VoltageModuleChannelConfig& config);
@@ -219,7 +144,7 @@ public:
     QList<VoltageModuleChannelConfig> getAllVoltageModuleChannelConfigs();
     QList<VoltageModuleChannelConfig> getVoltageModuleChannelConfigsByTopic(const QString& topicName);
 
-    // Kafka开关量模块通道配置相关方法
+    // 开关量模块通道配置相关
     bool createDigitalModuleChannelConfigTable();
     bool saveDigitalModuleChannelConfig(const DigitalModuleChannelConfig& config);
     bool updateDigitalModuleChannelConfig(const DigitalModuleChannelConfig& config);
@@ -228,7 +153,7 @@ public:
     QList<DigitalModuleChannelConfig> getAllDigitalModuleChannelConfigs();
     QList<DigitalModuleChannelConfig> getDigitalModuleChannelConfigsByTopic(const QString& topicName);
 
-    // 电压模拟量通道配置相关方法
+    // 电压模拟量通道配置相关
     bool createVoltageAnalogChannelConfigTable();
     bool saveVoltageAnalogChannelConfig(const VoltageAnalogChannelConfig& config);
     bool updateVoltageAnalogChannelConfig(const VoltageAnalogChannelConfig& config);
@@ -238,7 +163,7 @@ public:
     QList<VoltageAnalogChannelConfig> getAllVoltageAnalogChannelConfigs();
     QList<VoltageAnalogChannelConfig> getVoltageAnalogChannelConfigsByTopic(const QString& topicName);
 
-    // 电流模拟量通道配置相关方法
+    // 电流模拟量通道配置相关
     bool createCurrentAnalogChannelConfigTable();
     bool saveCurrentAnalogChannelConfig(const CurrentAnalogChannelConfig& config);
     bool updateCurrentAnalogChannelConfig(const CurrentAnalogChannelConfig& config);
@@ -247,7 +172,7 @@ public:
     CurrentAnalogChannelConfig loadCurrentAnalogChannelConfigByChannelId(int channelId);
     QList<CurrentAnalogChannelConfig> getAllCurrentAnalogChannelConfigs();
 
-    // 开关量通道配置相关方法
+    // 开关量通道配置相关
     bool createDigitalChannelConfigTable();
     bool saveDigitalChannelConfig(const DigitalChannelConfig& config);
     bool updateDigitalChannelConfig(const DigitalChannelConfig& config);
@@ -256,11 +181,10 @@ public:
     DigitalChannelConfig loadDigitalChannelConfigByChannelId(int channelId);
     QList<DigitalChannelConfig> getAllDigitalChannelConfigs();
 
-   // 同步方法：从VoltageModuleChannelConfigTable初始化VoltageAnalogChannelConfigTable
+    // 同步方法
     bool syncCurrentAnalogChannelsFromModuleConfig();
     bool syncDigitalChannelsFromModuleConfig();
     bool syncVoltageAnalogChannelsFromModuleConfig();
-
 
 private:
     explicit DatabaseManager(QObject *parent = nullptr);

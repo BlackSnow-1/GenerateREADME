@@ -5,7 +5,6 @@
 #include <QStandardPaths>
 #include <QUuid>
 
-
 DatabaseManager* DatabaseManager::m_instance = nullptr;
 
 DatabaseManager::DatabaseManager(QObject *parent) : QObject(parent)
@@ -19,6 +18,7 @@ DatabaseManager* DatabaseManager::instance()
     }
     return m_instance;
 }
+
 bool DatabaseManager::initialize(const QString& dbPath)
 {
     if (m_initialized) {
@@ -52,8 +52,14 @@ bool DatabaseManager::initialize(const QString& dbPath)
     }
 
     // 创建表
-    if (createSystemParameterConfigTable()&&
-            createKafkaConfigTable()) {
+    if (createSystemParameterConfigTable() &&
+        createKafkaConfigTable() &&
+        createCurrentModuleChannelConfigTable() &&
+        createVoltageModuleChannelConfigTable() &&
+        createDigitalModuleChannelConfigTable() &&
+        createVoltageAnalogChannelConfigTable() &&
+        createCurrentAnalogChannelConfigTable() &&
+        createDigitalChannelConfigTable()) {
         m_initialized = true;
         return true;
     }
@@ -309,13 +315,13 @@ bool DatabaseManager::deleteKafkaConfig(int id)
     return query.exec();
 }
 
-
-
+// ==================== 电流模块通道配置表 ====================
 bool DatabaseManager::createCurrentModuleChannelConfigTable() {
     QSqlQuery query(m_database);
 
     QString sql = "CREATE TABLE IF NOT EXISTS CurrentModuleChannelConfigTable ("
                   "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                  "device_channel_number INTEGER NOT NULL DEFAULT 0, "
                   "channel_name TEXT NOT NULL UNIQUE, "
                   "channel_type TEXT DEFAULT '电流', "
                   "phase TEXT, "
@@ -328,6 +334,25 @@ bool DatabaseManager::createCurrentModuleChannelConfigTable() {
     if (!query.exec(sql)) {
         qDebug() << "Failed to create CurrentModuleChannelConfigTable:" << query.lastError().text();
         return false;
+    }
+
+    // 检查并处理已存在的表没有 device_channel_number 字段的情况（数据库升级）
+    QSqlQuery pragmaQuery(m_database);
+    bool hasDeviceChannelNumber = false;
+    if (pragmaQuery.exec("PRAGMA table_info(CurrentModuleChannelConfigTable)")) {
+        while (pragmaQuery.next()) {
+            if (pragmaQuery.value(1).toString() == "device_channel_number") {
+                hasDeviceChannelNumber = true;
+                break;
+            }
+        }
+    }
+    if (!hasDeviceChannelNumber) {
+        qDebug() << "Adding device_channel_number column to CurrentModuleChannelConfigTable";
+        if (!query.exec("ALTER TABLE CurrentModuleChannelConfigTable ADD COLUMN device_channel_number INTEGER NOT NULL DEFAULT 0")) {
+            qDebug() << "Failed to add device_channel_number column:" << query.lastError().text();
+            return false;
+        }
     }
 
     return true;
@@ -351,14 +376,22 @@ bool DatabaseManager::saveCurrentModuleChannelConfig(const CurrentModuleChannelC
     if (config.id <= 0) {
         // 新增
         query.prepare("INSERT INTO CurrentModuleChannelConfigTable "
-                      "(channel_name, channel_type, phase, kafka_topic_name, kafka_channel_number, conversion_coefficient) "
-                      "VALUES (?, ?, ?, ?, ?, ?)");
+                      "(device_channel_number, channel_name, channel_type, phase, kafka_topic_name, kafka_channel_number, conversion_coefficient) "
+                      "VALUES (?, ?, ?, ?, ?, ?, ?)");
+        query.addBindValue(config.deviceChannelNumber);
+        query.addBindValue(config.channelName);
+        query.addBindValue(config.channelType);
+        query.addBindValue(config.phase);
+        query.addBindValue(config.kafkaTopicName);
+        query.addBindValue(config.kafkaChannelNumber);
+        query.addBindValue(config.conversionCoefficient);
     } else {
         // 更新
         query.prepare("UPDATE CurrentModuleChannelConfigTable SET "
-                      "channel_name = ?, channel_type = ?, phase = ?, "
+                      "device_channel_number = ?, channel_name = ?, channel_type = ?, phase = ?, "
                       "kafka_topic_name = ?, kafka_channel_number = ?, conversion_coefficient = ? "
                       "WHERE id = ?");
+        query.addBindValue(config.deviceChannelNumber);
         query.addBindValue(config.channelName);
         query.addBindValue(config.channelType);
         query.addBindValue(config.phase);
@@ -366,15 +399,6 @@ bool DatabaseManager::saveCurrentModuleChannelConfig(const CurrentModuleChannelC
         query.addBindValue(config.kafkaChannelNumber);
         query.addBindValue(config.conversionCoefficient);
         query.addBindValue(config.id);
-    }
-
-    if (config.id <= 0) {
-        query.addBindValue(config.channelName);
-        query.addBindValue(config.channelType);
-        query.addBindValue(config.phase);
-        query.addBindValue(config.kafkaTopicName);
-        query.addBindValue(config.kafkaChannelNumber);
-        query.addBindValue(config.conversionCoefficient);
     }
 
     if (!query.exec()) {
@@ -411,6 +435,7 @@ CurrentModuleChannelConfig DatabaseManager::loadCurrentModuleChannelConfig(int i
 
     if (query.exec() && query.next()) {
         config.id = query.value("id").toInt();
+        config.deviceChannelNumber = query.value("device_channel_number").toInt();
         config.channelName = query.value("channel_name").toString();
         config.channelType = query.value("channel_type").toString();
         config.phase = query.value("phase").toString();
@@ -432,6 +457,7 @@ QList<CurrentModuleChannelConfig> DatabaseManager::getAllCurrentModuleChannelCon
         while (query.next()) {
             CurrentModuleChannelConfig config;
             config.id = query.value("id").toInt();
+            config.deviceChannelNumber = query.value("device_channel_number").toInt();
             config.channelName = query.value("channel_name").toString();
             config.channelType = query.value("channel_type").toString();
             config.phase = query.value("phase").toString();
@@ -456,6 +482,7 @@ QList<CurrentModuleChannelConfig> DatabaseManager::getCurrentModuleChannelConfig
         while (query.next()) {
             CurrentModuleChannelConfig config;
             config.id = query.value("id").toInt();
+            config.deviceChannelNumber = query.value("device_channel_number").toInt();
             config.channelName = query.value("channel_name").toString();
             config.channelType = query.value("channel_type").toString();
             config.phase = query.value("phase").toString();
@@ -469,12 +496,13 @@ QList<CurrentModuleChannelConfig> DatabaseManager::getCurrentModuleChannelConfig
     return configs;
 }
 
-// ==================== 电压模块通道配置表方法 ====================
+// ==================== 电压模块通道配置表 ====================
 bool DatabaseManager::createVoltageModuleChannelConfigTable() {
     QSqlQuery query(m_database);
 
     QString sql = "CREATE TABLE IF NOT EXISTS VoltageModuleChannelConfigTable ("
                   "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                  "device_channel_number INTEGER NOT NULL DEFAULT 0, "
                   "channel_name TEXT NOT NULL UNIQUE, "
                   "channel_type TEXT DEFAULT '电压', "
                   "phase TEXT, "
@@ -487,6 +515,25 @@ bool DatabaseManager::createVoltageModuleChannelConfigTable() {
     if (!query.exec(sql)) {
         qDebug() << "Failed to create VoltageModuleChannelConfigTable:" << query.lastError().text();
         return false;
+    }
+
+    // 检查并处理已存在的表没有 device_channel_number 字段的情况（数据库升级）
+    QSqlQuery pragmaQuery(m_database);
+    bool hasDeviceChannelNumber = false;
+    if (pragmaQuery.exec("PRAGMA table_info(VoltageModuleChannelConfigTable)")) {
+        while (pragmaQuery.next()) {
+            if (pragmaQuery.value(1).toString() == "device_channel_number") {
+                hasDeviceChannelNumber = true;
+                break;
+            }
+        }
+    }
+    if (!hasDeviceChannelNumber) {
+        qDebug() << "Adding device_channel_number column to VoltageModuleChannelConfigTable";
+        if (!query.exec("ALTER TABLE VoltageModuleChannelConfigTable ADD COLUMN device_channel_number INTEGER NOT NULL DEFAULT 0")) {
+            qDebug() << "Failed to add device_channel_number column:" << query.lastError().text();
+            return false;
+        }
     }
 
     return true;
@@ -510,8 +557,9 @@ bool DatabaseManager::saveVoltageModuleChannelConfig(const VoltageModuleChannelC
     if (config.id <= 0) {
         // 新增
         query.prepare("INSERT INTO VoltageModuleChannelConfigTable "
-                      "(channel_name, channel_type, phase, kafka_topic_name, kafka_channel_number, conversion_coefficient) "
-                      "VALUES (?, ?, ?, ?, ?, ?)");
+                      "(device_channel_number, channel_name, channel_type, phase, kafka_topic_name, kafka_channel_number, conversion_coefficient) "
+                      "VALUES (?, ?, ?, ?, ?, ?, ?)");
+        query.addBindValue(config.deviceChannelNumber);
         query.addBindValue(config.channelName);
         query.addBindValue(config.channelType);
         query.addBindValue(config.phase);
@@ -521,9 +569,10 @@ bool DatabaseManager::saveVoltageModuleChannelConfig(const VoltageModuleChannelC
     } else {
         // 更新
         query.prepare("UPDATE VoltageModuleChannelConfigTable SET "
-                      "channel_name = ?, channel_type = ?, phase = ?, "
+                      "device_channel_number = ?, channel_name = ?, channel_type = ?, phase = ?, "
                       "kafka_topic_name = ?, kafka_channel_number = ?, conversion_coefficient = ? "
                       "WHERE id = ?");
+        query.addBindValue(config.deviceChannelNumber);
         query.addBindValue(config.channelName);
         query.addBindValue(config.channelType);
         query.addBindValue(config.phase);
@@ -549,13 +598,7 @@ bool DatabaseManager::deleteVoltageModuleChannelConfig(int id) {
     QSqlQuery query(m_database);
     query.prepare("DELETE FROM VoltageModuleChannelConfigTable WHERE id = ?");
     query.addBindValue(id);
-
-    if (!query.exec()) {
-        qDebug() << "Failed to delete VoltageModuleChannelConfig:" << query.lastError().text();
-        return false;
-    }
-
-    return true;
+    return query.exec();
 }
 
 VoltageModuleChannelConfig DatabaseManager::loadVoltageModuleChannelConfig(int id) {
@@ -567,6 +610,7 @@ VoltageModuleChannelConfig DatabaseManager::loadVoltageModuleChannelConfig(int i
 
     if (query.exec() && query.next()) {
         config.id = query.value("id").toInt();
+        config.deviceChannelNumber = query.value("device_channel_number").toInt();
         config.channelName = query.value("channel_name").toString();
         config.channelType = query.value("channel_type").toString();
         config.phase = query.value("phase").toString();
@@ -588,6 +632,7 @@ QList<VoltageModuleChannelConfig> DatabaseManager::getAllVoltageModuleChannelCon
         while (query.next()) {
             VoltageModuleChannelConfig config;
             config.id = query.value("id").toInt();
+            config.deviceChannelNumber = query.value("device_channel_number").toInt();
             config.channelName = query.value("channel_name").toString();
             config.channelType = query.value("channel_type").toString();
             config.phase = query.value("phase").toString();
@@ -612,6 +657,7 @@ QList<VoltageModuleChannelConfig> DatabaseManager::getVoltageModuleChannelConfig
         while (query.next()) {
             VoltageModuleChannelConfig config;
             config.id = query.value("id").toInt();
+            config.deviceChannelNumber = query.value("device_channel_number").toInt();
             config.channelName = query.value("channel_name").toString();
             config.channelType = query.value("channel_type").toString();
             config.phase = query.value("phase").toString();
@@ -625,12 +671,13 @@ QList<VoltageModuleChannelConfig> DatabaseManager::getVoltageModuleChannelConfig
     return configs;
 }
 
-// ==================== 开关量模块通道配置表方法 ====================
+// ==================== 开关量模块通道配置表 ====================
 bool DatabaseManager::createDigitalModuleChannelConfigTable() {
     QSqlQuery query(m_database);
 
     QString sql = "CREATE TABLE IF NOT EXISTS DigitalModuleChannelConfigTable ("
                   "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                  "device_channel_number INTEGER NOT NULL DEFAULT 0, "
                   "channel_name TEXT NOT NULL UNIQUE, "
                   "channel_type TEXT DEFAULT '开关量', "
                   "phase TEXT, "
@@ -642,6 +689,25 @@ bool DatabaseManager::createDigitalModuleChannelConfigTable() {
     if (!query.exec(sql)) {
         qDebug() << "Failed to create DigitalModuleChannelConfigTable:" << query.lastError().text();
         return false;
+    }
+
+    // 检查并处理已存在的表没有 device_channel_number 字段的情况（数据库升级）
+    QSqlQuery pragmaQuery(m_database);
+    bool hasDeviceChannelNumber = false;
+    if (pragmaQuery.exec("PRAGMA table_info(DigitalModuleChannelConfigTable)")) {
+        while (pragmaQuery.next()) {
+            if (pragmaQuery.value(1).toString() == "device_channel_number") {
+                hasDeviceChannelNumber = true;
+                break;
+            }
+        }
+    }
+    if (!hasDeviceChannelNumber) {
+        qDebug() << "Adding device_channel_number column to DigitalModuleChannelConfigTable";
+        if (!query.exec("ALTER TABLE DigitalModuleChannelConfigTable ADD COLUMN device_channel_number INTEGER NOT NULL DEFAULT 0")) {
+            qDebug() << "Failed to add device_channel_number column:" << query.lastError().text();
+            return false;
+        }
     }
 
     return true;
@@ -665,8 +731,9 @@ bool DatabaseManager::saveDigitalModuleChannelConfig(const DigitalModuleChannelC
     if (config.id <= 0) {
         // 新增
         query.prepare("INSERT INTO DigitalModuleChannelConfigTable "
-                      "(channel_name, channel_type, phase, kafka_topic_name, kafka_channel_number) "
-                      "VALUES (?, ?, ?, ?, ?)");
+                      "(device_channel_number, channel_name, channel_type, phase, kafka_topic_name, kafka_channel_number) "
+                      "VALUES (?, ?, ?, ?, ?, ?)");
+        query.addBindValue(config.deviceChannelNumber);
         query.addBindValue(config.channelName);
         query.addBindValue(config.channelType);
         query.addBindValue(config.phase);
@@ -675,9 +742,10 @@ bool DatabaseManager::saveDigitalModuleChannelConfig(const DigitalModuleChannelC
     } else {
         // 更新
         query.prepare("UPDATE DigitalModuleChannelConfigTable SET "
-                      "channel_name = ?, channel_type = ?, phase = ?, "
+                      "device_channel_number = ?, channel_name = ?, channel_type = ?, phase = ?, "
                       "kafka_topic_name = ?, kafka_channel_number = ? "
                       "WHERE id = ?");
+        query.addBindValue(config.deviceChannelNumber);
         query.addBindValue(config.channelName);
         query.addBindValue(config.channelType);
         query.addBindValue(config.phase);
@@ -702,13 +770,7 @@ bool DatabaseManager::deleteDigitalModuleChannelConfig(int id) {
     QSqlQuery query(m_database);
     query.prepare("DELETE FROM DigitalModuleChannelConfigTable WHERE id = ?");
     query.addBindValue(id);
-
-    if (!query.exec()) {
-        qDebug() << "Failed to delete DigitalModuleChannelConfig:" << query.lastError().text();
-        return false;
-    }
-
-    return true;
+    return query.exec();
 }
 
 DigitalModuleChannelConfig DatabaseManager::loadDigitalModuleChannelConfig(int id) {
@@ -720,6 +782,7 @@ DigitalModuleChannelConfig DatabaseManager::loadDigitalModuleChannelConfig(int i
 
     if (query.exec() && query.next()) {
         config.id = query.value("id").toInt();
+        config.deviceChannelNumber = query.value("device_channel_number").toInt();
         config.channelName = query.value("channel_name").toString();
         config.channelType = query.value("channel_type").toString();
         config.phase = query.value("phase").toString();
@@ -740,6 +803,7 @@ QList<DigitalModuleChannelConfig> DatabaseManager::getAllDigitalModuleChannelCon
         while (query.next()) {
             DigitalModuleChannelConfig config;
             config.id = query.value("id").toInt();
+            config.deviceChannelNumber = query.value("device_channel_number").toInt();
             config.channelName = query.value("channel_name").toString();
             config.channelType = query.value("channel_type").toString();
             config.phase = query.value("phase").toString();
@@ -763,6 +827,7 @@ QList<DigitalModuleChannelConfig> DatabaseManager::getDigitalModuleChannelConfig
         while (query.next()) {
             DigitalModuleChannelConfig config;
             config.id = query.value("id").toInt();
+            config.deviceChannelNumber = query.value("device_channel_number").toInt();
             config.channelName = query.value("channel_name").toString();
             config.channelType = query.value("channel_type").toString();
             config.phase = query.value("phase").toString();
@@ -774,6 +839,8 @@ QList<DigitalModuleChannelConfig> DatabaseManager::getDigitalModuleChannelConfig
 
     return configs;
 }
+
+// ==================== 电压模拟量通道配置表 ====================
 bool DatabaseManager::createVoltageAnalogChannelConfigTable() {
     QSqlQuery query(m_database);
 
@@ -879,13 +946,7 @@ bool DatabaseManager::deleteVoltageAnalogChannelConfig(int id) {
     QSqlQuery query(m_database);
     query.prepare("DELETE FROM VoltageAnalogChannelConfigTable WHERE id = ?");
     query.addBindValue(id);
-
-    if (!query.exec()) {
-        qDebug() << "Failed to delete VoltageAnalogChannelConfig:" << query.lastError().text();
-        return false;
-    }
-
-    return true;
+    return query.exec();
 }
 
 VoltageAnalogChannelConfig DatabaseManager::loadVoltageAnalogChannelConfig(int id) {
@@ -982,112 +1043,11 @@ QList<VoltageAnalogChannelConfig> DatabaseManager::getAllVoltageAnalogChannelCon
 }
 
 QList<VoltageAnalogChannelConfig> DatabaseManager::getVoltageAnalogChannelConfigsByTopic(const QString& topicName) {
-    QList<VoltageAnalogChannelConfig> configs;
-
-    // 这个查询需要联表查询，这里简化处理，直接返回所有
-    // 后续可以根据需要实现复杂的SQL查询
     Q_UNUSED(topicName);
-
     return getAllVoltageAnalogChannelConfigs();
 }
 
-bool DatabaseManager::syncVoltageAnalogChannelsFromModuleConfig() {
-    QSqlQuery query(m_database);
-
-    // 首先检查是否有VoltageAnalogChannelConfigTable，如果没有则创建
-    if (!query.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='VoltageAnalogChannelConfigTable'")) {
-        qDebug() << "Error checking table existence:" << query.lastError().text();
-        return false;
-    }
-
-    bool tableExists = query.next();
-    if (!tableExists) {
-        if (!createVoltageAnalogChannelConfigTable()) {
-            return false;
-        }
-    }
-
-    // 获取所有电压模块通道配置
-    QList<VoltageModuleChannelConfig> moduleConfigs = getAllVoltageModuleChannelConfigs();
-
-    // 开始事务
-    m_database.transaction();
-
-    try {
-        for (const auto& moduleConfig : moduleConfigs) {
-            // 检查是否已存在对应的模拟量通道配置
-            query.prepare("SELECT id FROM VoltageAnalogChannelConfigTable WHERE channel_id = ?");
-            query.addBindValue(moduleConfig.id);
-
-            if (!query.exec()) {
-                qDebug() << "Error checking channel existence:" << query.lastError().text();
-                m_database.rollback();
-                return false;
-            }
-
-            if (!query.next()) {
-                // 不存在，创建默认配置
-                query.prepare("INSERT INTO VoltageAnalogChannelConfigTable "
-                              "(channel_id, channel_name, "
-                              "high_limit_value, high_limit_enabled, "
-                              "low_limit_value, low_limit_enabled, "
-                              "sudden_change_value, sudden_change_enabled, "
-                              "harmonic_2nd_value, harmonic_2nd_enabled, "
-                              "harmonic_3rd_value, harmonic_3rd_enabled, "
-                              "harmonic_5th_value, harmonic_5th_enabled, "
-                              "harmonic_7th_value, harmonic_7th_enabled) "
-                              "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-
-                query.addBindValue(moduleConfig.id);
-                query.addBindValue(moduleConfig.channelName);
-                query.addBindValue(120.0);    // high_limit_value
-                query.addBindValue(1);        // high_limit_enabled
-                query.addBindValue(80.0);     // low_limit_value
-                query.addBindValue(1);        // low_limit_enabled
-                query.addBindValue(0.1);      // sudden_change_value
-                query.addBindValue(1);        // sudden_change_enabled
-                query.addBindValue(0.1);      // harmonic_2nd_value
-                query.addBindValue(0);        // harmonic_2nd_enabled
-                query.addBindValue(0.1);      // harmonic_3rd_value
-                query.addBindValue(0);        // harmonic_3rd_enabled
-                query.addBindValue(0.1);      // harmonic_5th_value
-                query.addBindValue(0);        // harmonic_5th_enabled
-                query.addBindValue(0.1);      // harmonic_7th_value
-                query.addBindValue(0);        // harmonic_7th_enabled
-
-                if (!query.exec()) {
-                    qDebug() << "Error inserting default config for channel" << moduleConfig.id
-                             << ":" << query.lastError().text();
-                    m_database.rollback();
-                    return false;
-                }
-            } else {
-                // 已存在，更新通道名称（如果发生了变化）
-                query.prepare("UPDATE VoltageAnalogChannelConfigTable SET channel_name = ? WHERE channel_id = ?");
-                query.addBindValue(moduleConfig.channelName);
-                query.addBindValue(moduleConfig.id);
-
-                if (!query.exec()) {
-                    qDebug() << "Error updating channel name for channel" << moduleConfig.id
-                             << ":" << query.lastError().text();
-                    m_database.rollback();
-                    return false;
-                }
-            }
-        }
-
-        // 提交事务
-        m_database.commit();
-        return true;
-
-    } catch (...) {
-        m_database.rollback();
-        return false;
-    }
-}
-// databasemanager.cpp 中添加
-
-// ==================== 电流模拟量通道配置表方法 ====================
+// ==================== 电流模拟量通道配置表 ====================
 bool DatabaseManager::createCurrentAnalogChannelConfigTable() {
     QSqlQuery query(m_database);
 
@@ -1171,13 +1131,7 @@ bool DatabaseManager::deleteCurrentAnalogChannelConfig(int id) {
     QSqlQuery query(m_database);
     query.prepare("DELETE FROM CurrentAnalogChannelConfigTable WHERE id = ?");
     query.addBindValue(id);
-
-    if (!query.exec()) {
-        qDebug() << "Failed to delete CurrentAnalogChannelConfig:" << query.lastError().text();
-        return false;
-    }
-
-    return true;
+    return query.exec();
 }
 
 CurrentAnalogChannelConfig DatabaseManager::loadCurrentAnalogChannelConfig(int id) {
@@ -1255,7 +1209,7 @@ QList<CurrentAnalogChannelConfig> DatabaseManager::getAllCurrentAnalogChannelCon
     return configs;
 }
 
-// ==================== 开关量通道配置表方法 ====================
+// ==================== 开关量通道配置表 ====================
 bool DatabaseManager::createDigitalChannelConfigTable() {
     QSqlQuery query(m_database);
 
@@ -1316,13 +1270,7 @@ bool DatabaseManager::deleteDigitalChannelConfig(int id) {
     QSqlQuery query(m_database);
     query.prepare("DELETE FROM DigitalChannelConfigTable WHERE id = ?");
     query.addBindValue(id);
-
-    if (!query.exec()) {
-        qDebug() << "Failed to delete DigitalChannelConfig:" << query.lastError().text();
-        return false;
-    }
-
-    return true;
+    return query.exec();
 }
 
 DigitalChannelConfig DatabaseManager::loadDigitalChannelConfig(int id) {
@@ -1383,10 +1331,102 @@ QList<DigitalChannelConfig> DatabaseManager::getAllDigitalChannelConfigs() {
 }
 
 // ==================== 同步方法 ====================
+bool DatabaseManager::syncVoltageAnalogChannelsFromModuleConfig() {
+    QSqlQuery query(m_database);
+
+    // 检查表是否存在
+    if (!query.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='VoltageAnalogChannelConfigTable'")) {
+        qDebug() << "Error checking table existence:" << query.lastError().text();
+        return false;
+    }
+
+    bool tableExists = query.next();
+    if (!tableExists) {
+        if (!createVoltageAnalogChannelConfigTable()) {
+            return false;
+        }
+    }
+
+    // 获取所有电压模块通道配置
+    QList<VoltageModuleChannelConfig> moduleConfigs = getAllVoltageModuleChannelConfigs();
+
+    m_database.transaction();
+
+    try {
+        for (const auto& moduleConfig : moduleConfigs) {
+            // 检查是否已存在
+            query.prepare("SELECT id FROM VoltageAnalogChannelConfigTable WHERE channel_id = ?");
+            query.addBindValue(moduleConfig.id);
+
+            if (!query.exec()) {
+                qDebug() << "Error checking channel existence:" << query.lastError().text();
+                m_database.rollback();
+                return false;
+            }
+
+            if (!query.next()) {
+                // 不存在，创建默认配置
+                query.prepare("INSERT INTO VoltageAnalogChannelConfigTable "
+                              "(channel_id, channel_name, "
+                              "high_limit_value, high_limit_enabled, "
+                              "low_limit_value, low_limit_enabled, "
+                              "sudden_change_value, sudden_change_enabled, "
+                              "harmonic_2nd_value, harmonic_2nd_enabled, "
+                              "harmonic_3rd_value, harmonic_3rd_enabled, "
+                              "harmonic_5th_value, harmonic_5th_enabled, "
+                              "harmonic_7th_value, harmonic_7th_enabled) "
+                              "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+
+                query.addBindValue(moduleConfig.id);
+                query.addBindValue(moduleConfig.channelName);
+                query.addBindValue(120.0);
+                query.addBindValue(1);
+                query.addBindValue(80.0);
+                query.addBindValue(1);
+                query.addBindValue(0.1);
+                query.addBindValue(1);
+                query.addBindValue(0.1);
+                query.addBindValue(0);
+                query.addBindValue(0.1);
+                query.addBindValue(0);
+                query.addBindValue(0.1);
+                query.addBindValue(0);
+                query.addBindValue(0.1);
+                query.addBindValue(0);
+
+                if (!query.exec()) {
+                    qDebug() << "Error inserting default config for channel" << moduleConfig.id
+                             << ":" << query.lastError().text();
+                    m_database.rollback();
+                    return false;
+                }
+            } else {
+                // 已存在，更新通道名称
+                query.prepare("UPDATE VoltageAnalogChannelConfigTable SET channel_name = ? WHERE channel_id = ?");
+                query.addBindValue(moduleConfig.channelName);
+                query.addBindValue(moduleConfig.id);
+
+                if (!query.exec()) {
+                    qDebug() << "Error updating channel name for channel" << moduleConfig.id
+                             << ":" << query.lastError().text();
+                    m_database.rollback();
+                    return false;
+                }
+            }
+        }
+
+        m_database.commit();
+        return true;
+
+    } catch (...) {
+        m_database.rollback();
+        return false;
+    }
+}
+
 bool DatabaseManager::syncCurrentAnalogChannelsFromModuleConfig() {
     QSqlQuery query(m_database);
 
-    // 首先检查是否有CurrentAnalogChannelConfigTable，如果没有则创建
     if (!query.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='CurrentAnalogChannelConfigTable'")) {
         qDebug() << "Error checking table existence:" << query.lastError().text();
         return false;
@@ -1399,15 +1439,12 @@ bool DatabaseManager::syncCurrentAnalogChannelsFromModuleConfig() {
         }
     }
 
-    // 获取所有电流模块通道配置
     QList<CurrentModuleChannelConfig> moduleConfigs = getAllCurrentModuleChannelConfigs();
 
-    // 开始事务
     m_database.transaction();
 
     try {
         for (const auto& moduleConfig : moduleConfigs) {
-            // 检查是否已存在对应的模拟量通道配置
             query.prepare("SELECT id FROM CurrentAnalogChannelConfigTable WHERE channel_id = ?");
             query.addBindValue(moduleConfig.id);
 
@@ -1418,7 +1455,6 @@ bool DatabaseManager::syncCurrentAnalogChannelsFromModuleConfig() {
             }
 
             if (!query.next()) {
-                // 不存在，创建默认配置
                 query.prepare("INSERT INTO CurrentAnalogChannelConfigTable "
                               "(channel_id, channel_name, "
                               "high_limit_value, high_limit_enabled, "
@@ -1429,14 +1465,14 @@ bool DatabaseManager::syncCurrentAnalogChannelsFromModuleConfig() {
 
                 query.addBindValue(moduleConfig.id);
                 query.addBindValue(moduleConfig.channelName);
-                query.addBindValue(6.0);     // high_limit_value
-                query.addBindValue(1);       // high_limit_enabled
-                query.addBindValue(0.1);     // low_limit_value
-                query.addBindValue(0);       // low_limit_enabled
-                query.addBindValue(0.5);     // sudden_change_value
-                query.addBindValue(1);       // sudden_change_enabled
-                query.addBindValue(0.2);     // current_difference_value
-                query.addBindValue(1);       // current_difference_enabled
+                query.addBindValue(6.0);
+                query.addBindValue(1);
+                query.addBindValue(0.1);
+                query.addBindValue(0);
+                query.addBindValue(0.5);
+                query.addBindValue(1);
+                query.addBindValue(0.2);
+                query.addBindValue(1);
 
                 if (!query.exec()) {
                     qDebug() << "Error inserting default config for channel" << moduleConfig.id
@@ -1445,7 +1481,6 @@ bool DatabaseManager::syncCurrentAnalogChannelsFromModuleConfig() {
                     return false;
                 }
             } else {
-                // 已存在，更新通道名称（如果发生了变化）
                 query.prepare("UPDATE CurrentAnalogChannelConfigTable SET channel_name = ? WHERE channel_id = ?");
                 query.addBindValue(moduleConfig.channelName);
                 query.addBindValue(moduleConfig.id);
@@ -1459,7 +1494,6 @@ bool DatabaseManager::syncCurrentAnalogChannelsFromModuleConfig() {
             }
         }
 
-        // 提交事务
         m_database.commit();
         return true;
 
@@ -1472,7 +1506,6 @@ bool DatabaseManager::syncCurrentAnalogChannelsFromModuleConfig() {
 bool DatabaseManager::syncDigitalChannelsFromModuleConfig() {
     QSqlQuery query(m_database);
 
-    // 首先检查是否有DigitalChannelConfigTable，如果没有则创建
     if (!query.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='DigitalChannelConfigTable'")) {
         qDebug() << "Error checking table existence:" << query.lastError().text();
         return false;
@@ -1485,15 +1518,12 @@ bool DatabaseManager::syncDigitalChannelsFromModuleConfig() {
         }
     }
 
-    // 获取所有开关量模块通道配置
     QList<DigitalModuleChannelConfig> moduleConfigs = getAllDigitalModuleChannelConfigs();
 
-    // 开始事务
     m_database.transaction();
 
     try {
         for (const auto& moduleConfig : moduleConfigs) {
-            // 检查是否已存在对应的开关量通道配置
             query.prepare("SELECT id FROM DigitalChannelConfigTable WHERE channel_id = ?");
             query.addBindValue(moduleConfig.id);
 
@@ -1504,15 +1534,14 @@ bool DatabaseManager::syncDigitalChannelsFromModuleConfig() {
             }
 
             if (!query.next()) {
-                // 不存在，创建默认配置
                 query.prepare("INSERT INTO DigitalChannelConfigTable "
                               "(channel_id, channel_name, enabled, trigger_mode) "
                               "VALUES (?, ?, ?, ?)");
 
                 query.addBindValue(moduleConfig.id);
                 query.addBindValue(moduleConfig.channelName);
-                query.addBindValue(1);       // enabled
-                query.addBindValue(3);       // trigger_mode
+                query.addBindValue(1);
+                query.addBindValue(3);
 
                 if (!query.exec()) {
                     qDebug() << "Error inserting default config for channel" << moduleConfig.id
@@ -1521,7 +1550,6 @@ bool DatabaseManager::syncDigitalChannelsFromModuleConfig() {
                     return false;
                 }
             } else {
-                // 已存在，更新通道名称（如果发生了变化）
                 query.prepare("UPDATE DigitalChannelConfigTable SET channel_name = ? WHERE channel_id = ?");
                 query.addBindValue(moduleConfig.channelName);
                 query.addBindValue(moduleConfig.id);
@@ -1535,7 +1563,6 @@ bool DatabaseManager::syncDigitalChannelsFromModuleConfig() {
             }
         }
 
-        // 提交事务
         m_database.commit();
         return true;
 

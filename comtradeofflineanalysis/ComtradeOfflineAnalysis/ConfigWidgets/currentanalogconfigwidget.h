@@ -1,3 +1,4 @@
+// ==================== currentanalogconfigwidget.h ====================
 #ifndef CURRENTANALOGCONFIGWIDGET_H
 #define CURRENTANALOGCONFIGWIDGET_H
 
@@ -9,6 +10,7 @@
 #include <QVBoxLayout>
 #include <QHeaderView>
 #include <QMessageBox>
+#include <QMap>
 #include "../Database/databasemanager.h"
 
 class CurrentAnalogConfigWidget : public QWidget
@@ -31,6 +33,8 @@ private:
     void loadChannelsFromModuleConfig();
     void updateConfigFromRow(int row);
     bool validateConfig(int row);
+    // 辅助函数：根据channelId获取设备内通道号
+    int getDeviceChannelNumber(int channelId);
 
 private:
     QTableView *m_tableView = nullptr;
@@ -42,6 +46,8 @@ private:
 
     // 缓存当前配置
     QMap<int, CurrentAnalogChannelConfig> m_configCache;
+    // 缓存模块配置的设备内通道号
+    QMap<int, int> m_deviceChannelNumberCache;
 };
 
 #endif // CURRENTANALOGCONFIGWIDGET_H

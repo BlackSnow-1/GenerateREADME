@@ -88,7 +88,7 @@ int main(int argc, char *argv[])
             qDebug() << "Failed to create digital channel config table!";
             QMessageBox::warning(nullptr, "警告", "开关量通道配置表创建失败，相关功能可能无法使用！");
         } else {
-           
+            qDebug() << "Digital channel config table created successfully";
 
             // 同步通道数据
             DatabaseManager::instance()->syncDigitalChannelsFromModuleConfig();

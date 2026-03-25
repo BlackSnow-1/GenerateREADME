@@ -20,13 +20,12 @@ void VoltageModuleConfigWidget::setupUI()
     mainLayout->setContentsMargins(10, 10, 10, 10);
     mainLayout->setSpacing(10);
 
-    // 表格视图
     m_tableView = new QTableView(this);
     m_model = new QStandardItemModel(this);
 
-    // 设置表头
+    // 表头增加“设备内通道号”列
     QStringList headers;
-    headers << "通道号ID" << "通道名称" << "通道类型" << "相别"
+    headers << "全局ID" << "设备内通道号" << "通道名称" << "通道类型" << "相别"
             << "Kafka Topic通道名称" << "Kafka Topic通道号" << "二次值转换系数";
     m_model->setHorizontalHeaderLabels(headers);
 
@@ -35,15 +34,16 @@ void VoltageModuleConfigWidget::setupUI()
     m_tableView->setSelectionMode(QAbstractItemView::SingleSelection);
     m_tableView->setEditTriggers(QAbstractItemView::NoEditTriggers);
 
-    // 设置列宽
+    // 列宽
     m_tableView->horizontalHeader()->setStretchLastSection(true);
-    m_tableView->setColumnWidth(0, 80);
-    m_tableView->setColumnWidth(1, 150);
-    m_tableView->setColumnWidth(2, 80);
-    m_tableView->setColumnWidth(3, 60);
-    m_tableView->setColumnWidth(4, 150);
-    m_tableView->setColumnWidth(5, 120);
+    m_tableView->setColumnWidth(0, 70);
+    m_tableView->setColumnWidth(1, 100);
+    m_tableView->setColumnWidth(2, 150);
+    m_tableView->setColumnWidth(3, 80);
+    m_tableView->setColumnWidth(4, 60);
+    m_tableView->setColumnWidth(5, 150);
     m_tableView->setColumnWidth(6, 120);
+    m_tableView->setColumnWidth(7, 120);
 
     // 按钮组
     QWidget *buttonWidget = new QWidget(this);
@@ -61,14 +61,12 @@ void VoltageModuleConfigWidget::setupUI()
     buttonLayout->addWidget(m_deleteButton);
     buttonLayout->addWidget(m_refreshButton);
 
-    // 连接信号槽
     connect(m_addButton, &QPushButton::clicked, this, &VoltageModuleConfigWidget::onAddClicked);
     connect(m_editButton, &QPushButton::clicked, this, &VoltageModuleConfigWidget::onEditClicked);
     connect(m_deleteButton, &QPushButton::clicked, this, &VoltageModuleConfigWidget::onDeleteClicked);
     connect(m_refreshButton, &QPushButton::clicked, this, &VoltageModuleConfigWidget::onRefreshClicked);
     connect(m_tableView, &QTableView::doubleClicked, this, &VoltageModuleConfigWidget::onTableDoubleClicked);
 
-    // 添加到主布局
     mainLayout->addWidget(m_tableView);
     mainLayout->addWidget(buttonWidget);
 }
@@ -83,6 +81,7 @@ void VoltageModuleConfigWidget::loadConfigs()
         QList<QStandardItem*> rowItems;
 
         rowItems << new QStandardItem(QString::number(config.id));
+        rowItems << new QStandardItem(QString::number(config.deviceChannelNumber));  // 新增
         rowItems << new QStandardItem(config.channelName);
         rowItems << new QStandardItem(config.channelType);
         rowItems << new QStandardItem(config.phase);
@@ -124,7 +123,7 @@ void VoltageModuleConfigWidget::onDeleteClicked()
 
     int row = selected.first().row();
     int id = m_model->item(row, 0)->text().toInt();
-    QString channelName = m_model->item(row, 1)->text();
+    QString channelName = m_model->item(row, 2)->text();  // 通道名称在索引2
 
     int result = QMessageBox::question(this, "确认删除",
         QString("确定要删除通道 '%1' 吗？").arg(channelName),
@@ -157,6 +156,12 @@ void VoltageModuleConfigWidget::showEditDialog(const VoltageModuleChannelConfig&
     dialog.setMinimumWidth(400);
 
     QFormLayout *formLayout = new QFormLayout(&dialog);
+
+    // 设备内通道号输入框
+    QSpinBox *deviceChannelSpin = new QSpinBox(&dialog);
+    deviceChannelSpin->setRange(0, 9999);
+    deviceChannelSpin->setValue(config.deviceChannelNumber);
+    formLayout->addRow("设备内通道号:", deviceChannelSpin);
 
     QLineEdit *channelNameEdit = new QLineEdit(&dialog);
     channelNameEdit->setText(config.channelName);
@@ -194,6 +199,7 @@ void VoltageModuleConfigWidget::showEditDialog(const VoltageModuleChannelConfig&
 
     if (dialog.exec() == QDialog::Accepted) {
         VoltageModuleChannelConfig newConfig = config;
+        newConfig.deviceChannelNumber = deviceChannelSpin->value();  // 新增
         newConfig.channelName = channelNameEdit->text().trimmed();
         newConfig.phase = phaseComboBox->currentText();
         newConfig.kafkaTopicName = topicNameEdit->text().trimmed();

@@ -1,3 +1,4 @@
+// ==================== currentmoduleconfigwidget.h ====================
 #ifndef CURRENTMODULECONFIGWIDGET_H
 #define CURRENTMODULECONFIGWIDGET_H
 

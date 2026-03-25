@@ -9,7 +9,7 @@
 #include <QGroupBox>
 #include <QLabel>
 
-class ConfigModel; 
+class ConfigModel;  // 前向声明
 
 class SystemConfigWidget : public QWidget
 {

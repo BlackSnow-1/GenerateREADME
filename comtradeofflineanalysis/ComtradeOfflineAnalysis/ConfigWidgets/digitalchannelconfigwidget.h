@@ -13,11 +13,9 @@
 #include <QItemDelegate>
 #include "../Database/databasemanager.h"
 
-// 自定义委托类，用于在表格中显示QComboBox
 class ComboBoxDelegate : public QItemDelegate
 {
     Q_OBJECT
-
 public:
     ComboBoxDelegate(QObject *parent = nullptr);
     QWidget *createEditor(QWidget *parent, const QStyleOptionViewItem &option,
@@ -48,6 +46,7 @@ private:
     void loadConfigs();
     void loadChannelsFromModuleConfig();
     void updateConfigFromRow(int row);
+    int getDeviceChannelNumber(int channelId);  // 新增
 
 private:
     QTableView *m_tableView = nullptr;
@@ -58,10 +57,9 @@ private:
     QPushButton *m_refreshButton = nullptr;
     ComboBoxDelegate *m_comboBoxDelegate = nullptr;
 
-    // 缓存当前配置
     QMap<int, DigitalChannelConfig> m_configCache;
+    QMap<int, int> m_deviceChannelNumberCache;  // 缓存
 
-    // 触发方式选项
     QStringList m_triggerOptions;
 };
 

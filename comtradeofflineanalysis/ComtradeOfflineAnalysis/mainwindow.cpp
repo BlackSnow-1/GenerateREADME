@@ -197,80 +197,7 @@ void MainWindow::SetMenu()
     ui->menuFile_F->addAction(pSet);
     ui->menuFile_F->addAction(pESC);
 }
-void MainWindow::setupConfigMenu()
-{
-    // 创建配置菜单
-    QMenu *configMenu = menuBar()->addMenu(tr("配置(&C)"));
 
-    m_actionConfig = new QAction(QIcon(":/res/Icon/Setting.ico"), tr("参数配置"), this);
-    m_actionConfig->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_P));
-    connect(m_actionConfig, &QAction::triggered, this, &MainWindow::onConfigActionTriggered);
-    configMenu->addAction(m_actionConfig);
-}
-void MainWindow::onConfigActionTriggered()
-{
-    qDebug() << "=== Config menu clicked ===";
-    qDebug() << "m_configWindow:" << m_configWindow;
-    qDebug() << "m_configSubWindow:" << m_configSubWindow;
-    
-    // 如果配置窗口已存在，则激活
-    if (m_configWindow) {
-        qDebug() << "Config window already exists";
-        if (m_configSubWindow) {
-            qDebug() << "Activating existing subwindow";
-            ui->mdiArea->setActiveSubWindow(m_configSubWindow);
-        }
-        return;
-    }
-    
-    qDebug() << "Creating new ConfigMainWindow...";
-    
-    try {
-        // 创建配置窗口
-        m_configWindow = new ConfigMainWindow(this);  // 添加父窗口
-        qDebug() << "ConfigMainWindow created";
-        
-        // 添加到 MDI 区域
-        m_configSubWindow = ui->mdiArea->addSubWindow(m_configWindow);
-        if (!m_configSubWindow) {
-            qDebug() << "Failed to create subwindow!";
-            delete m_configWindow;
-            m_configWindow = nullptr;
-            return;
-        }
-        
-        qDebug() << "Subwindow added to MDI area";
-        
-        // 设置窗口属性
-        m_configSubWindow->setWindowTitle(tr("故障录波参数配置"));
-        m_configSubWindow->setAttribute(Qt::WA_DeleteOnClose);
-        m_configSubWindow->resize(800, 600);
-        
-        // 显示窗口前先设置一些标志
-        m_configWindow->setAttribute(Qt::WA_DeleteOnClose, false);
-        
-        qDebug() << "About to show config window...";
-        m_configSubWindow->show();
-        qDebug() << "Config window shown";
-        
-        // 窗口关闭时清理
-        connect(m_configSubWindow, &QMdiSubWindow::destroyed, this, [this]() {
-            qDebug() << "Config subwindow destroyed";
-            m_configWindow = nullptr;
-            m_configSubWindow = nullptr;
-        });
-        
-        qDebug() << "=== Config window setup complete ===";
-    } 
-    catch (const std::exception& e) {
-        qDebug() << "Exception creating config window:" << e.what();
-        QMessageBox::critical(this, "错误", QString("创建配置窗口时出错: %1").arg(e.what()));
-    } 
-    catch (...) {
-        qDebug() << "Unknown exception creating config window";
-        QMessageBox::critical(this, "错误", "创建配置窗口时出现未知错误");
-    }
-}
 void MainWindow::slotOpenLast()
 {
     QAction *action = qobject_cast<QAction*>(sender());
@@ -422,9 +349,7 @@ void MainWindow::LoadRecentFiles()
 
 void MainWindow::keyPressEvent(QKeyEvent *e)
 {
-    int a = 0;
-    int b = 1;
-    int c = a+b;
+
 }
 int MainWindow::SetMdiArea(QString &strFileName)
 {
@@ -752,16 +677,8 @@ struct errunit MainWindow::ReadCFG(ComtradeData *pComtradeData,const QString &pa
     return errunit();
 
 }
-bool isFileWindow(QWidget *widget) {
-    return qobject_cast<FileWindow*>(widget) != nullptr;
-}
 
-bool isConfigWindow(QWidget *widget) {
-    // 假设 ConfigMainWindow 或 ConfigDialog 类
-    ConfigMainWindow* configWindow = qobject_cast<ConfigMainWindow*>(widget);
-    // 如果使用对话框方式，这里需要调整
-    return configWindow != nullptr;
-}
+
 void MainWindow::on_mdiArea_subWindowActivated(QMdiSubWindow *arg1)
 {
     // 这个函数需要适配新的m_waveMdiArea

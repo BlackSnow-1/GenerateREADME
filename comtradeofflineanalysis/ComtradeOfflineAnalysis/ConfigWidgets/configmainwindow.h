@@ -22,7 +22,7 @@
 class SystemConfigWidget;
 class ConfigModel;
 
-// 网络连接配置界面类 - 在头文件中定义
+// 网络连接配置界面类
 class NetworkConfigWidget : public QWidget
 {
     Q_OBJECT

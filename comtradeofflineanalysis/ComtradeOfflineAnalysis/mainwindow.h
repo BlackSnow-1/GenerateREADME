@@ -91,7 +91,6 @@ private:
 
 
     // 配置相关的成员变量
-    QAction *m_actionConfig = nullptr;         // 配置菜单动作
 
     QMdiSubWindow *m_configSubWindow = nullptr; // MDI子窗口
     
@@ -111,7 +110,6 @@ public slots:
     void slotAbout();
     void slotOptions();
     void slotESC();
-    void onConfigActionTriggered();  // 配置菜单槽函数
     void onTabChanged(int index);
 private slots:
     void on_mdiArea_subWindowActivated(QMdiSubWindow *arg1);
