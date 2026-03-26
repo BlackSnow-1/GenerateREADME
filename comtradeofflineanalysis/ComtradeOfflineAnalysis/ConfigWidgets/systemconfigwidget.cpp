@@ -117,7 +117,7 @@ void SystemConfigWidget::onSaveClicked()
     if (appDataDir.isEmpty()) {
         appDataDir = QApplication::applicationDirPath();
     }
-    QString dbPath = QDir(appDataDir).filePath("fault_recorder.db");
+    QString dbPath = QDir(appDataDir).filePath("system_recorder.db");
     qDebug() << "当前数据库文件路径:" << dbPath;
     SystemConfigData config;
     config.configName = m_configNameEdit->text().trimmed();

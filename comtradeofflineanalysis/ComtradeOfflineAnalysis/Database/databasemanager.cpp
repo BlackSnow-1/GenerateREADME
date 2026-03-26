@@ -4,7 +4,79 @@
 #include <QApplication>
 #include <QStandardPaths>
 #include <QUuid>
+#include <QJsonDocument>
+#include <QJsonObject>
 
+struct JudgmentMapping {
+    QString sourceTable;
+    QString judgmentField;
+    int strategyId;
+    QString strategyName;
+    QString parameterTemplate;
+    QString parameterField;
+    QString channelType;
+    QString channelKey;
+};
+static QList<JudgmentMapping> getJudgmentMappings()
+{
+    QList<JudgmentMapping> mappings;
+    // ========== 电压判据 ==========
+    mappings << (JudgmentMapping{
+        "VoltageAnalogChannelConfigTable", "high_limit_enabled", 1, "电压越上限",
+        "{\"UpperLimit\": %1}", "high_limit_value", "voltage", "phase_%1"
+    });
+    mappings << (JudgmentMapping{
+        "VoltageAnalogChannelConfigTable", "low_limit_enabled", 2, "电压越下限",
+        "{\"LowerLimit\": %1}", "low_limit_value", "voltage", "phase_%1"
+    });
+    mappings << (JudgmentMapping{
+        "VoltageAnalogChannelConfigTable", "sudden_change_enabled", 14, "电压正突变量",
+        "{\"VoltagePositiveIncrement\": %1}", "sudden_change_value", "voltage", "phase_%1"
+    });
+    mappings << (JudgmentMapping{
+        "VoltageAnalogChannelConfigTable", "harmonic_2nd_enabled", 9, "二次谐波电压越限",
+        "{\"SecondHarmonicVoltageLimit\": %1}", "harmonic_2nd_value", "voltage", "phase_%1"
+    });
+    mappings << (JudgmentMapping{
+        "VoltageAnalogChannelConfigTable", "harmonic_3rd_enabled", 10, "三次谐波电压越限",
+        "{\"ThirdHarmonicVoltageLimit\": %1}", "harmonic_3rd_value", "voltage", "phase_%1"
+    });
+    mappings << (JudgmentMapping{
+        "VoltageAnalogChannelConfigTable", "harmonic_5th_enabled", 11, "五次谐波电压越限",
+        "{\"FifthHarmonicVoltageLimit\": %1}", "harmonic_5th_value", "voltage", "phase_%1"
+    });
+    mappings << (JudgmentMapping{
+        "VoltageAnalogChannelConfigTable", "harmonic_7th_enabled", 12, "七次谐波电压越限",
+        "{\"SeventhHarmonicVoltageLimit\": %1}", "harmonic_7th_value", "voltage", "phase_%1"
+    });
+
+    // ========== 电流判据 ==========
+    // 注意：以下策略ID需根据实际策略表填写（目前用0占位）
+    mappings << (JudgmentMapping{
+        "CurrentAnalogChannelConfigTable", "high_limit_enabled", 0, "电流越上限",
+        "{\"UpperLimit\": %1}", "high_limit_value", "current", "phase_%1"
+    });
+    mappings << (JudgmentMapping{
+        "CurrentAnalogChannelConfigTable", "low_limit_enabled", 0, "电流越下限",
+        "{\"LowerLimit\": %1}", "low_limit_value", "current", "phase_%1"
+    });
+    mappings << (JudgmentMapping{
+        "CurrentAnalogChannelConfigTable", "sudden_change_enabled", 16, "电流正突变量",
+        "{\"CurrentPositiveIncrement\": %1}", "sudden_change_value", "current", "phase_%1"
+    });
+    mappings << (JudgmentMapping{
+        "CurrentAnalogChannelConfigTable", "current_difference_enabled", 13, "差流越限",
+        "{\"Limit\": %1}", "current_difference_value", "current", "phase_%1"
+    });
+
+    // ========== 开关量判据 ==========
+    mappings << (JudgmentMapping{
+        "DigitalChannelConfigTable", "enabled", 18, "开入变位",
+        "{\"ChangeStatus\": %1}", "trigger_mode", "digital", "binary"
+    });
+
+    return mappings;
+}
 DatabaseManager* DatabaseManager::m_instance = nullptr;
 
 DatabaseManager::DatabaseManager(QObject *parent) : QObject(parent)
@@ -59,14 +131,41 @@ bool DatabaseManager::initialize(const QString& dbPath)
         createDigitalModuleChannelConfigTable() &&
         createVoltageAnalogChannelConfigTable() &&
         createCurrentAnalogChannelConfigTable() &&
-        createDigitalChannelConfigTable()) {
+        createDigitalChannelConfigTable()&&
+        createJudgmentTypeDefinitionTable()) {
         m_initialized = true;
         return true;
     }
 
     return false;
 }
-
+bool DatabaseManager::createJudgmentTypeDefinitionTable()
+{
+    qDebug() << "createJudgmentTypeDefinitionTable" ;
+    QSqlQuery query(m_database);
+    QString sql = R"(
+        CREATE TABLE IF NOT EXISTS JudgmentTypeDefinitionTable (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            source_table TEXT NOT NULL,
+            judgment_field TEXT NOT NULL,
+            station_name TEXT DEFAULT '',
+            rec_dev_id TEXT DEFAULT '',
+            strategy_id INTEGER NOT NULL,
+            strategy_name TEXT NOT NULL,
+            parameter_fields TEXT NOT NULL,
+            channel_fields TEXT NOT NULL,
+            judgment_type TEXT,
+            description TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    )";
+    if (!query.exec(sql)) {
+        qDebug() << "Failed to create JudgmentTypeDefinitionTable:" << query.lastError().text();
+        return false;
+    }
+    return true;
+}
 bool DatabaseManager::createSystemParameterConfigTable()
 {
     QString sql = R"(
@@ -1667,4 +1766,121 @@ bool DatabaseManager::syncDigitalChannelsFromModuleConfig() {
         m_database.rollback();
         return false;
     }
+}
+bool DatabaseManager::syncJudgmentConfigs(const QString& sourceTable,
+                                          const QString& stationName,
+                                          const QString& recDevId)
+{
+    if (!m_database.transaction()) {
+        qDebug() << "Failed to start transaction for syncJudgmentConfigs";
+        return false;
+    }
+
+    // 1. 删除该来源表在当前厂站/设备下的所有旧记录
+    QSqlQuery delQuery(m_database);
+    delQuery.prepare("DELETE FROM JudgmentTypeDefinitionTable WHERE source_table = :source_table "
+                     "AND station_name = :station_name AND rec_dev_id = :rec_dev_id");
+    delQuery.bindValue(":source_table", sourceTable);
+    delQuery.bindValue(":station_name", stationName);
+    delQuery.bindValue(":rec_dev_id", recDevId);
+    if (!delQuery.exec()) {
+        qDebug() << "Failed to delete old judgment configs:" << delQuery.lastError().text();
+        m_database.rollback();
+        return false;
+    }
+
+    // 2. 获取映射
+    auto mappings = getJudgmentMappings();
+
+    QSqlQuery insertQuery(m_database);
+    insertQuery.prepare("INSERT INTO JudgmentTypeDefinitionTable "
+                        "(source_table, judgment_field, station_name, rec_dev_id, "
+                        "strategy_id, strategy_name, parameter_fields, channel_fields) "
+                        "VALUES (:source_table, :judgment_field, :station_name, :rec_dev_id, "
+                        ":strategy_id, :strategy_name, :parameter_fields, :channel_fields)");
+
+    for (const auto& map : mappings) {
+        if (map.sourceTable != sourceTable) continue;
+
+        // 构建查询SQL
+        QString sql;
+        if (sourceTable == "DigitalChannelConfigTable") {
+            sql = "SELECT d.channel_id, d.enabled, d.trigger_mode, m.phase "
+                  "FROM DigitalChannelConfigTable d "
+                  "JOIN DigitalModuleChannelConfigTable m ON d.channel_id = m.id";
+        } else if (sourceTable == "VoltageAnalogChannelConfigTable") {
+            sql = "SELECT v.channel_id, v.phase, v.high_limit_enabled, v.low_limit_enabled, v.sudden_change_enabled, "
+                  "v.harmonic_2nd_enabled, v.harmonic_3rd_enabled, v.harmonic_5th_enabled, v.harmonic_7th_enabled, "
+                  "v.high_limit_value, v.low_limit_value, v.sudden_change_value, "
+                  "v.harmonic_2nd_value, v.harmonic_3rd_value, v.harmonic_5th_value, v.harmonic_7th_value "
+                  "FROM VoltageAnalogChannelConfigTable v";
+        } else if (sourceTable == "CurrentAnalogChannelConfigTable") {
+            sql = "SELECT c.channel_id, c.phase, c.high_limit_enabled, c.low_limit_enabled, c.sudden_change_enabled, c.current_difference_enabled, "
+                  "c.high_limit_value, c.low_limit_value, c.sudden_change_value, c.current_difference_value "
+                  "FROM CurrentAnalogChannelConfigTable c";
+        } else {
+            qDebug() << "Unsupported source table:" << sourceTable;
+            continue;
+        }
+
+        QSqlQuery query(m_database);
+        if (!query.exec(sql)) {
+            qDebug() << "Failed to query enabled records:" << query.lastError().text();
+            m_database.rollback();
+            return false;
+        }
+
+        while (query.next()) {
+            bool enabled = query.value(map.judgmentField).toInt() == 1;
+            if (!enabled) continue;
+
+            double paramValue = query.value(map.parameterField).toDouble();
+            QString paramJson = map.parameterTemplate.arg(paramValue, 0, 'f', 6);
+
+            // 构建 channel_fields JSON
+            QJsonObject channelObj;
+            if (map.channelType == "digital") {
+                QJsonObject digitalObj;
+                digitalObj["binary"] = query.value("channel_id").toInt();
+                channelObj["digital_channels"] = digitalObj;
+            } else {
+                QString phase = query.value("phase").toString();
+                if (phase.isEmpty()) {
+                    qDebug() << "Phase is empty for channel_id" << query.value("channel_id").toInt()
+                             << ", skipping";
+                    continue;
+                }
+                QString key = QString(map.channelKey).arg(phase);
+                QString topKey = (map.channelType == "voltage") ? "voltage_channels" : "current_channels";
+
+                QJsonObject innerObj;
+                innerObj[key] = query.value("channel_id").toInt();
+                channelObj[topKey] = innerObj;
+            }
+            QString channelJson = QJsonDocument(channelObj).toJson(QJsonDocument::Compact);
+
+            insertQuery.bindValue(":source_table", sourceTable);
+            insertQuery.bindValue(":judgment_field", map.judgmentField);
+            insertQuery.bindValue(":station_name", stationName);
+            insertQuery.bindValue(":rec_dev_id", recDevId);
+            insertQuery.bindValue(":strategy_id", map.strategyId);
+            insertQuery.bindValue(":strategy_name", map.strategyName);
+            insertQuery.bindValue(":parameter_fields", paramJson);
+            insertQuery.bindValue(":channel_fields", channelJson);
+
+            if (!insertQuery.exec()) {
+                qDebug() << "Failed to insert judgment config:" << insertQuery.lastError().text();
+                m_database.rollback();
+                return false;
+            }
+        }
+    }
+
+    if (!m_database.commit()) {
+        qDebug() << "Failed to commit transaction for syncJudgmentConfigs";
+        return false;
+    }
+
+    qDebug() << "Judgment configs synchronized for source table:" << sourceTable;
+    return true;
 }

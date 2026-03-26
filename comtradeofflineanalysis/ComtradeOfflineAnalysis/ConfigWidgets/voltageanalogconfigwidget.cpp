@@ -270,6 +270,10 @@ void VoltageAnalogConfigWidget::onSaveClicked()
         } else {
             QMessageBox::information(this, "提示", "没有需要保存的修改。");
         }
+        // 同步到判据表
+        if (!DatabaseManager::instance()->syncJudgmentConfigs("VoltageAnalogChannelConfigTable")) {
+            qDebug() << "Failed to sync judgment configs for voltage analog";
+        }
     } else {
         QMessageBox::warning(this, "警告", "部分配置保存失败，请检查数据格式！");
     }

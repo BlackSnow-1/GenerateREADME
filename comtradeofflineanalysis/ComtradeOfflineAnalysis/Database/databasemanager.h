@@ -106,13 +106,14 @@ struct DigitalModuleChannelConfig {
     bool operator==(const DigitalModuleChannelConfig& other) const;
 };
 
+
 class DatabaseManager : public QObject
 {
     Q_OBJECT
 
 public:
     static DatabaseManager* instance();
-    bool initialize(const QString& dbPath = "fault_recorder.db");
+    bool initialize(const QString& dbPath = "system_recorder.db");
     bool isInitialized() const { return m_initialized; }
 
     // Kafka配置表操作
@@ -182,6 +183,10 @@ public:
     DigitalChannelConfig loadDigitalChannelConfig(int id);
     DigitalChannelConfig loadDigitalChannelConfigByChannelId(int channelId);
     QList<DigitalChannelConfig> getAllDigitalChannelConfigs();
+
+
+    bool createJudgmentTypeDefinitionTable();
+    bool syncJudgmentConfigs(const QString& sourceTable, const QString& stationName = "", const QString& recDevId = "");
 
     // 同步方法
     bool syncCurrentAnalogChannelsFromModuleConfig();
