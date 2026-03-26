@@ -26,11 +26,13 @@ CONFIG += c++11
 win32:QMAKE_CXXFLAGS += /bigobj
 SOURCES += \
     Config/configmodel.cpp \
+    ConfigWidgets/busconfigdialog.cpp \
     ConfigWidgets/configmainwindow.cpp \
     ConfigWidgets/currentanalogconfigwidget.cpp \
     ConfigWidgets/currentmoduleconfigwidget.cpp \
     ConfigWidgets/digitalchannelconfigwidget.cpp \
     ConfigWidgets/digitalmoduleconfigwidget.cpp \
+    ConfigWidgets/primarycomponentwidget.cpp \
     ConfigWidgets/systemconfigwidget.cpp \
     ConfigWidgets/voltageanalogconfigwidget.cpp \
     ConfigWidgets/voltagemoduleconfigwidget.cpp \
@@ -73,11 +75,13 @@ SOURCES += \
 
 HEADERS += \
     Config/configmodel.h \
+    ConfigWidgets/busconfigdialog.h \
     ConfigWidgets/configmainwindow.h \
     ConfigWidgets/currentanalogconfigwidget.h \
     ConfigWidgets/currentmoduleconfigwidget.h \
     ConfigWidgets/digitalchannelconfigwidget.h \
     ConfigWidgets/digitalmoduleconfigwidget.h \
+    ConfigWidgets/primarycomponentwidget.h \
     ConfigWidgets/systemconfigwidget.h \
     ConfigWidgets/voltageanalogconfigwidget.h \
     ConfigWidgets/voltagemoduleconfigwidget.h \

@@ -18,6 +18,7 @@
 #include "voltageanalogconfigwidget.h"
 #include "currentanalogconfigwidget.h"
 #include "digitalchannelconfigwidget.h"
+#include "primarycomponentwidget.h"
 
 class SystemConfigWidget;
 class ConfigModel;
@@ -56,6 +57,7 @@ private:
     VoltageModuleConfigWidget *m_voltageModuleWidget = nullptr;
     DigitalModuleConfigWidget *m_digitalModuleWidget = nullptr;
 
+
 };
 
 class ConfigMainWindow : public QWidget
@@ -73,6 +75,8 @@ private:
     VoltageAnalogConfigWidget *m_voltageAnalogWidget = nullptr;
     CurrentAnalogConfigWidget *m_currentAnalogWidget = nullptr;
     DigitalChannelConfigWidget *m_digitalChannelWidget = nullptr;
+    //一次元件配置
+    PrimaryComponentWidget *m_primaryComponentWidget = nullptr;
 
 };
 

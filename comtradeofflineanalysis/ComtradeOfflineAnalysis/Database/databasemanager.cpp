@@ -132,6 +132,9 @@ bool DatabaseManager::initialize(const QString& dbPath)
         createVoltageAnalogChannelConfigTable() &&
         createCurrentAnalogChannelConfigTable() &&
         createDigitalChannelConfigTable()&&
+        createPrimaryComponentTable() &&
+        createBusConfigTable() &&
+        createBusVoltageGroupTable()&&
         createJudgmentTypeDefinitionTable()) {
         m_initialized = true;
         return true;
@@ -1883,4 +1886,217 @@ bool DatabaseManager::syncJudgmentConfigs(const QString& sourceTable,
 
     qDebug() << "Judgment configs synchronized for source table:" << sourceTable;
     return true;
+}
+
+bool DatabaseManager::createPrimaryComponentTable()
+{
+    QSqlQuery query(m_database);
+    QString sql = R"(
+        CREATE TABLE IF NOT EXISTS PrimaryComponentTable (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            type TEXT NOT NULL,
+            name TEXT NOT NULL,
+            remark TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    )";
+    return query.exec(sql);
+}
+
+bool DatabaseManager::createBusConfigTable()
+{
+    QSqlQuery query(m_database);
+    QString sql = R"(
+        CREATE TABLE IF NOT EXISTS BusConfigTable (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            component_id INTEGER NOT NULL UNIQUE,
+            bus_name TEXT NOT NULL,
+            primary_voltage REAL DEFAULT 220.0,
+            secondary_voltage REAL DEFAULT 100.0,
+            channel_ua_id INTEGER,
+            channel_ub_id INTEGER,
+            channel_uc_id INTEGER,
+            channel_u0_id INTEGER,
+            channel_ul_id INTEGER,
+            FOREIGN KEY (component_id) REFERENCES PrimaryComponentTable(id) ON DELETE CASCADE,
+            FOREIGN KEY (channel_ua_id) REFERENCES VoltageModuleChannelConfigTable(id),
+            FOREIGN KEY (channel_ub_id) REFERENCES VoltageModuleChannelConfigTable(id),
+            FOREIGN KEY (channel_uc_id) REFERENCES VoltageModuleChannelConfigTable(id),
+            FOREIGN KEY (channel_u0_id) REFERENCES VoltageModuleChannelConfigTable(id),
+            FOREIGN KEY (channel_ul_id) REFERENCES VoltageModuleChannelConfigTable(id)
+        )
+    )";
+    return query.exec(sql);
+}
+
+bool DatabaseManager::createBusVoltageGroupTable()
+{
+    QSqlQuery query(m_database);
+    QString sql = R"(
+        CREATE TABLE IF NOT EXISTS BusVoltageGroupTable (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            component_id INTEGER NOT NULL UNIQUE,
+            positive_high_limit REAL DEFAULT 2.0,
+            positive_high_enabled INTEGER DEFAULT 1,
+            positive_low_limit REAL DEFAULT 5.22,
+            positive_low_enabled INTEGER DEFAULT 1,
+            negative_limit REAL DEFAULT 0.1,
+            negative_enabled INTEGER DEFAULT 1,
+            zero_high_limit REAL DEFAULT 10.0,
+            zero_high_enabled INTEGER DEFAULT 1,
+            zero_low_limit REAL DEFAULT 5.0,
+            zero_low_enabled INTEGER DEFAULT 1,
+            zero_sudden_change REAL DEFAULT 3.0,
+            zero_sudden_enabled INTEGER DEFAULT 1,
+            freq_high_limit REAL DEFAULT 50.5,
+            freq_high_enabled INTEGER DEFAULT 1,
+            freq_low_limit REAL DEFAULT 49.5,
+            freq_low_enabled INTEGER DEFAULT 1,
+            FOREIGN KEY (component_id) REFERENCES PrimaryComponentTable(id) ON DELETE CASCADE
+        )
+    )";
+    return query.exec(sql);
+}
+
+bool DatabaseManager::savePrimaryComponent(const QVariantMap& component)
+{
+    QSqlQuery query(m_database);
+    if (component.contains("id") && component["id"].toInt() > 0) {
+        // 更新
+        query.prepare("UPDATE PrimaryComponentTable SET type = :type, name = :name, remark = :remark WHERE id = :id");
+        query.bindValue(":id", component["id"]);
+    } else {
+        // 插入
+        query.prepare("INSERT INTO PrimaryComponentTable (type, name, remark) VALUES (:type, :name, :remark)");
+    }
+    query.bindValue(":type", component["type"]);
+    query.bindValue(":name", component["name"]);
+    query.bindValue(":remark", component["remark"]);
+    bool ok = query.exec();
+    if (ok && !component.contains("id")) {
+        // 获取新插入的id
+        QVariantMap& mutableComp = const_cast<QVariantMap&>(component);
+        mutableComp["id"] = query.lastInsertId().toInt();
+    }
+    return ok;
+}
+
+QVariantMap DatabaseManager::loadPrimaryComponent(int id)
+{
+    QSqlQuery query(m_database);
+    query.prepare("SELECT * FROM PrimaryComponentTable WHERE id = :id");
+    query.bindValue(":id", id);
+    if (query.exec() && query.next()) {
+        QVariantMap comp;
+        comp["id"] = query.value("id");
+        comp["type"] = query.value("type");
+        comp["name"] = query.value("name");
+        comp["remark"] = query.value("remark");
+        return comp;
+    }
+    return QVariantMap();
+}
+
+QList<QVariantMap> DatabaseManager::getAllPrimaryComponents()
+{
+    QList<QVariantMap> list;
+    QSqlQuery query(m_database);
+    query.exec("SELECT * FROM PrimaryComponentTable ORDER BY id");
+    while (query.next()) {
+        QVariantMap comp;
+        comp["id"] = query.value("id");
+        comp["type"] = query.value("type");
+        comp["name"] = query.value("name");
+        comp["remark"] = query.value("remark");
+        list.append(comp);
+    }
+    return list;
+}
+
+bool DatabaseManager::deletePrimaryComponent(int id)
+{
+    QSqlQuery query(m_database);
+    query.prepare("DELETE FROM PrimaryComponentTable WHERE id = :id");
+    query.bindValue(":id", id);
+    return query.exec();
+}
+bool DatabaseManager::saveBusConfig(const QVariantMap& busConfig)
+{
+    QSqlQuery query(m_database);
+    if (busConfig.contains("id") && busConfig["id"].toInt() > 0) {
+        // 更新 BusConfigTable
+        query.prepare(R"(
+            UPDATE BusConfigTable SET
+                component_id = :component_id,
+                bus_name = :bus_name,
+                primary_voltage = :primary_voltage,
+                secondary_voltage = :secondary_voltage,
+                channel_ua_id = :channel_ua_id,
+                channel_ub_id = :channel_ub_id,
+                channel_uc_id = :channel_uc_id,
+                channel_u0_id = :channel_u0_id,
+                channel_ul_id = :channel_ul_id
+            WHERE id = :id
+        )");
+        query.bindValue(":id", busConfig["id"]);
+        query.bindValue(":component_id", busConfig["component_id"]);
+        query.bindValue(":bus_name", busConfig["busName"]);
+        query.bindValue(":primary_voltage", busConfig["primaryVoltage"]);
+        query.bindValue(":secondary_voltage", busConfig["secondaryVoltage"]);
+        query.bindValue(":channel_ua_id", busConfig["channelUaId"]);
+        query.bindValue(":channel_ub_id", busConfig["channelUbId"]);
+        query.bindValue(":channel_uc_id", busConfig["channelUcId"]);
+        query.bindValue(":channel_u0_id", busConfig["channelU0Id"]);
+        query.bindValue(":channel_ul_id", busConfig["channelUlId"]);
+        if (!query.exec()) return false;
+
+        // 同步更新 PrimaryComponentTable 的名称
+        QSqlQuery updateName(m_database);
+        updateName.prepare("UPDATE PrimaryComponentTable SET name = :name WHERE id = :component_id");
+        updateName.bindValue(":name", busConfig["busName"].toString());
+        updateName.bindValue(":component_id", busConfig["component_id"]);
+        return updateName.exec();
+    } else {
+        // 插入（新增）
+        query.prepare(R"(
+            INSERT INTO BusConfigTable
+            (component_id, bus_name, primary_voltage, secondary_voltage,
+             channel_ua_id, channel_ub_id, channel_uc_id, channel_u0_id, channel_ul_id)
+            VALUES (:component_id, :bus_name, :primary_voltage, :secondary_voltage,
+                    :channel_ua_id, :channel_ub_id, :channel_uc_id, :channel_u0_id, :channel_ul_id)
+        )");
+        query.bindValue(":component_id", busConfig["component_id"]);
+        query.bindValue(":bus_name", busConfig["busName"]);
+        query.bindValue(":primary_voltage", busConfig["primaryVoltage"]);
+        query.bindValue(":secondary_voltage", busConfig["secondaryVoltage"]);
+        query.bindValue(":channel_ua_id", busConfig["channelUaId"]);
+        query.bindValue(":channel_ub_id", busConfig["channelUbId"]);
+        query.bindValue(":channel_uc_id", busConfig["channelUcId"]);
+        query.bindValue(":channel_u0_id", busConfig["channelU0Id"]);
+        query.bindValue(":channel_ul_id", busConfig["channelUlId"]);
+        return query.exec();
+    }
+}
+
+QVariantMap DatabaseManager::loadBusConfig(int componentId)
+{
+    QSqlQuery query(m_database);
+    query.prepare("SELECT * FROM BusConfigTable WHERE component_id = :component_id");
+    query.bindValue(":component_id", componentId);
+    if (query.exec() && query.next()) {
+        QVariantMap map;
+        map["id"] = query.value("id");
+        map["component_id"] = query.value("component_id");
+        map["busName"] = query.value("bus_name");
+        map["primaryVoltage"] = query.value("primary_voltage");
+        map["secondaryVoltage"] = query.value("secondary_voltage");
+        map["channelUaId"] = query.value("channel_ua_id");
+        map["channelUbId"] = query.value("channel_ub_id");
+        map["channelUcId"] = query.value("channel_uc_id");
+        map["channelU0Id"] = query.value("channel_u0_id");
+        map["channelUlId"] = query.value("channel_ul_id");
+        return map;
+    }
+    return QVariantMap();
 }

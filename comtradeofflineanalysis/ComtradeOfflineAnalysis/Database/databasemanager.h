@@ -193,6 +193,23 @@ public:
     bool syncDigitalChannelsFromModuleConfig();
     bool syncVoltageAnalogChannelsFromModuleConfig();
 
+    // 一次元件相关表
+    bool createPrimaryComponentTable();
+    bool createBusConfigTable();
+    bool createBusVoltageGroupTable();
+
+    // 保存/加载一次元件
+    bool savePrimaryComponent(const QVariantMap& component);
+    QVariantMap loadPrimaryComponent(int id);
+    QList<QVariantMap> getAllPrimaryComponents();
+    bool deletePrimaryComponent(int id);
+
+    // 保存/加载母线配置
+    bool saveBusConfig(const QVariantMap& busConfig);
+    QVariantMap loadBusConfig(int componentId);
+    QList<QVariantMap> getAllBusConfigs();
+    bool deleteBusConfig(int componentId);
+
 private:
     explicit DatabaseManager(QObject *parent = nullptr);
     static DatabaseManager* m_instance;

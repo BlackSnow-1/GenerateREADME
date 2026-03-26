@@ -1,0 +1,203 @@
+#include "primarycomponentwidget.h"
+#include "busconfigdialog.h"
+
+PrimaryComponentWidget::PrimaryComponentWidget(QWidget *parent)
+    : QWidget(parent)
+{
+    setupUI();
+    loadComponents();
+}
+
+void PrimaryComponentWidget::setupUI()
+{
+    QVBoxLayout *mainLayout = new QVBoxLayout(this);
+    mainLayout->setContentsMargins(10, 10, 10, 10);
+    mainLayout->setSpacing(10);
+
+    // 表格
+    m_tableView = new QTableView(this);
+    m_model = new QStandardItemModel(this);
+    m_model->setHorizontalHeaderLabels(QStringList() << "序号" << "元件类型" << "名称" << "备注");
+    m_tableView->setModel(m_model);
+    m_tableView->setSelectionBehavior(QAbstractItemView::SelectRows);
+    m_tableView->setSelectionMode(QAbstractItemView::SingleSelection);
+    m_tableView->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_tableView->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(m_tableView, &QTableView::customContextMenuRequested,
+            this, &PrimaryComponentWidget::onCustomContextMenu);
+
+    // 按钮
+    QWidget *buttonWidget = new QWidget(this);
+    QHBoxLayout *buttonLayout = new QHBoxLayout(buttonWidget);
+    buttonLayout->setContentsMargins(0, 0, 0, 0);
+    m_refreshButton = new QPushButton("刷新", this);
+    m_deleteButton = new QPushButton("删除", this);
+    buttonLayout->addStretch();
+    buttonLayout->addWidget(m_refreshButton);
+    buttonLayout->addWidget(m_deleteButton);
+
+    connect(m_refreshButton, &QPushButton::clicked, this, &PrimaryComponentWidget::onRefreshClicked);
+    connect(m_deleteButton, &QPushButton::clicked, this, &PrimaryComponentWidget::onDeleteClicked);
+    connect(m_tableView, &QTableView::doubleClicked, this, &PrimaryComponentWidget::onTableDoubleClicked);
+    mainLayout->addWidget(m_tableView);
+    mainLayout->addWidget(buttonWidget);
+}
+
+void PrimaryComponentWidget::loadComponents()
+{
+    m_model->removeRows(0, m_model->rowCount());
+    QList<QVariantMap> components = DatabaseManager::instance()->getAllPrimaryComponents();
+    for (const auto& comp : components) {
+        int row = m_model->rowCount();
+        m_model->insertRow(row);
+        m_model->setItem(row, 0, new QStandardItem(comp["id"].toString()));
+        m_model->setItem(row, 1, new QStandardItem(comp["type"].toString()));
+        m_model->setItem(row, 2, new QStandardItem(comp["name"].toString()));
+        m_model->setItem(row, 3, new QStandardItem(comp["remark"].toString()));
+    }
+}
+
+void PrimaryComponentWidget::onCustomContextMenu(const QPoint &pos)
+{
+    QMenu menu;
+    QAction *addBus = menu.addAction("添加母线");
+    QAction *addLine = menu.addAction("添加线路");
+    QAction *addTransformerTwo = menu.addAction("添加变压器（两卷变）");
+    QAction *addTransformerThree = menu.addAction("添加变压器（三卷变）");
+    QAction *addGenerator = menu.addAction("添加发电机");
+    QAction *addExciter = menu.addAction("添加励磁机");
+    QAction *selectedAction = menu.exec(m_tableView->viewport()->mapToGlobal(pos));
+    if (selectedAction == addBus) {
+        onAddBus();
+    } else if (selectedAction == addLine) {
+        onAddLine();
+    } else if (selectedAction == addTransformerTwo) {
+        onAddTransformerTwoWinding();
+    } else if (selectedAction == addTransformerThree) {
+        onAddTransformerThreeWinding();
+    } else if (selectedAction == addGenerator) {
+        onAddGenerator();
+    } else if (selectedAction == addExciter) {
+        onAddExciter();
+    }
+}
+
+void PrimaryComponentWidget::onAddBus()
+{
+    BusConfigDialog dialog(this);
+    if (dialog.exec() == QDialog::Accepted) {
+        QVariantMap busData = dialog.getData();
+        // 插入一次元件表
+        QVariantMap component;
+        component["type"] = "母线";
+        component["name"] = busData["busName"];
+        component["remark"] = "";
+        if (DatabaseManager::instance()->savePrimaryComponent(component)) {
+            // 获取刚插入的id
+            int componentId = component["id"].toInt();
+            // 插入母线配置表
+            busData["component_id"] = componentId;
+            if (DatabaseManager::instance()->saveBusConfig(busData)) {
+                loadComponents();
+                QMessageBox::information(this, "提示", "母线添加成功！");
+            } else {
+                // 如果母线配置失败，删除刚才插入的一次元件记录
+                DatabaseManager::instance()->deletePrimaryComponent(componentId);
+                QMessageBox::warning(this, "警告", "母线配置保存失败！");
+            }
+        } else {
+            QMessageBox::warning(this, "警告", "一次元件保存失败！");
+        }
+    }
+}
+
+void PrimaryComponentWidget::onAddLine()
+{
+    QMessageBox::information(this, "提示", "线路功能待开发");
+}
+
+void PrimaryComponentWidget::onAddTransformerTwoWinding()
+{
+    QMessageBox::information(this, "提示", "变压器（两卷变）功能待开发");
+}
+
+void PrimaryComponentWidget::onAddTransformerThreeWinding()
+{
+    QMessageBox::information(this, "提示", "变压器（三卷变）功能待开发");
+}
+
+void PrimaryComponentWidget::onAddGenerator()
+{
+    QMessageBox::information(this, "提示", "发电机功能待开发");
+}
+
+void PrimaryComponentWidget::onAddExciter()
+{
+    QMessageBox::information(this, "提示", "励磁机功能待开发");
+}
+
+void PrimaryComponentWidget::onRefreshClicked()
+{
+    loadComponents();
+}
+
+void PrimaryComponentWidget::onDeleteClicked()
+{
+    QModelIndexList selected = m_tableView->selectionModel()->selectedRows();
+    if (selected.isEmpty()) {
+        QMessageBox::warning(this, "警告", "请选择要删除的记录！");
+        return;
+    }
+    int row = selected.first().row();
+    int id = m_model->item(row, 0)->text().toInt();
+    QString name = m_model->item(row, 2)->text();
+    int result = QMessageBox::question(this, "确认删除",
+                                       QString("确定要删除元件 '%1' 吗？").arg(name),
+                                       QMessageBox::Yes | QMessageBox::No);
+    if (result == QMessageBox::Yes) {
+        if (DatabaseManager::instance()->deletePrimaryComponent(id)) {
+            loadComponents();
+            QMessageBox::information(this, "提示", "删除成功！");
+        } else {
+            QMessageBox::warning(this, "警告", "删除失败！");
+        }
+    }
+}
+
+void PrimaryComponentWidget::onTableDoubleClicked(const QModelIndex &index)
+{
+    int row = index.row();
+    if (row < 0) return;
+
+    int id = m_model->item(row, 0)->text().toInt();
+    QString type = m_model->item(row, 1)->text();
+    QString name = m_model->item(row, 2)->text();
+
+    if (type == "母线") {
+        // 加载母线配置
+        QVariantMap busConfig = DatabaseManager::instance()->loadBusConfig(id);
+        if (busConfig.isEmpty()) {
+            QMessageBox::warning(this, "警告", "未找到母线配置数据！");
+            return;
+        }
+
+        BusConfigDialog dialog(this);
+        dialog.setData(busConfig);  // 填充数据
+        if (dialog.exec() == QDialog::Accepted) {
+            // 获取编辑后的数据
+            QVariantMap updatedData = dialog.getData();
+            updatedData["component_id"] = id;  // 确保关联正确
+            updatedData["id"] = busConfig["id"]; // 保留配置表自身的id
+
+            if (DatabaseManager::instance()->saveBusConfig(updatedData)) {
+                loadComponents(); // 刷新列表
+                QMessageBox::information(this, "提示", "母线修改成功！");
+            } else {
+                QMessageBox::warning(this, "警告", "母线修改失败！");
+            }
+        }
+    } else {
+        // 其他类型暂未实现
+        QMessageBox::information(this, "提示", QString("编辑%1功能待开发").arg(type));
+    }
+}

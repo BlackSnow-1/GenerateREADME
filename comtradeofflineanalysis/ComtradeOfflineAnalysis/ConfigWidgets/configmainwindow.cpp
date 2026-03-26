@@ -1,5 +1,6 @@
 #include "configmainwindow.h"
 #include "systemconfigwidget.h"
+#include "primarycomponentwidget.h"
 #include "../Config/configmodel.h"
 #include <QDebug>
 
@@ -80,6 +81,7 @@ void NetworkConfigWidget::setupUI()
 
     // ========== 第四个标签页：Kafka开关量模块通道配置 ==========
     m_digitalModuleWidget = new DigitalModuleConfigWidget();
+
 
     // 添加所有标签页
     m_tabWidget->addTab(kafkaServerTab, "Kafka服务器配置");
@@ -213,6 +215,9 @@ void ConfigMainWindow::setupUI()
     // 创建开关量通道配置页面
     m_digitalChannelWidget = new DigitalChannelConfigWidget(this);
     m_tabWidget->addTab(m_digitalChannelWidget, "开关量通道配置");
+
+    m_primaryComponentWidget = new PrimaryComponentWidget(this);
+    m_tabWidget->addTab(m_primaryComponentWidget, "一次元件配置");
 
     // 添加到主布局
     mainLayout->addWidget(m_tabWidget);
