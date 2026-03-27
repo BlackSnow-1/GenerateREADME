@@ -35,6 +35,7 @@ private:
     QComboBox *m_u0Combo;
     QComboBox *m_ulCombo;
     int m_componentId = -1;  // 编辑模式下存储关联的一次元件ID
+    int m_configId = -1;
     QMap<QString, int> m_channelIdMap; // 存储通道名称 -> ID
 };
 

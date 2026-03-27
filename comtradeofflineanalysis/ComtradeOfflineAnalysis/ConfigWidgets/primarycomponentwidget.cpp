@@ -17,7 +17,7 @@ void PrimaryComponentWidget::setupUI()
     // 表格
     m_tableView = new QTableView(this);
     m_model = new QStandardItemModel(this);
-    m_model->setHorizontalHeaderLabels(QStringList() << "序号" << "元件类型" << "名称" << "备注");
+    m_model->setHorizontalHeaderLabels(QStringList() << "全局ID" << "元件类型" << "名称" << "备注");
     m_tableView->setModel(m_model);
     m_tableView->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_tableView->setSelectionMode(QAbstractItemView::SingleSelection);
@@ -45,6 +45,10 @@ void PrimaryComponentWidget::setupUI()
 
 void PrimaryComponentWidget::loadComponents()
 {
+    if (!DatabaseManager::instance()->isInitialized()) {
+            QMessageBox::warning(this, "错误", "数据库未初始化，无法加载数据！");
+            return;
+        }
     m_model->removeRows(0, m_model->rowCount());
     QList<QVariantMap> components = DatabaseManager::instance()->getAllPrimaryComponents();
     for (const auto& comp : components) {
@@ -95,6 +99,12 @@ void PrimaryComponentWidget::onAddBus()
         if (DatabaseManager::instance()->savePrimaryComponent(component)) {
             // 获取刚插入的id
             int componentId = component["id"].toInt();
+            if (componentId <= 0) {
+                // 从数据库重新获取
+                QSqlQuery query;
+                query.exec("SELECT last_insert_rowid()");
+                if (query.next()) componentId = query.value(0).toInt();
+            }
             // 插入母线配置表
             busData["component_id"] = componentId;
             if (DatabaseManager::instance()->saveBusConfig(busData)) {

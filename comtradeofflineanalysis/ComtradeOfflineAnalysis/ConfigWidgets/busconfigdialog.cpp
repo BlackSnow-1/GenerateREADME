@@ -85,8 +85,8 @@ void BusConfigDialog::accept()
 QVariantMap BusConfigDialog::getData() const
 {
     QVariantMap data;
-    data["id"] = m_componentId;  // 如果有配置id则返回，否则为-1（新插入时忽略）
-    data["component_id"] = m_componentId;  // 确保关联元件id
+    data["id"] = m_configId;                    // 配置表 id（新插入时为 -1）
+    data["component_id"] = m_componentId;       // 一次元件 id
     data["busName"] = m_busNameEdit->text().trimmed();
     data["primaryVoltage"] = m_primaryVoltageSpin->value();
     data["secondaryVoltage"] = m_secondaryVoltageSpin->value();
@@ -102,22 +102,29 @@ QVariantMap BusConfigDialog::getData() const
 
     return data;
 }
+
+
 void BusConfigDialog::setData(const QVariantMap &data)
 {
-    m_componentId = data["component_id"].toInt();  // 存储元件ID（可选）
+    m_configId = data["id"].toInt();                // 配置表自身 id
+    m_componentId = data["component_id"].toInt();  // 关联的一次元件 id
     m_busNameEdit->setText(data["busName"].toString());
     m_primaryVoltageSpin->setValue(data["primaryVoltage"].toDouble());
     m_secondaryVoltageSpin->setValue(data["secondaryVoltage"].toDouble());
 
-    // 辅助函数：设置下拉框选中项
     auto setComboByValue = [&](QComboBox* combo, int channelId) {
-        int index = combo->findData(channelId);
-        if (index >= 0) combo->setCurrentIndex(index);
-    };
+            if (channelId <= 0) {
+                combo->setCurrentIndex(0); // 选中“无”
+            } else {
+                int index = combo->findData(channelId);
+                if (index >= 0) combo->setCurrentIndex(index);
+                else combo->setCurrentIndex(0); // 兜底
+            }
+        };
 
-    setComboByValue(m_uaCombo, data["channelUaId"].toInt());
-    setComboByValue(m_ubCombo, data["channelUbId"].toInt());
-    setComboByValue(m_ucCombo, data["channelUcId"].toInt());
-    setComboByValue(m_u0Combo, data["channelU0Id"].toInt());
-    setComboByValue(m_ulCombo, data["channelUlId"].toInt());
+        setComboByValue(m_uaCombo, data["channelUaId"].toInt());
+        setComboByValue(m_ubCombo, data["channelUbId"].toInt());
+        setComboByValue(m_ucCombo, data["channelUcId"].toInt());
+        setComboByValue(m_u0Combo, data["channelU0Id"].toInt());
+        setComboByValue(m_ulCombo, data["channelUlId"].toInt());
 }
