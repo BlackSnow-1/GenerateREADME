@@ -208,7 +208,12 @@ void BusVoltageGroupWidget::onSave()
     }
 
     if (success) {
-        QMessageBox::information(this, "提示", "母线电压组配置保存成功！");
+        // 同步母线判据到 JudgmentTypeDefinitionTable
+        if (!DatabaseManager::instance()->syncBusJudgmentConfigs()) {
+            QMessageBox::warning(this, "警告", "母线判据同步失败！但配置已保存。");
+        } else {
+            QMessageBox::information(this, "提示", "母线电压组配置保存成功！");
+        }
     } else {
         QMessageBox::warning(this, "警告", "保存失败，请检查数据库连接。");
     }

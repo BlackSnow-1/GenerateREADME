@@ -50,14 +50,13 @@ static QList<JudgmentMapping> getJudgmentMappings()
         "{\"SeventhHarmonicVoltageLimit\": %1}", "harmonic_7th_value", "voltage", "phase_%1"
     });
 
-    // ========== 电流判据 ==========
-    // 注意：以下策略ID需根据实际策略表填写（目前用0占位）
+    // ========== 电流判据 ==========   
     mappings << (JudgmentMapping{
-        "CurrentAnalogChannelConfigTable", "high_limit_enabled", 0, "电流越上限",
+        "CurrentAnalogChannelConfigTable", "high_limit_enabled", 21, "电流越上限",
         "{\"UpperLimit\": %1}", "high_limit_value", "current", "phase_%1"
     });
     mappings << (JudgmentMapping{
-        "CurrentAnalogChannelConfigTable", "low_limit_enabled", 0, "电流越下限",
+        "CurrentAnalogChannelConfigTable", "low_limit_enabled", 22, "电流越下限",
         "{\"LowerLimit\": %1}", "low_limit_value", "current", "phase_%1"
     });
     mappings << (JudgmentMapping{
@@ -2311,4 +2310,129 @@ QList<QVariantMap> DatabaseManager::getAllBusVoltageGroups()
         list.append(config);
     }
     return list;
+}
+bool DatabaseManager::syncBusJudgmentConfigs(const QString &stationName, const QString &recDevId)
+{
+    if (!m_database.transaction()) {
+        qDebug() << "Failed to start transaction for syncBusJudgmentConfigs";
+        return false;
+    }
+
+    // 1. 删除旧的母线判据记录（仅针对传入的 stationName / recDevId）
+    QSqlQuery delQuery(m_database);
+    delQuery.prepare("DELETE FROM JudgmentTypeDefinitionTable WHERE source_table = :source_table "
+                     "AND station_name = :station_name AND rec_dev_id = :rec_dev_id");
+    delQuery.bindValue(":source_table", "BusVoltageGroupTable");
+    delQuery.bindValue(":station_name", stationName);
+    delQuery.bindValue(":rec_dev_id", recDevId);
+    if (!delQuery.exec()) {
+        qDebug() << "Failed to delete old bus judgment configs:" << delQuery.lastError().text();
+        m_database.rollback();
+        return false;
+    }
+
+    // 2. 获取所有母线数据（配置 + 电压组）
+    QSqlQuery query(m_database);
+    QString sql = R"(
+        SELECT
+            b.component_id,
+            b.channel_ua_id,
+            b.channel_ub_id,
+            b.channel_uc_id,
+            b.channel_u0_id,
+            b.channel_ul_id,
+            v.negative_enabled,
+            v.negative_limit,
+            v.zero_high_enabled,
+            v.zero_high_limit,
+            v.freq_high_enabled,
+            v.freq_high_limit,
+            v.freq_low_enabled,
+            v.freq_low_limit
+        FROM BusConfigTable b
+        LEFT JOIN BusVoltageGroupTable v ON b.component_id = v.component_id
+    )";
+    if (!query.exec(sql)) {
+        qDebug() << "Failed to query bus data:" << query.lastError().text();
+        m_database.rollback();
+        return false;
+    }
+
+    // 3. 预定义判据映射
+    struct BusJudgmentMapping {
+        QString judgmentField;
+        int strategyId;
+        QString strategyName;
+        QString paramTemplate; // 如 "{\"UpperLimit\": %1}"
+        QString paramField;
+    };
+    QList<BusJudgmentMapping> mappings = {
+        {"negative_enabled", 3, "负序电压越上限", "{\"UpperLimit\": %1}", "negative_limit"},
+        {"zero_high_enabled", 4, "零序电压越上限", "{\"UpperLimit\": %1}", "zero_high_limit"},
+        {"freq_high_enabled", 7, "电压频率越上限", "{\"UpperLimit\": %1}", "freq_high_limit"},
+        {"freq_low_enabled", 8, "电压频率越下限", "{\"LowerLimit\": %1}", "freq_low_limit"}
+    };
+
+    // 辅助函数：构建 channel_fields JSON
+    auto buildChannelFields = [&](const QSqlQuery &row) -> QString {
+        QJsonObject voltageChannels;
+        auto addIfValid = [&](const QString &key, const QVariant &idVar) {
+            int id = idVar.toInt();
+            if (id > 0) {
+                voltageChannels.insert(key, id);
+            }
+        };
+        addIfValid("phase_A", row.value("channel_ua_id"));
+        addIfValid("phase_B", row.value("channel_ub_id"));
+        addIfValid("phase_C", row.value("channel_uc_id"));
+        addIfValid("phase_N", row.value("channel_u0_id"));
+        addIfValid("phase_UL", row.value("channel_ul_id"));
+
+        QJsonObject root;
+        root["voltage_channels"] = voltageChannels;
+        return QJsonDocument(root).toJson(QJsonDocument::Compact);
+    };
+
+    // 4. 遍历每条母线，插入判据记录
+    QSqlQuery insertQuery(m_database);
+    insertQuery.prepare("INSERT INTO JudgmentTypeDefinitionTable "
+                        "(source_table, judgment_field, station_name, rec_dev_id, "
+                        "strategy_id, strategy_name, parameter_fields, channel_fields) "
+                        "VALUES (:source_table, :judgment_field, :station_name, :rec_dev_id, "
+                        ":strategy_id, :strategy_name, :parameter_fields, :channel_fields)");
+
+    while (query.next()) {
+        QString channelFields = buildChannelFields(query);
+
+        for (const auto &map : mappings) {
+            bool enabled = query.value(map.judgmentField).toInt() == 1;
+            if (!enabled) continue;
+
+            double paramValue = query.value(map.paramField).toDouble();
+            QString paramJson = map.paramTemplate.arg(paramValue, 0, 'f', 6);
+
+            insertQuery.bindValue(":source_table", "BusVoltageGroupTable");
+            insertQuery.bindValue(":judgment_field", map.judgmentField);
+            insertQuery.bindValue(":station_name", stationName);
+            insertQuery.bindValue(":rec_dev_id", recDevId);
+            insertQuery.bindValue(":strategy_id", map.strategyId);
+            insertQuery.bindValue(":strategy_name", map.strategyName);
+            insertQuery.bindValue(":parameter_fields", paramJson);
+            insertQuery.bindValue(":channel_fields", channelFields);
+
+            if (!insertQuery.exec()) {
+                qDebug() << "Failed to insert bus judgment:" << insertQuery.lastError().text();
+                m_database.rollback();
+                return false;
+            }
+        }
+    }
+
+    if (!m_database.commit()) {
+        qDebug() << "Failed to commit bus judgment sync transaction";
+        return false;
+    }
+
+    qDebug() << "Bus judgment configs synchronized successfully";
+    return true;
 }

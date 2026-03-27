@@ -192,6 +192,9 @@ public:
     bool syncCurrentAnalogChannelsFromModuleConfig();
     bool syncDigitalChannelsFromModuleConfig();
     bool syncVoltageAnalogChannelsFromModuleConfig();
+    // 母线判据同步
+    bool syncBusJudgmentConfigs(const QString &stationName = "", const QString &recDevId = "");
+
 
     // 一次元件相关表
     bool createPrimaryComponentTable();
