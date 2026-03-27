@@ -210,6 +210,12 @@ public:
     QList<QVariantMap> getAllBusConfigs();
     bool deleteBusConfig(int componentId);
 
+    // 母线电压组配置
+    bool saveBusVoltageGroup(int componentId, const QVariantMap& config);
+    QVariantMap loadBusVoltageGroup(int componentId);
+    bool deleteBusVoltageGroup(int componentId);
+    QList<QVariantMap> getAllBusVoltageGroups(); // 可选，用于批量加载
+
 private:
     explicit DatabaseManager(QObject *parent = nullptr);
     static DatabaseManager* m_instance;

@@ -27,6 +27,7 @@ win32:QMAKE_CXXFLAGS += /bigobj
 SOURCES += \
     Config/configmodel.cpp \
     ConfigWidgets/busconfigdialog.cpp \
+    ConfigWidgets/busvoltagegroupwidget.cpp \
     ConfigWidgets/configmainwindow.cpp \
     ConfigWidgets/currentanalogconfigwidget.cpp \
     ConfigWidgets/currentmoduleconfigwidget.cpp \
@@ -76,6 +77,7 @@ SOURCES += \
 HEADERS += \
     Config/configmodel.h \
     ConfigWidgets/busconfigdialog.h \
+    ConfigWidgets/busvoltagegroupwidget.h \
     ConfigWidgets/configmainwindow.h \
     ConfigWidgets/currentanalogconfigwidget.h \
     ConfigWidgets/currentmoduleconfigwidget.h \

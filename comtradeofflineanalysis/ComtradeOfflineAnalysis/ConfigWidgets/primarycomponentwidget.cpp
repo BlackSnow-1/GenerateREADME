@@ -110,6 +110,7 @@ void PrimaryComponentWidget::onAddBus()
             if (DatabaseManager::instance()->saveBusConfig(busData)) {
                 loadComponents();
                 QMessageBox::information(this, "提示", "母线添加成功！");
+                emit dataChanged();
             } else {
                 // 如果母线配置失败，删除刚才插入的一次元件记录
                 DatabaseManager::instance()->deletePrimaryComponent(componentId);
@@ -168,6 +169,7 @@ void PrimaryComponentWidget::onDeleteClicked()
         if (DatabaseManager::instance()->deletePrimaryComponent(id)) {
             loadComponents();
             QMessageBox::information(this, "提示", "删除成功！");
+            emit dataChanged();
         } else {
             QMessageBox::warning(this, "警告", "删除失败！");
         }
@@ -202,6 +204,7 @@ void PrimaryComponentWidget::onTableDoubleClicked(const QModelIndex &index)
             if (DatabaseManager::instance()->saveBusConfig(updatedData)) {
                 loadComponents(); // 刷新列表
                 QMessageBox::information(this, "提示", "母线修改成功！");
+                emit dataChanged();
             } else {
                 QMessageBox::warning(this, "警告", "母线修改失败！");
             }

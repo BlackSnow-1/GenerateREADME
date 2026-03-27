@@ -181,6 +181,9 @@ ConfigMainWindow::ConfigMainWindow(QWidget *parent)
 {
     qDebug() << "ConfigMainWindow constructor started";
     setupUI();
+    // 连接数据变化信号
+    connect(m_primaryComponentWidget, &PrimaryComponentWidget::dataChanged,
+                this, &ConfigMainWindow::onPrimaryComponentDataChanged);
     qDebug() << "ConfigMainWindow constructor finished";
 }
 
@@ -221,5 +224,45 @@ void ConfigMainWindow::setupUI()
 
     // 添加到主布局
     mainLayout->addWidget(m_tabWidget);
+    // 初始更新一次 Tab 状态
+    updateBusVoltageGroupTab();
 
+}
+void ConfigMainWindow::updateBusVoltageGroupTab()
+{
+    // 获取所有母线数量
+    int busCount = 0;
+    QList<QVariantMap> allComponents = DatabaseManager::instance()->getAllPrimaryComponents();
+    for (const auto &comp : allComponents) {
+        if (comp["type"].toString() == "母线") {
+            busCount++;
+        }
+    }
+
+    if (busCount > 0 && m_busVoltageGroupTabIndex == -1) {
+        // 存在母线且 Tab 未添加 → 添加
+        m_busVoltageGroupWidget = new BusVoltageGroupWidget(this);
+        m_busVoltageGroupTabIndex = m_tabWidget->addTab(m_busVoltageGroupWidget, "母线电压组界面");
+        // 可选：将新 Tab 放在一次元件配置之后
+        // int primaryIdx = m_tabWidget->indexOf(m_primaryComponentWidget);
+        // m_tabWidget->tabBar()->moveTab(m_busVoltageGroupTabIndex, primaryIdx + 1);
+    } else if (busCount > 0 && m_busVoltageGroupTabIndex != -1) {
+        // 存在母线且 Tab 已存在 → 刷新数据
+        if (m_busVoltageGroupWidget) {
+            m_busVoltageGroupWidget->refreshData();
+        }
+    } else if (busCount == 0 && m_busVoltageGroupTabIndex != -1) {
+        // 无母线且 Tab 存在 → 移除
+        if (m_busVoltageGroupWidget) {
+            m_tabWidget->removeTab(m_busVoltageGroupTabIndex);
+            delete m_busVoltageGroupWidget;
+            m_busVoltageGroupWidget = nullptr;
+            m_busVoltageGroupTabIndex = -1;
+        }
+    }
+}
+
+void ConfigMainWindow::onPrimaryComponentDataChanged()
+{
+    updateBusVoltageGroupTab();
 }

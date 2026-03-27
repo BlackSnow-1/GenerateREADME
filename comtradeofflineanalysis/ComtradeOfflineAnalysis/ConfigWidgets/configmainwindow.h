@@ -19,6 +19,7 @@
 #include "currentanalogconfigwidget.h"
 #include "digitalchannelconfigwidget.h"
 #include "primarycomponentwidget.h"
+#include "busvoltagegroupwidget.h"
 
 class SystemConfigWidget;
 class ConfigModel;
@@ -67,9 +68,12 @@ class ConfigMainWindow : public QWidget
 public:
     explicit ConfigMainWindow(QWidget *parent = nullptr);
 
+private slots:
+    void onPrimaryComponentDataChanged();   // 响应数据变化
+
 private:
     void setupUI();
-
+    void updateBusVoltageGroupTab();        // 动态管理 Tab
     QTabWidget *m_tabWidget = nullptr;
     SystemConfigWidget *m_systemConfigWidget = nullptr;
     VoltageAnalogConfigWidget *m_voltageAnalogWidget = nullptr;
@@ -77,6 +81,8 @@ private:
     DigitalChannelConfigWidget *m_digitalChannelWidget = nullptr;
     //一次元件配置
     PrimaryComponentWidget *m_primaryComponentWidget = nullptr;
+    BusVoltageGroupWidget *m_busVoltageGroupWidget = nullptr;  // 新增
+    int m_busVoltageGroupTabIndex = -1;   // Tab 索引，-1 表示不存在
 
 };
 

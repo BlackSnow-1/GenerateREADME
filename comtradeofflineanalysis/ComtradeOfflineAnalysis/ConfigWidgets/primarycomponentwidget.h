@@ -33,7 +33,8 @@ private slots:
     void onRefreshClicked();
     void onDeleteClicked();
     void onTableDoubleClicked(const QModelIndex &index);
-
+signals:
+    void dataChanged();  // 一次元件数据发生变化时发射
 private:
     void setupUI();
     void loadComponents();

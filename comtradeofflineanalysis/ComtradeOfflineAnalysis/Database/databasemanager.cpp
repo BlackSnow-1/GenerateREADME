@@ -2154,3 +2154,161 @@ QVariantMap DatabaseManager::loadBusConfig(int componentId)
     }
     return QVariantMap();
 }
+
+bool DatabaseManager::saveBusVoltageGroup(int componentId, const QVariantMap& config)
+{
+    QSqlQuery query(m_database);
+    // 检查是否已存在配置
+    query.prepare("SELECT id FROM BusVoltageGroupTable WHERE component_id = ?");
+    query.addBindValue(componentId);
+    if (query.exec() && query.next()) {
+        // 更新
+        query.prepare(R"(
+            UPDATE BusVoltageGroupTable SET
+                positive_high_limit = :positive_high_limit,
+                positive_high_enabled = :positive_high_enabled,
+                positive_low_limit = :positive_low_limit,
+                positive_low_enabled = :positive_low_enabled,
+                negative_limit = :negative_limit,
+                negative_enabled = :negative_enabled,
+                zero_high_limit = :zero_high_limit,
+                zero_high_enabled = :zero_high_enabled,
+                zero_low_limit = :zero_low_limit,
+                zero_low_enabled = :zero_low_enabled,
+                zero_sudden_change = :zero_sudden_change,
+                zero_sudden_enabled = :zero_sudden_enabled,
+                freq_high_limit = :freq_high_limit,
+                freq_high_enabled = :freq_high_enabled,
+                freq_low_limit = :freq_low_limit,
+                freq_low_enabled = :freq_low_enabled
+            WHERE component_id = :component_id
+        )");
+    } else {
+        // 插入
+        query.prepare(R"(
+            INSERT INTO BusVoltageGroupTable (
+                component_id,
+                positive_high_limit, positive_high_enabled,
+                positive_low_limit, positive_low_enabled,
+                negative_limit, negative_enabled,
+                zero_high_limit, zero_high_enabled,
+                zero_low_limit, zero_low_enabled,
+                zero_sudden_change, zero_sudden_enabled,
+                freq_high_limit, freq_high_enabled,
+                freq_low_limit, freq_low_enabled
+            ) VALUES (
+                :component_id,
+                :positive_high_limit, :positive_high_enabled,
+                :positive_low_limit, :positive_low_enabled,
+                :negative_limit, :negative_enabled,
+                :zero_high_limit, :zero_high_enabled,
+                :zero_low_limit, :zero_low_enabled,
+                :zero_sudden_change, :zero_sudden_enabled,
+                :freq_high_limit, :freq_high_enabled,
+                :freq_low_limit, :freq_low_enabled
+            )
+        )");
+    }
+
+    query.bindValue(":component_id", componentId);
+    query.bindValue(":positive_high_limit", config["positive_high_limit"].toDouble());
+    query.bindValue(":positive_high_enabled", config["positive_high_enabled"].toInt());
+    query.bindValue(":positive_low_limit", config["positive_low_limit"].toDouble());
+    query.bindValue(":positive_low_enabled", config["positive_low_enabled"].toInt());
+    query.bindValue(":negative_limit", config["negative_limit"].toDouble());
+    query.bindValue(":negative_enabled", config["negative_enabled"].toInt());
+    query.bindValue(":zero_high_limit", config["zero_high_limit"].toDouble());
+    query.bindValue(":zero_high_enabled", config["zero_high_enabled"].toInt());
+    query.bindValue(":zero_low_limit", config["zero_low_limit"].toDouble());
+    query.bindValue(":zero_low_enabled", config["zero_low_enabled"].toInt());
+    query.bindValue(":zero_sudden_change", config["zero_sudden_change"].toDouble());
+    query.bindValue(":zero_sudden_enabled", config["zero_sudden_enabled"].toInt());
+    query.bindValue(":freq_high_limit", config["freq_high_limit"].toDouble());
+    query.bindValue(":freq_high_enabled", config["freq_high_enabled"].toInt());
+    query.bindValue(":freq_low_limit", config["freq_low_limit"].toDouble());
+    query.bindValue(":freq_low_enabled", config["freq_low_enabled"].toInt());
+
+    return query.exec();
+}
+
+QVariantMap DatabaseManager::loadBusVoltageGroup(int componentId)
+{
+    QVariantMap config;
+    QSqlQuery query(m_database);
+    query.prepare("SELECT * FROM BusVoltageGroupTable WHERE component_id = ?");
+    query.addBindValue(componentId);
+    if (query.exec() && query.next()) {
+        config["positive_high_limit"] = query.value("positive_high_limit").toDouble();
+        config["positive_high_enabled"] = query.value("positive_high_enabled").toInt();
+        config["positive_low_limit"] = query.value("positive_low_limit").toDouble();
+        config["positive_low_enabled"] = query.value("positive_low_enabled").toInt();
+        config["negative_limit"] = query.value("negative_limit").toDouble();
+        config["negative_enabled"] = query.value("negative_enabled").toInt();
+        config["zero_high_limit"] = query.value("zero_high_limit").toDouble();
+        config["zero_high_enabled"] = query.value("zero_high_enabled").toInt();
+        config["zero_low_limit"] = query.value("zero_low_limit").toDouble();
+        config["zero_low_enabled"] = query.value("zero_low_enabled").toInt();
+        config["zero_sudden_change"] = query.value("zero_sudden_change").toDouble();
+        config["zero_sudden_enabled"] = query.value("zero_sudden_enabled").toInt();
+        config["freq_high_limit"] = query.value("freq_high_limit").toDouble();
+        config["freq_high_enabled"] = query.value("freq_high_enabled").toInt();
+        config["freq_low_limit"] = query.value("freq_low_limit").toDouble();
+        config["freq_low_enabled"] = query.value("freq_low_enabled").toInt();
+    } else {
+        // 返回默认配置（当表中无记录时）
+        config["positive_high_limit"] = 2.0;
+        config["positive_high_enabled"] = 1;
+        config["positive_low_limit"] = 5.22;
+        config["positive_low_enabled"] = 1;
+        config["negative_limit"] = 0.1;
+        config["negative_enabled"] = 1;
+        config["zero_high_limit"] = 10.0;
+        config["zero_high_enabled"] = 1;
+        config["zero_low_limit"] = 5.0;
+        config["zero_low_enabled"] = 1;
+        config["zero_sudden_change"] = 3.0;
+        config["zero_sudden_enabled"] = 1;
+        config["freq_high_limit"] = 50.5;
+        config["freq_high_enabled"] = 1;
+        config["freq_low_limit"] = 49.5;
+        config["freq_low_enabled"] = 1;
+    }
+    return config;
+}
+
+bool DatabaseManager::deleteBusVoltageGroup(int componentId)
+{
+    QSqlQuery query(m_database);
+    query.prepare("DELETE FROM BusVoltageGroupTable WHERE component_id = ?");
+    query.addBindValue(componentId);
+    return query.exec();
+}
+
+QList<QVariantMap> DatabaseManager::getAllBusVoltageGroups()
+{
+    QList<QVariantMap> list;
+    QSqlQuery query(m_database);
+    query.exec("SELECT * FROM BusVoltageGroupTable");
+    while (query.next()) {
+        QVariantMap config;
+        config["component_id"] = query.value("component_id").toInt();
+        config["positive_high_limit"] = query.value("positive_high_limit").toDouble();
+        config["positive_high_enabled"] = query.value("positive_high_enabled").toInt();
+        config["positive_low_limit"] = query.value("positive_low_limit").toDouble();
+        config["positive_low_enabled"] = query.value("positive_low_enabled").toInt();
+        config["negative_limit"] = query.value("negative_limit").toDouble();
+        config["negative_enabled"] = query.value("negative_enabled").toInt();
+        config["zero_high_limit"] = query.value("zero_high_limit").toDouble();
+        config["zero_high_enabled"] = query.value("zero_high_enabled").toInt();
+        config["zero_low_limit"] = query.value("zero_low_limit").toDouble();
+        config["zero_low_enabled"] = query.value("zero_low_enabled").toInt();
+        config["zero_sudden_change"] = query.value("zero_sudden_change").toDouble();
+        config["zero_sudden_enabled"] = query.value("zero_sudden_enabled").toInt();
+        config["freq_high_limit"] = query.value("freq_high_limit").toDouble();
+        config["freq_high_enabled"] = query.value("freq_high_enabled").toInt();
+        config["freq_low_limit"] = query.value("freq_low_limit").toDouble();
+        config["freq_low_enabled"] = query.value("freq_low_enabled").toInt();
+        list.append(config);
+    }
+    return list;
+}
