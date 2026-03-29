@@ -226,6 +226,7 @@ void ConfigMainWindow::setupUI()
     mainLayout->addWidget(m_tabWidget);
     // 初始更新一次 Tab 状态
     updateBusVoltageGroupTab();
+    updateLineCurrentGroupTab();
 
 }
 void ConfigMainWindow::updateBusVoltageGroupTab()
@@ -262,7 +263,42 @@ void ConfigMainWindow::updateBusVoltageGroupTab()
     }
 }
 
+void ConfigMainWindow::updateLineCurrentGroupTab()
+{
+    // 获取所有线路数量
+    int lineCount = 0;
+    QList<QVariantMap> allComponents = DatabaseManager::instance()->getAllPrimaryComponents();
+    for (const auto &comp : allComponents) {
+        if (comp["type"].toString() == "线路") {
+            lineCount++;
+        }
+    }
+
+    if (lineCount > 0 && m_lineCurrentGroupTabIndex == -1) {
+        // 存在线路且 Tab 未添加 → 添加
+        m_lineCurrentGroupWidget = new LineCurrentGroupWidget(this);
+        m_lineCurrentGroupTabIndex = m_tabWidget->addTab(m_lineCurrentGroupWidget, "线路电流组界面");
+        // 可选：将新 Tab 放在一次元件配置之后（可与母线电压组并列）
+        // int primaryIdx = m_tabWidget->indexOf(m_primaryComponentWidget);
+        // m_tabWidget->tabBar()->moveTab(m_lineCurrentGroupTabIndex, primaryIdx + 1);
+    } else if (lineCount > 0 && m_lineCurrentGroupTabIndex != -1) {
+        // 存在线路且 Tab 已存在 → 刷新数据
+        if (m_lineCurrentGroupWidget) {
+            m_lineCurrentGroupWidget->refreshData();
+        }
+    } else if (lineCount == 0 && m_lineCurrentGroupTabIndex != -1) {
+        // 无线路且 Tab 存在 → 移除
+        if (m_lineCurrentGroupWidget) {
+            m_tabWidget->removeTab(m_lineCurrentGroupTabIndex);
+            delete m_lineCurrentGroupWidget;
+            m_lineCurrentGroupWidget = nullptr;
+            m_lineCurrentGroupTabIndex = -1;
+        }
+    }
+}
 void ConfigMainWindow::onPrimaryComponentDataChanged()
 {
     updateBusVoltageGroupTab();
+    updateLineCurrentGroupTab();
 }
+

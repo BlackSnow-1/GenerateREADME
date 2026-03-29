@@ -141,6 +141,8 @@ bool DatabaseManager::initialize(const QString& dbPath)
         createPrimaryComponentTable() &&
         createBusConfigTable() &&
         createBusVoltageGroupTable()&&
+        createLineConfigTable() &&
+        createLineCurrentGroupTable() &&
         createJudgmentTypeDefinitionTable()) {
         m_initialized = true;
         return true;
@@ -2434,5 +2436,426 @@ bool DatabaseManager::syncBusJudgmentConfigs(const QString &stationName, const Q
     }
 
     qDebug() << "Bus judgment configs synchronized successfully";
+    return true;
+}
+// databasemanager.cpp
+
+bool DatabaseManager::createLineConfigTable()
+{
+    QSqlQuery query(m_database);
+    QString sql = R"(
+        CREATE TABLE IF NOT EXISTS LineConfigTable (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            component_id INTEGER NOT NULL UNIQUE,
+            line_name TEXT NOT NULL,
+            related_bus_id INTEGER,
+            primary_voltage REAL DEFAULT 0.0,
+            current_branch_count INTEGER DEFAULT 1,
+            primary_current REAL DEFAULT 0.0,
+            secondary_current REAL DEFAULT 5.0,
+            branch1_direction INTEGER DEFAULT 0,
+            branch1_channel_ia_id INTEGER,
+            branch1_channel_ib_id INTEGER,
+            branch1_channel_ic_id INTEGER,
+            branch1_channel_i0_id INTEGER,
+            branch2_direction INTEGER DEFAULT 0,
+            branch2_channel_ia_id INTEGER,
+            branch2_channel_ib_id INTEGER,
+            branch2_channel_ic_id INTEGER,
+            branch2_channel_i0_id INTEGER,
+            FOREIGN KEY (component_id) REFERENCES PrimaryComponentTable(id) ON DELETE CASCADE,
+            FOREIGN KEY (related_bus_id) REFERENCES PrimaryComponentTable(id),
+            FOREIGN KEY (branch1_channel_ia_id) REFERENCES CurrentModuleChannelConfigTable(id),
+            FOREIGN KEY (branch1_channel_ib_id) REFERENCES CurrentModuleChannelConfigTable(id),
+            FOREIGN KEY (branch1_channel_ic_id) REFERENCES CurrentModuleChannelConfigTable(id),
+            FOREIGN KEY (branch1_channel_i0_id) REFERENCES CurrentModuleChannelConfigTable(id),
+            FOREIGN KEY (branch2_channel_ia_id) REFERENCES CurrentModuleChannelConfigTable(id),
+            FOREIGN KEY (branch2_channel_ib_id) REFERENCES CurrentModuleChannelConfigTable(id),
+            FOREIGN KEY (branch2_channel_ic_id) REFERENCES CurrentModuleChannelConfigTable(id),
+            FOREIGN KEY (branch2_channel_i0_id) REFERENCES CurrentModuleChannelConfigTable(id)
+        )
+    )";
+    return query.exec(sql);
+}
+
+bool DatabaseManager::createLineCurrentGroupTable()
+{
+    QSqlQuery query(m_database);
+    QString sql = R"(
+        CREATE TABLE IF NOT EXISTS LineCurrentGroupTable (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            component_id INTEGER NOT NULL UNIQUE,
+            negative_high_limit REAL DEFAULT 0.10,
+            negative_high_enabled INTEGER DEFAULT 1,
+            zero_current_limit REAL DEFAULT 0.1,
+            zero_current_enabled INTEGER DEFAULT 1,
+            zero_sudden_change REAL DEFAULT 10.00,
+            zero_sudden_enabled INTEGER DEFAULT 1,
+            FOREIGN KEY (component_id) REFERENCES PrimaryComponentTable(id) ON DELETE CASCADE
+        )
+    )";
+    return query.exec(sql);
+}
+
+// ==================== 线路配置相关 ====================
+bool DatabaseManager::saveLineConfig(const QVariantMap& config)
+{
+    QSqlQuery query(m_database);
+    if (config.contains("id") && config["id"].toInt() > 0) {
+        // 更新
+        query.prepare(R"(
+            UPDATE LineConfigTable SET
+                line_name = :line_name,
+                related_bus_id = :related_bus_id,
+                primary_voltage = :primary_voltage,
+                current_branch_count = :current_branch_count,
+                primary_current = :primary_current,
+                secondary_current = :secondary_current,
+                branch1_direction = :branch1_direction,
+                branch1_channel_ia_id = :branch1_ia_id,
+                branch1_channel_ib_id = :branch1_ib_id,
+                branch1_channel_ic_id = :branch1_ic_id,
+                branch1_channel_i0_id = :branch1_i0_id,
+                branch2_direction = :branch2_direction,
+                branch2_channel_ia_id = :branch2_ia_id,
+                branch2_channel_ib_id = :branch2_ib_id,
+                branch2_channel_ic_id = :branch2_ic_id,
+                branch2_channel_i0_id = :branch2_i0_id
+            WHERE id = :id
+        )");
+        query.bindValue(":id", config["id"]);
+    } else {
+        // 插入
+        query.prepare(R"(
+            INSERT INTO LineConfigTable (
+                component_id, line_name, related_bus_id, primary_voltage,
+                current_branch_count, primary_current, secondary_current,
+                branch1_direction, branch1_channel_ia_id, branch1_channel_ib_id,
+                branch1_channel_ic_id, branch1_channel_i0_id,
+                branch2_direction, branch2_channel_ia_id, branch2_channel_ib_id,
+                branch2_channel_ic_id, branch2_channel_i0_id
+            ) VALUES (
+                :component_id, :line_name, :related_bus_id, :primary_voltage,
+                :current_branch_count, :primary_current, :secondary_current,
+                :branch1_direction, :branch1_ia_id, :branch1_ib_id,
+                :branch1_ic_id, :branch1_i0_id,
+                :branch2_direction, :branch2_ia_id, :branch2_ib_id,
+                :branch2_ic_id, :branch2_i0_id
+            )
+        )");
+        query.bindValue(":component_id", config["component_id"]);
+    }
+
+    query.bindValue(":line_name", config["lineName"]);
+    query.bindValue(":related_bus_id", config["relatedBusId"]);
+    query.bindValue(":primary_voltage", config["primaryVoltage"]);
+    query.bindValue(":current_branch_count", config["branchCount"]);
+    query.bindValue(":primary_current", config["primaryCurrent"]);
+    query.bindValue(":secondary_current", config["secondaryCurrent"]);
+    query.bindValue(":branch1_direction", config["branch1Direction"]);
+    query.bindValue(":branch1_ia_id", config["branch1IaId"].toInt() > 0 ? config["branch1IaId"] : QVariant());
+    query.bindValue(":branch1_ib_id", config["branch1IbId"].toInt() > 0 ? config["branch1IbId"] : QVariant());
+    query.bindValue(":branch1_ic_id", config["branch1IcId"].toInt() > 0 ? config["branch1IcId"] : QVariant());
+    query.bindValue(":branch1_i0_id", config["branch1I0Id"].toInt() > 0 ? config["branch1I0Id"] : QVariant());
+    query.bindValue(":branch2_direction", config["branch2Direction"]);
+    query.bindValue(":branch2_ia_id", config["branch2IaId"].toInt() > 0 ? config["branch2IaId"] : QVariant());
+    query.bindValue(":branch2_ib_id", config["branch2IbId"].toInt() > 0 ? config["branch2IbId"] : QVariant());
+    query.bindValue(":branch2_ic_id", config["branch2IcId"].toInt() > 0 ? config["branch2IcId"] : QVariant());
+    query.bindValue(":branch2_i0_id", config["branch2I0Id"].toInt() > 0 ? config["branch2I0Id"] : QVariant());
+
+    bool ok = query.exec();
+    if (!ok) {
+        qDebug() << "saveLineConfig failed:" << query.lastError().text();
+        return false;
+    }
+
+    // 同步更新 PrimaryComponentTable 的名称
+    QSqlQuery updateName(m_database);
+    updateName.prepare("UPDATE PrimaryComponentTable SET name = :name WHERE id = :component_id");
+    updateName.bindValue(":name", config["lineName"].toString());
+    updateName.bindValue(":component_id", config["component_id"]);
+    if (!updateName.exec()) {
+        qDebug() << "Failed to update primary component name for line:" << updateName.lastError().text();
+        return false;
+    }
+
+    return true;
+}
+
+QVariantMap DatabaseManager::loadLineConfig(int componentId)
+{
+    QVariantMap config;
+    QSqlQuery query(m_database);
+    query.prepare("SELECT * FROM LineConfigTable WHERE component_id = ?");
+    query.addBindValue(componentId);
+    if (query.exec() && query.next()) {
+        config["id"] = query.value("id");
+        config["component_id"] = query.value("component_id");
+        config["lineName"] = query.value("line_name");
+        config["relatedBusId"] = query.value("related_bus_id");
+        config["primaryVoltage"] = query.value("primary_voltage");
+        config["branchCount"] = query.value("current_branch_count");
+        config["primaryCurrent"] = query.value("primary_current");
+        config["secondaryCurrent"] = query.value("secondary_current");
+        config["branch1Direction"] = query.value("branch1_direction");
+        config["branch1IaId"] = query.value("branch1_channel_ia_id");
+        config["branch1IbId"] = query.value("branch1_channel_ib_id");
+        config["branch1IcId"] = query.value("branch1_channel_ic_id");
+        config["branch1I0Id"] = query.value("branch1_channel_i0_id");
+        config["branch2Direction"] = query.value("branch2_direction");
+        config["branch2IaId"] = query.value("branch2_channel_ia_id");
+        config["branch2IbId"] = query.value("branch2_channel_ib_id");
+        config["branch2IcId"] = query.value("branch2_channel_ic_id");
+        config["branch2I0Id"] = query.value("branch2_channel_i0_id");
+    }
+    return config;
+}
+
+bool DatabaseManager::deleteLineConfig(int componentId)
+{
+    QSqlQuery query(m_database);
+    query.prepare("DELETE FROM LineConfigTable WHERE component_id = ?");
+    query.addBindValue(componentId);
+    return query.exec();
+}
+
+// ==================== 线路电流组配置相关 ====================
+bool DatabaseManager::saveLineCurrentGroup(int componentId, const QVariantMap& config)
+{
+    QSqlQuery query(m_database);
+    // 检查是否已存在
+    query.prepare("SELECT id FROM LineCurrentGroupTable WHERE component_id = ?");
+    query.addBindValue(componentId);
+    if (query.exec() && query.next()) {
+        // 更新
+        query.prepare(R"(
+            UPDATE LineCurrentGroupTable SET
+                negative_high_limit = :negative_high_limit,
+                negative_high_enabled = :negative_high_enabled,
+                zero_current_limit = :zero_current_limit,
+                zero_current_enabled = :zero_current_enabled,
+                zero_sudden_change = :zero_sudden_change,
+                zero_sudden_enabled = :zero_sudden_enabled
+            WHERE component_id = :component_id
+        )");
+    } else {
+        // 插入
+        query.prepare(R"(
+            INSERT INTO LineCurrentGroupTable (
+                component_id, negative_high_limit, negative_high_enabled,
+                zero_current_limit, zero_current_enabled,
+                zero_sudden_change, zero_sudden_enabled
+            ) VALUES (
+                :component_id, :negative_high_limit, :negative_high_enabled,
+                :zero_current_limit, :zero_current_enabled,
+                :zero_sudden_change, :zero_sudden_enabled
+            )
+        )");
+    }
+    query.bindValue(":component_id", componentId);
+    query.bindValue(":negative_high_limit", config["negative_high_limit"]);
+    query.bindValue(":negative_high_enabled", config["negative_high_enabled"]);
+    query.bindValue(":zero_current_limit", config["zero_current_limit"]);
+    query.bindValue(":zero_current_enabled", config["zero_current_enabled"]);
+    query.bindValue(":zero_sudden_change", config["zero_sudden_change"]);
+    query.bindValue(":zero_sudden_enabled", config["zero_sudden_enabled"]);
+
+    bool ok = query.exec();
+    if (!ok) {
+        qDebug() << "saveLineCurrentGroup failed:" << query.lastError().text();
+        return false;
+    }
+    return true;
+}
+
+QVariantMap DatabaseManager::loadLineCurrentGroup(int componentId)
+{
+    QVariantMap config;
+    QSqlQuery query(m_database);
+    query.prepare("SELECT * FROM LineCurrentGroupTable WHERE component_id = ?");
+    query.addBindValue(componentId);
+    if (query.exec() && query.next()) {
+        config["negative_high_limit"] = query.value("negative_high_limit");
+        config["negative_high_enabled"] = query.value("negative_high_enabled");
+        config["zero_current_limit"] = query.value("zero_current_limit");
+        config["zero_current_enabled"] = query.value("zero_current_enabled");
+        config["zero_sudden_change"] = query.value("zero_sudden_change");
+        config["zero_sudden_enabled"] = query.value("zero_sudden_enabled");
+    } else {
+        // 默认值
+        config["negative_high_limit"] = 0.10;
+        config["negative_high_enabled"] = 1;
+        config["zero_current_limit"] = 0.1;
+        config["zero_current_enabled"] = 1;
+        config["zero_sudden_change"] = 10.00;
+        config["zero_sudden_enabled"] = 1;
+    }
+    return config;
+}
+
+bool DatabaseManager::deleteLineCurrentGroup(int componentId)
+{
+    QSqlQuery query(m_database);
+    query.prepare("DELETE FROM LineCurrentGroupTable WHERE component_id = ?");
+    query.addBindValue(componentId);
+    return query.exec();
+}
+
+QList<QVariantMap> DatabaseManager::getAllLineCurrentGroups()
+{
+    QList<QVariantMap> list;
+    QSqlQuery query(m_database);
+    query.exec("SELECT * FROM LineCurrentGroupTable");
+    while (query.next()) {
+        QVariantMap config;
+        config["component_id"] = query.value("component_id").toInt();
+        config["negative_high_limit"] = query.value("negative_high_limit");
+        config["negative_high_enabled"] = query.value("negative_high_enabled");
+        config["zero_current_limit"] = query.value("zero_current_limit");
+        config["zero_current_enabled"] = query.value("zero_current_enabled");
+        config["zero_sudden_change"] = query.value("zero_sudden_change");
+        config["zero_sudden_enabled"] = query.value("zero_sudden_enabled");
+        list.append(config);
+    }
+    return list;
+}
+
+// ==================== 线路判据同步 ====================
+bool DatabaseManager::syncLineJudgmentConfigs(const QString &stationName, const QString &recDevId)
+{
+    if (!m_database.transaction()) {
+        qDebug() << "Failed to start transaction for syncLineJudgmentConfigs";
+        return false;
+    }
+
+    // 1. 删除旧的线路判据记录
+    QSqlQuery delQuery(m_database);
+    delQuery.prepare("DELETE FROM JudgmentTypeDefinitionTable WHERE source_table = :source_table "
+                     "AND station_name = :station_name AND rec_dev_id = :rec_dev_id");
+    delQuery.bindValue(":source_table", "LineCurrentGroupTable");
+    delQuery.bindValue(":station_name", stationName);
+    delQuery.bindValue(":rec_dev_id", recDevId);
+    if (!delQuery.exec()) {
+        qDebug() << "Failed to delete old line judgment configs:" << delQuery.lastError().text();
+        m_database.rollback();
+        return false;
+    }
+
+    // 2. 获取所有线路数据（配置 + 电流组）
+    QSqlQuery query(m_database);
+    QString sql = R"(
+        SELECT
+            l.component_id,
+            l.related_bus_id,
+            l.branch1_channel_ia_id,
+            l.branch1_channel_ib_id,
+            l.branch1_channel_ic_id,
+            l.branch1_channel_i0_id,
+            l.branch2_channel_ia_id,
+            l.branch2_channel_ib_id,
+            l.branch2_channel_ic_id,
+            l.branch2_channel_i0_id,
+            c.negative_high_limit,
+            c.negative_high_enabled,
+            c.zero_current_limit,
+            c.zero_current_enabled,
+            c.zero_sudden_change,
+            c.zero_sudden_enabled
+        FROM LineConfigTable l
+        LEFT JOIN LineCurrentGroupTable c ON l.component_id = c.component_id
+    )";
+    if (!query.exec(sql)) {
+        qDebug() << "Failed to query line data:" << query.lastError().text();
+        m_database.rollback();
+        return false;
+    }
+
+    // 判据映射
+    struct LineJudgmentMapping {
+        QString judgmentField;
+        int strategyId;
+        QString strategyName;
+        QString paramTemplate;
+        QString paramField;
+    };
+    QList<LineJudgmentMapping> mappings = {
+        {"negative_high_enabled", 5, "负序电流高越限", "{\"UpperLimit\": %1}", "negative_high_limit"},
+        {"zero_current_enabled", 6, "零序电流越限", "{\"UpperLimit\": %1}", "zero_current_limit"},
+        {"zero_sudden_enabled", 102, "零序电流突变", "{\"CurrentPositiveIncrement\": %1}", "zero_sudden_change"}
+    };
+
+    // 辅助函数：构建 channel_fields JSON（包含两个分支）
+    auto buildChannelFields = [&](const QSqlQuery &row) -> QString {
+        QJsonObject currentChannels;
+
+        // 辅助添加分支
+        auto addBranch = [&](const QString &branchKey, int iaId, int ibId, int icId, int i0Id) {
+            QJsonObject branch;
+            if (iaId > 0) branch["phase_A"] = iaId;
+            if (ibId > 0) branch["phase_B"] = ibId;
+            if (icId > 0) branch["phase_C"] = icId;
+            if (i0Id > 0) branch["phase_N"] = i0Id;
+            if (!branch.isEmpty()) {
+                currentChannels.insert(branchKey, branch);
+            }
+        };
+
+        addBranch("branch1",
+                  row.value("branch1_channel_ia_id").toInt(),
+                  row.value("branch1_channel_ib_id").toInt(),
+                  row.value("branch1_channel_ic_id").toInt(),
+                  row.value("branch1_channel_i0_id").toInt());
+        addBranch("branch2",
+                  row.value("branch2_channel_ia_id").toInt(),
+                  row.value("branch2_channel_ib_id").toInt(),
+                  row.value("branch2_channel_ic_id").toInt(),
+                  row.value("branch2_channel_i0_id").toInt());
+
+        QJsonObject root;
+        root["current_channels"] = currentChannels;
+        return QJsonDocument(root).toJson(QJsonDocument::Compact);
+    };
+
+    // 3. 遍历每条线路，插入判据记录
+    QSqlQuery insertQuery(m_database);
+    insertQuery.prepare("INSERT INTO JudgmentTypeDefinitionTable "
+                        "(source_table, judgment_field, station_name, rec_dev_id, "
+                        "strategy_id, strategy_name, parameter_fields, channel_fields) "
+                        "VALUES (:source_table, :judgment_field, :station_name, :rec_dev_id, "
+                        ":strategy_id, :strategy_name, :parameter_fields, :channel_fields)");
+
+    while (query.next()) {
+        QString channelFields = buildChannelFields(query);
+
+        for (const auto &map : mappings) {
+            bool enabled = query.value(map.judgmentField).toInt() == 1;
+            if (!enabled) continue;
+
+            double paramValue = query.value(map.paramField).toDouble();
+            QString paramJson = map.paramTemplate.arg(paramValue, 0, 'f', 6);
+
+            insertQuery.bindValue(":source_table", "LineCurrentGroupTable");
+            insertQuery.bindValue(":judgment_field", map.judgmentField);
+            insertQuery.bindValue(":station_name", stationName);
+            insertQuery.bindValue(":rec_dev_id", recDevId);
+            insertQuery.bindValue(":strategy_id", map.strategyId);
+            insertQuery.bindValue(":strategy_name", map.strategyName);
+            insertQuery.bindValue(":parameter_fields", paramJson);
+            insertQuery.bindValue(":channel_fields", channelFields);
+
+            if (!insertQuery.exec()) {
+                qDebug() << "Failed to insert line judgment:" << insertQuery.lastError().text();
+                m_database.rollback();
+                return false;
+            }
+        }
+    }
+
+    if (!m_database.commit()) {
+        qDebug() << "Failed to commit line judgment sync transaction";
+        return false;
+    }
+
+    qDebug() << "Line judgment configs synchronized successfully";
     return true;
 }

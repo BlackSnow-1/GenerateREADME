@@ -219,6 +219,21 @@ public:
     bool deleteBusVoltageGroup(int componentId);
     QList<QVariantMap> getAllBusVoltageGroups(); // 可选，用于批量加载
 
+    // 线路配置相关
+    bool createLineConfigTable();
+    bool createLineCurrentGroupTable();
+    bool saveLineConfig(const QVariantMap& config);
+    QVariantMap loadLineConfig(int componentId);
+    bool deleteLineConfig(int componentId);
+
+    bool saveLineCurrentGroup(int componentId, const QVariantMap& config);
+    QVariantMap loadLineCurrentGroup(int componentId);
+    bool deleteLineCurrentGroup(int componentId);
+    QList<QVariantMap> getAllLineCurrentGroups(); // 用于批量加载
+
+    // 线路判据同步
+    bool syncLineJudgmentConfigs(const QString &stationName = "", const QString &recDevId = "");
+
 private:
     explicit DatabaseManager(QObject *parent = nullptr);
     static DatabaseManager* m_instance;

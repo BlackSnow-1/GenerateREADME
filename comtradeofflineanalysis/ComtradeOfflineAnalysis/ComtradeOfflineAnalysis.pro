@@ -33,6 +33,8 @@ SOURCES += \
     ConfigWidgets/currentmoduleconfigwidget.cpp \
     ConfigWidgets/digitalchannelconfigwidget.cpp \
     ConfigWidgets/digitalmoduleconfigwidget.cpp \
+    ConfigWidgets/lineconfigdialog.cpp \
+    ConfigWidgets/linecurrentgroupwidget.cpp \
     ConfigWidgets/primarycomponentwidget.cpp \
     ConfigWidgets/systemconfigwidget.cpp \
     ConfigWidgets/voltageanalogconfigwidget.cpp \
@@ -83,6 +85,8 @@ HEADERS += \
     ConfigWidgets/currentmoduleconfigwidget.h \
     ConfigWidgets/digitalchannelconfigwidget.h \
     ConfigWidgets/digitalmoduleconfigwidget.h \
+    ConfigWidgets/lineconfigdialog.h \
+    ConfigWidgets/linecurrentgroupwidget.h \
     ConfigWidgets/primarycomponentwidget.h \
     ConfigWidgets/systemconfigwidget.h \
     ConfigWidgets/voltageanalogconfigwidget.h \

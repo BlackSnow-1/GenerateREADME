@@ -1,6 +1,6 @@
 #include "primarycomponentwidget.h"
 #include "busconfigdialog.h"
-
+#include "lineconfigdialog.h"
 PrimaryComponentWidget::PrimaryComponentWidget(QWidget *parent)
     : QWidget(parent)
 {
@@ -124,7 +124,34 @@ void PrimaryComponentWidget::onAddBus()
 
 void PrimaryComponentWidget::onAddLine()
 {
-    QMessageBox::information(this, "提示", "线路功能待开发");
+    LineConfigDialog dialog(this);
+    if (dialog.exec() == QDialog::Accepted) {
+        QVariantMap lineData = dialog.getData();
+        // 插入一次元件表
+        QVariantMap component;
+        component["type"] = "线路";
+        component["name"] = lineData["lineName"];
+        component["remark"] = "";
+        if (DatabaseManager::instance()->savePrimaryComponent(component)) {
+            int componentId = component["id"].toInt();
+            if (componentId <= 0) {
+                QSqlQuery query;
+                query.exec("SELECT last_insert_rowid()");
+                if (query.next()) componentId = query.value(0).toInt();
+            }
+            lineData["component_id"] = componentId;
+            if (DatabaseManager::instance()->saveLineConfig(lineData)) {
+                loadComponents();
+                QMessageBox::information(this, "提示", "线路添加成功！");
+                emit dataChanged();
+            } else {
+                DatabaseManager::instance()->deletePrimaryComponent(componentId);
+                QMessageBox::warning(this, "警告", "线路配置保存失败！");
+            }
+        } else {
+            QMessageBox::warning(this, "警告", "一次元件保存失败！");
+        }
+    }
 }
 
 void PrimaryComponentWidget::onAddTransformerTwoWinding()
@@ -209,7 +236,32 @@ void PrimaryComponentWidget::onTableDoubleClicked(const QModelIndex &index)
                 QMessageBox::warning(this, "警告", "母线修改失败！");
             }
         }
-    } else {
+    }
+    else if (type == "线路") {
+        // 加载线路配置
+        QVariantMap lineConfig = DatabaseManager::instance()->loadLineConfig(id);
+        if (lineConfig.isEmpty()) {
+            QMessageBox::warning(this, "警告", "未找到线路配置数据！");
+            return;
+        }
+
+        LineConfigDialog dialog(this);
+        dialog.setData(lineConfig);
+        if (dialog.exec() == QDialog::Accepted) {
+            QVariantMap updatedData = dialog.getData();
+            updatedData["component_id"] = id;
+            updatedData["id"] = lineConfig["id"];
+
+            if (DatabaseManager::instance()->saveLineConfig(updatedData)) {
+                loadComponents();
+                QMessageBox::information(this, "提示", "线路修改成功！");
+                emit dataChanged();
+            } else {
+                QMessageBox::warning(this, "警告", "线路修改失败！");
+            }
+        }
+    }
+    else {
         // 其他类型暂未实现
         QMessageBox::information(this, "提示", QString("编辑%1功能待开发").arg(type));
     }

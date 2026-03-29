@@ -20,6 +20,7 @@
 #include "digitalchannelconfigwidget.h"
 #include "primarycomponentwidget.h"
 #include "busvoltagegroupwidget.h"
+#include "linecurrentgroupwidget.h"
 
 class SystemConfigWidget;
 class ConfigModel;
@@ -74,6 +75,8 @@ private slots:
 private:
     void setupUI();
     void updateBusVoltageGroupTab();        // 动态管理 Tab
+    void updateLineCurrentGroupTab();       // 动态管理线路电流组 Tab
+
     QTabWidget *m_tabWidget = nullptr;
     SystemConfigWidget *m_systemConfigWidget = nullptr;
     VoltageAnalogConfigWidget *m_voltageAnalogWidget = nullptr;
@@ -81,8 +84,14 @@ private:
     DigitalChannelConfigWidget *m_digitalChannelWidget = nullptr;
     //一次元件配置
     PrimaryComponentWidget *m_primaryComponentWidget = nullptr;
-    BusVoltageGroupWidget *m_busVoltageGroupWidget = nullptr;  // 新增
+
+    // 母线电压组界面
+    BusVoltageGroupWidget *m_busVoltageGroupWidget = nullptr;
     int m_busVoltageGroupTabIndex = -1;   // Tab 索引，-1 表示不存在
+
+    // 线路电流组界面（新增）
+    LineCurrentGroupWidget *m_lineCurrentGroupWidget = nullptr;
+    int m_lineCurrentGroupTabIndex = -1;   // Tab 索引，-1 表示不存在
 
 };
 
