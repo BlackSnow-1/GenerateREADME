@@ -143,6 +143,8 @@ bool DatabaseManager::initialize(const QString& dbPath)
         createBusVoltageGroupTable()&&
         createLineConfigTable() &&
         createLineCurrentGroupTable() &&
+        createGeneratorConfigTable() &&
+        createGeneratorProtectionTable() &&
         createJudgmentTypeDefinitionTable()) {
         m_initialized = true;
         return true;
@@ -2857,5 +2859,599 @@ bool DatabaseManager::syncLineJudgmentConfigs(const QString &stationName, const 
     }
 
     qDebug() << "Line judgment configs synchronized successfully";
+    return true;
+}
+bool DatabaseManager::createGeneratorProtectionTable()
+{
+    QSqlQuery query(m_database);
+    QString sql = R"(
+        CREATE TABLE IF NOT EXISTS GeneratorProtectionTable (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            component_id INTEGER NOT NULL UNIQUE,
+            transverse_diff_limit REAL DEFAULT 0.5,
+            transverse_diff_enabled INTEGER DEFAULT 1,
+            reverse_power_limit REAL DEFAULT 0.05,
+            reverse_power_enabled INTEGER DEFAULT 1,
+            freq_high_limit REAL DEFAULT 50.5,
+            freq_low_limit REAL DEFAULT 49.5,
+            freq_enabled INTEGER DEFAULT 1,
+            reactive_power_limit REAL DEFAULT 1.1,
+            reactive_power_enabled INTEGER DEFAULT 1,
+            FOREIGN KEY (component_id) REFERENCES PrimaryComponentTable(id) ON DELETE CASCADE
+        )
+    )";
+    return query.exec(sql);
+}
+bool DatabaseManager::createGeneratorConfigTable()
+{
+    QSqlQuery query(m_database);
+    QString sql = R"(
+        CREATE TABLE IF NOT EXISTS GeneratorConfigTable (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            component_id INTEGER NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            category TEXT,
+            primary_voltage REAL,
+            rated_capacity REAL,
+            power_factor REAL,
+            excitation_voltage REAL,
+            rotor_current REAL,
+            rotor_shunt_secondary REAL,
+            frequency REAL,
+            no_load_excitation_voltage REAL,
+            terminal_current_direction INTEGER,  -- 0:流入, 1:流出
+            excitation_type TEXT,
+            terminal_zero_voltage_channel_id INTEGER,
+            neutral_zero_voltage_channel_id INTEGER,
+            longitudinal_zero_voltage_channel_id INTEGER,
+            zero_sequence_cross_current_channel_id INTEGER,
+            inter_pole_excitation_voltage_channel_id INTEGER,
+            positive_ground_excitation_voltage_channel_id INTEGER,
+            negative_ground_excitation_voltage_channel_id INTEGER,
+            excitation_current_channel_id INTEGER,
+            terminal_voltage_a_channel_id INTEGER,
+            terminal_voltage_b_channel_id INTEGER,
+            terminal_voltage_c_channel_id INTEGER,
+            terminal_current_direction_flag INTEGER,
+            terminal_current_a_channel_id INTEGER,
+            terminal_current_b_channel_id INTEGER,
+            terminal_current_c_channel_id INTEGER,
+            neutral_branch_count INTEGER DEFAULT 0,
+            -- 中性点分支组，最多3组，每组包含方向、A/B/C通道
+            branch1_direction INTEGER,
+            branch1_a_channel_id INTEGER,
+            branch1_b_channel_id INTEGER,
+            branch1_c_channel_id INTEGER,
+            branch2_direction INTEGER,
+            branch2_a_channel_id INTEGER,
+            branch2_b_channel_id INTEGER,
+            branch2_c_channel_id INTEGER,
+            branch3_direction INTEGER,
+            branch3_a_channel_id INTEGER,
+            branch3_b_channel_id INTEGER,
+            branch3_c_channel_id INTEGER,
+            -- 电抗参数
+            xd REAL,
+            xq REAL,
+            xs REAL,
+            xd_prime REAL,
+            FOREIGN KEY (component_id) REFERENCES PrimaryComponentTable(id) ON DELETE CASCADE,
+            FOREIGN KEY (terminal_zero_voltage_channel_id) REFERENCES VoltageModuleChannelConfigTable(id),
+            FOREIGN KEY (neutral_zero_voltage_channel_id) REFERENCES VoltageModuleChannelConfigTable(id),
+            FOREIGN KEY (longitudinal_zero_voltage_channel_id) REFERENCES VoltageModuleChannelConfigTable(id),
+            FOREIGN KEY (zero_sequence_cross_current_channel_id) REFERENCES CurrentModuleChannelConfigTable(id),
+            FOREIGN KEY (inter_pole_excitation_voltage_channel_id) REFERENCES VoltageModuleChannelConfigTable(id),
+            FOREIGN KEY (positive_ground_excitation_voltage_channel_id) REFERENCES VoltageModuleChannelConfigTable(id),
+            FOREIGN KEY (negative_ground_excitation_voltage_channel_id) REFERENCES VoltageModuleChannelConfigTable(id),
+            FOREIGN KEY (excitation_current_channel_id) REFERENCES CurrentModuleChannelConfigTable(id),
+            FOREIGN KEY (terminal_voltage_a_channel_id) REFERENCES VoltageModuleChannelConfigTable(id),
+            FOREIGN KEY (terminal_voltage_b_channel_id) REFERENCES VoltageModuleChannelConfigTable(id),
+            FOREIGN KEY (terminal_voltage_c_channel_id) REFERENCES VoltageModuleChannelConfigTable(id),
+            FOREIGN KEY (terminal_current_a_channel_id) REFERENCES CurrentModuleChannelConfigTable(id),
+            FOREIGN KEY (terminal_current_b_channel_id) REFERENCES CurrentModuleChannelConfigTable(id),
+            FOREIGN KEY (terminal_current_c_channel_id) REFERENCES CurrentModuleChannelConfigTable(id),
+            FOREIGN KEY (branch1_a_channel_id) REFERENCES CurrentModuleChannelConfigTable(id),
+            FOREIGN KEY (branch1_b_channel_id) REFERENCES CurrentModuleChannelConfigTable(id),
+            FOREIGN KEY (branch1_c_channel_id) REFERENCES CurrentModuleChannelConfigTable(id),
+            FOREIGN KEY (branch2_a_channel_id) REFERENCES CurrentModuleChannelConfigTable(id),
+            FOREIGN KEY (branch2_b_channel_id) REFERENCES CurrentModuleChannelConfigTable(id),
+            FOREIGN KEY (branch2_c_channel_id) REFERENCES CurrentModuleChannelConfigTable(id),
+            FOREIGN KEY (branch3_a_channel_id) REFERENCES CurrentModuleChannelConfigTable(id),
+            FOREIGN KEY (branch3_b_channel_id) REFERENCES CurrentModuleChannelConfigTable(id),
+            FOREIGN KEY (branch3_c_channel_id) REFERENCES CurrentModuleChannelConfigTable(id)
+        )
+    )";
+    return query.exec(sql);
+}
+bool DatabaseManager::saveGeneratorConfig(const QVariantMap& config)
+{
+    QSqlQuery query(m_database);
+    if (config.contains("id") && config["id"].toInt() > 0) {
+        // 更新
+        query.prepare(R"(
+            UPDATE GeneratorConfigTable SET
+                name = :name,
+                category = :category,
+                primary_voltage = :primary_voltage,
+                rated_capacity = :rated_capacity,
+                power_factor = :power_factor,
+                excitation_voltage = :excitation_voltage,
+                rotor_current = :rotor_current,
+                rotor_shunt_secondary = :rotor_shunt_secondary,
+                frequency = :frequency,
+                no_load_excitation_voltage = :no_load_excitation_voltage,
+                terminal_current_direction = :terminal_current_direction,
+                excitation_type = :excitation_type,
+                terminal_zero_voltage_channel_id = :terminal_zero_voltage_channel_id,
+                neutral_zero_voltage_channel_id = :neutral_zero_voltage_channel_id,
+                longitudinal_zero_voltage_channel_id = :longitudinal_zero_voltage_channel_id,
+                zero_sequence_cross_current_channel_id = :zero_sequence_cross_current_channel_id,
+                inter_pole_excitation_voltage_channel_id = :inter_pole_excitation_voltage_channel_id,
+                positive_ground_excitation_voltage_channel_id = :positive_ground_excitation_voltage_channel_id,
+                negative_ground_excitation_voltage_channel_id = :negative_ground_excitation_voltage_channel_id,
+                excitation_current_channel_id = :excitation_current_channel_id,
+                terminal_voltage_a_channel_id = :terminal_voltage_a_channel_id,
+                terminal_voltage_b_channel_id = :terminal_voltage_b_channel_id,
+                terminal_voltage_c_channel_id = :terminal_voltage_c_channel_id,
+                terminal_current_direction_flag = :terminal_current_direction_flag,
+                terminal_current_a_channel_id = :terminal_current_a_channel_id,
+                terminal_current_b_channel_id = :terminal_current_b_channel_id,
+                terminal_current_c_channel_id = :terminal_current_c_channel_id,
+                neutral_branch_count = :neutral_branch_count,
+                branch1_direction = :branch1_direction,
+                branch1_a_channel_id = :branch1_a_channel_id,
+                branch1_b_channel_id = :branch1_b_channel_id,
+                branch1_c_channel_id = :branch1_c_channel_id,
+                branch2_direction = :branch2_direction,
+                branch2_a_channel_id = :branch2_a_channel_id,
+                branch2_b_channel_id = :branch2_b_channel_id,
+                branch2_c_channel_id = :branch2_c_channel_id,
+                branch3_direction = :branch3_direction,
+                branch3_a_channel_id = :branch3_a_channel_id,
+                branch3_b_channel_id = :branch3_b_channel_id,
+                branch3_c_channel_id = :branch3_c_channel_id,
+                xd = :xd,
+                xq = :xq,
+                xs = :xs,
+                xd_prime = :xd_prime
+            WHERE id = :id
+        )");
+        query.bindValue(":id", config["id"]);
+    } else {
+        // 插入
+        query.prepare(R"(
+            INSERT INTO GeneratorConfigTable (
+                component_id, name, category, primary_voltage, rated_capacity,
+                power_factor, excitation_voltage, rotor_current, rotor_shunt_secondary,
+                frequency, no_load_excitation_voltage, terminal_current_direction,
+                excitation_type, terminal_zero_voltage_channel_id,
+                neutral_zero_voltage_channel_id, longitudinal_zero_voltage_channel_id,
+                zero_sequence_cross_current_channel_id, inter_pole_excitation_voltage_channel_id,
+                positive_ground_excitation_voltage_channel_id, negative_ground_excitation_voltage_channel_id,
+                excitation_current_channel_id, terminal_voltage_a_channel_id,
+                terminal_voltage_b_channel_id, terminal_voltage_c_channel_id,
+                terminal_current_direction_flag, terminal_current_a_channel_id,
+                terminal_current_b_channel_id, terminal_current_c_channel_id,
+                neutral_branch_count, branch1_direction, branch1_a_channel_id,
+                branch1_b_channel_id, branch1_c_channel_id, branch2_direction,
+                branch2_a_channel_id, branch2_b_channel_id, branch2_c_channel_id,
+                branch3_direction, branch3_a_channel_id, branch3_b_channel_id,
+                branch3_c_channel_id, xd, xq, xs, xd_prime
+            ) VALUES (
+                :component_id, :name, :category, :primary_voltage, :rated_capacity,
+                :power_factor, :excitation_voltage, :rotor_current, :rotor_shunt_secondary,
+                :frequency, :no_load_excitation_voltage, :terminal_current_direction,
+                :excitation_type, :terminal_zero_voltage_channel_id,
+                :neutral_zero_voltage_channel_id, :longitudinal_zero_voltage_channel_id,
+                :zero_sequence_cross_current_channel_id, :inter_pole_excitation_voltage_channel_id,
+                :positive_ground_excitation_voltage_channel_id, :negative_ground_excitation_voltage_channel_id,
+                :excitation_current_channel_id, :terminal_voltage_a_channel_id,
+                :terminal_voltage_b_channel_id, :terminal_voltage_c_channel_id,
+                :terminal_current_direction_flag, :terminal_current_a_channel_id,
+                :terminal_current_b_channel_id, :terminal_current_c_channel_id,
+                :neutral_branch_count, :branch1_direction, :branch1_a_channel_id,
+                :branch1_b_channel_id, :branch1_c_channel_id, :branch2_direction,
+                :branch2_a_channel_id, :branch2_b_channel_id, :branch2_c_channel_id,
+                :branch3_direction, :branch3_a_channel_id, :branch3_b_channel_id,
+                :branch3_c_channel_id, :xd, :xq, :xs, :xd_prime
+            )
+        )");
+        query.bindValue(":component_id", config["component_id"]);
+    }
+
+    // 绑定所有字段
+    query.bindValue(":name", config["name"]);
+    query.bindValue(":category", config["category"]);
+    query.bindValue(":primary_voltage", config["primary_voltage"]);
+    query.bindValue(":rated_capacity", config["rated_capacity"]);
+    query.bindValue(":power_factor", config["power_factor"]);
+    query.bindValue(":excitation_voltage", config["excitation_voltage"]);
+    query.bindValue(":rotor_current", config["rotor_current"]);
+    query.bindValue(":rotor_shunt_secondary", config["rotor_shunt_secondary"]);
+    query.bindValue(":frequency", config["frequency"]);
+    query.bindValue(":no_load_excitation_voltage", config["no_load_excitation_voltage"]);
+    query.bindValue(":terminal_current_direction", config["terminal_current_direction"]);
+    query.bindValue(":excitation_type", config["excitation_type"]);
+
+    auto bindChannel = [&](const QString& key, const QVariant& val) {
+        int id = val.toInt();
+        if (id <= 0) query.bindValue(key, QVariant());
+        else query.bindValue(key, id);
+    };
+    bindChannel(":terminal_zero_voltage_channel_id", config["terminal_zero_voltage_channel_id"]);
+    bindChannel(":neutral_zero_voltage_channel_id", config["neutral_zero_voltage_channel_id"]);
+    bindChannel(":longitudinal_zero_voltage_channel_id", config["longitudinal_zero_voltage_channel_id"]);
+    bindChannel(":zero_sequence_cross_current_channel_id", config["zero_sequence_cross_current_channel_id"]);
+    bindChannel(":inter_pole_excitation_voltage_channel_id", config["inter_pole_excitation_voltage_channel_id"]);
+    bindChannel(":positive_ground_excitation_voltage_channel_id", config["positive_ground_excitation_voltage_channel_id"]);
+    bindChannel(":negative_ground_excitation_voltage_channel_id", config["negative_ground_excitation_voltage_channel_id"]);
+    bindChannel(":excitation_current_channel_id", config["excitation_current_channel_id"]);
+    bindChannel(":terminal_voltage_a_channel_id", config["terminal_voltage_a_channel_id"]);
+    bindChannel(":terminal_voltage_b_channel_id", config["terminal_voltage_b_channel_id"]);
+    bindChannel(":terminal_voltage_c_channel_id", config["terminal_voltage_c_channel_id"]);
+    query.bindValue(":terminal_current_direction_flag", config["terminal_current_direction_flag"]);
+    bindChannel(":terminal_current_a_channel_id", config["terminal_current_a_channel_id"]);
+    bindChannel(":terminal_current_b_channel_id", config["terminal_current_b_channel_id"]);
+    bindChannel(":terminal_current_c_channel_id", config["terminal_current_c_channel_id"]);
+
+    query.bindValue(":neutral_branch_count", config["neutral_branch_count"]);
+    for (int i = 1; i <= 3; ++i) {
+        bindChannel(QString(":branch%1_direction").arg(i), config[QString("branch%1_direction").arg(i)]);
+        bindChannel(QString(":branch%1_a_channel_id").arg(i), config[QString("branch%1_a_channel_id").arg(i)]);
+        bindChannel(QString(":branch%1_b_channel_id").arg(i), config[QString("branch%1_b_channel_id").arg(i)]);
+        bindChannel(QString(":branch%1_c_channel_id").arg(i), config[QString("branch%1_c_channel_id").arg(i)]);
+    }
+
+    query.bindValue(":xd", config["xd"]);
+    query.bindValue(":xq", config["xq"]);
+    query.bindValue(":xs", config["xs"]);
+    query.bindValue(":xd_prime", config["xd_prime"]);
+
+    bool ok = query.exec();
+    if (!ok) {
+        qDebug() << "saveGeneratorConfig failed:" << query.lastError().text();
+        return false;
+    }
+
+    // 同步更新 PrimaryComponentTable 的名称
+    QSqlQuery updateName(m_database);
+    updateName.prepare("UPDATE PrimaryComponentTable SET name = :name WHERE id = :component_id");
+    updateName.bindValue(":name", config["name"]);
+    updateName.bindValue(":component_id", config["component_id"]);
+    if (!updateName.exec()) {
+        qDebug() << "Failed to update primary component name for generator:" << updateName.lastError().text();
+        return false;
+    }
+
+    return true;
+}
+
+QVariantMap DatabaseManager::loadGeneratorConfig(int componentId)
+{
+    QVariantMap config;
+    QSqlQuery query(m_database);
+    query.prepare("SELECT * FROM GeneratorConfigTable WHERE component_id = ?");
+    query.addBindValue(componentId);
+    if (query.exec() && query.next()) {
+        config["id"] = query.value("id");
+        config["component_id"] = query.value("component_id");
+        config["name"] = query.value("name");
+        config["category"] = query.value("category");
+        config["primary_voltage"] = query.value("primary_voltage");
+        config["rated_capacity"] = query.value("rated_capacity");
+        config["power_factor"] = query.value("power_factor");
+        config["excitation_voltage"] = query.value("excitation_voltage");
+        config["rotor_current"] = query.value("rotor_current");
+        config["rotor_shunt_secondary"] = query.value("rotor_shunt_secondary");
+        config["frequency"] = query.value("frequency");
+        config["no_load_excitation_voltage"] = query.value("no_load_excitation_voltage");
+        config["terminal_current_direction"] = query.value("terminal_current_direction");
+        config["excitation_type"] = query.value("excitation_type");
+        config["terminal_zero_voltage_channel_id"] = query.value("terminal_zero_voltage_channel_id");
+        config["neutral_zero_voltage_channel_id"] = query.value("neutral_zero_voltage_channel_id");
+        config["longitudinal_zero_voltage_channel_id"] = query.value("longitudinal_zero_voltage_channel_id");
+        config["zero_sequence_cross_current_channel_id"] = query.value("zero_sequence_cross_current_channel_id");
+        config["inter_pole_excitation_voltage_channel_id"] = query.value("inter_pole_excitation_voltage_channel_id");
+        config["positive_ground_excitation_voltage_channel_id"] = query.value("positive_ground_excitation_voltage_channel_id");
+        config["negative_ground_excitation_voltage_channel_id"] = query.value("negative_ground_excitation_voltage_channel_id");
+        config["excitation_current_channel_id"] = query.value("excitation_current_channel_id");
+        config["terminal_voltage_a_channel_id"] = query.value("terminal_voltage_a_channel_id");
+        config["terminal_voltage_b_channel_id"] = query.value("terminal_voltage_b_channel_id");
+        config["terminal_voltage_c_channel_id"] = query.value("terminal_voltage_c_channel_id");
+        config["terminal_current_direction_flag"] = query.value("terminal_current_direction_flag");
+        config["terminal_current_a_channel_id"] = query.value("terminal_current_a_channel_id");
+        config["terminal_current_b_channel_id"] = query.value("terminal_current_b_channel_id");
+        config["terminal_current_c_channel_id"] = query.value("terminal_current_c_channel_id");
+        config["neutral_branch_count"] = query.value("neutral_branch_count");
+        for (int i = 1; i <= 3; ++i) {
+            config[QString("branch%1_direction").arg(i)] = query.value(QString("branch%1_direction").arg(i));
+            config[QString("branch%1_a_channel_id").arg(i)] = query.value(QString("branch%1_a_channel_id").arg(i));
+            config[QString("branch%1_b_channel_id").arg(i)] = query.value(QString("branch%1_b_channel_id").arg(i));
+            config[QString("branch%1_c_channel_id").arg(i)] = query.value(QString("branch%1_c_channel_id").arg(i));
+        }
+        config["xd"] = query.value("xd");
+        config["xq"] = query.value("xq");
+        config["xs"] = query.value("xs");
+        config["xd_prime"] = query.value("xd_prime");
+    }
+    return config;
+}
+
+bool DatabaseManager::deleteGeneratorConfig(int componentId)
+{
+    QSqlQuery query(m_database);
+    query.prepare("DELETE FROM GeneratorConfigTable WHERE component_id = ?");
+    query.addBindValue(componentId);
+    return query.exec();
+}
+bool DatabaseManager::saveGeneratorProtection(int componentId, const QVariantMap& config)
+{
+    QSqlQuery query(m_database);
+    // 检查是否存在
+    query.prepare("SELECT id FROM GeneratorProtectionTable WHERE component_id = ?");
+    query.addBindValue(componentId);
+    if (query.exec() && query.next()) {
+        // 更新
+        query.prepare(R"(
+            UPDATE GeneratorProtectionTable SET
+                transverse_diff_limit = :transverse_diff_limit,
+                transverse_diff_enabled = :transverse_diff_enabled,
+                reverse_power_limit = :reverse_power_limit,
+                reverse_power_enabled = :reverse_power_enabled,
+                freq_high_limit = :freq_high_limit,
+                freq_low_limit = :freq_low_limit,
+                freq_enabled = :freq_enabled,
+                reactive_power_limit = :reactive_power_limit,
+                reactive_power_enabled = :reactive_power_enabled
+            WHERE component_id = :component_id
+        )");
+    } else {
+        // 插入
+        query.prepare(R"(
+            INSERT INTO GeneratorProtectionTable (
+                component_id, transverse_diff_limit, transverse_diff_enabled,
+                reverse_power_limit, reverse_power_enabled,
+                freq_high_limit, freq_low_limit, freq_enabled,
+                reactive_power_limit, reactive_power_enabled
+            ) VALUES (
+                :component_id, :transverse_diff_limit, :transverse_diff_enabled,
+                :reverse_power_limit, :reverse_power_enabled,
+                :freq_high_limit, :freq_low_limit, :freq_enabled,
+                :reactive_power_limit, :reactive_power_enabled
+            )
+        )");
+    }
+    query.bindValue(":component_id", componentId);
+    query.bindValue(":transverse_diff_limit", config["transverse_diff_limit"]);
+    query.bindValue(":transverse_diff_enabled", config["transverse_diff_enabled"]);
+    query.bindValue(":reverse_power_limit", config["reverse_power_limit"]);
+    query.bindValue(":reverse_power_enabled", config["reverse_power_enabled"]);
+    query.bindValue(":freq_high_limit", config["freq_high_limit"]);
+    query.bindValue(":freq_low_limit", config["freq_low_limit"]);
+    query.bindValue(":freq_enabled", config["freq_enabled"]);
+    query.bindValue(":reactive_power_limit", config["reactive_power_limit"]);
+    query.bindValue(":reactive_power_enabled", config["reactive_power_enabled"]);
+
+    return query.exec();
+}
+
+QVariantMap DatabaseManager::loadGeneratorProtection(int componentId)
+{
+    QVariantMap config;
+    QSqlQuery query(m_database);
+    query.prepare("SELECT * FROM GeneratorProtectionTable WHERE component_id = ?");
+    query.addBindValue(componentId);
+    if (query.exec() && query.next()) {
+        config["transverse_diff_limit"] = query.value("transverse_diff_limit");
+        config["transverse_diff_enabled"] = query.value("transverse_diff_enabled");
+        config["reverse_power_limit"] = query.value("reverse_power_limit");
+        config["reverse_power_enabled"] = query.value("reverse_power_enabled");
+        config["freq_high_limit"] = query.value("freq_high_limit");
+        config["freq_low_limit"] = query.value("freq_low_limit");
+        config["freq_enabled"] = query.value("freq_enabled");
+        config["reactive_power_limit"] = query.value("reactive_power_limit");
+        config["reactive_power_enabled"] = query.value("reactive_power_enabled");
+    } else {
+        // 默认值
+        config["transverse_diff_limit"] = 0.5;
+        config["transverse_diff_enabled"] = 1;
+        config["reverse_power_limit"] = 0.05;
+        config["reverse_power_enabled"] = 1;
+        config["freq_high_limit"] = 50.5;
+        config["freq_low_limit"] = 49.5;
+        config["freq_enabled"] = 1;
+        config["reactive_power_limit"] = 1.1;
+        config["reactive_power_enabled"] = 1;
+    }
+    return config;
+}
+
+bool DatabaseManager::deleteGeneratorProtection(int componentId)
+{
+    QSqlQuery query(m_database);
+    query.prepare("DELETE FROM GeneratorProtectionTable WHERE component_id = ?");
+    query.addBindValue(componentId);
+    return query.exec();
+}
+
+QList<QVariantMap> DatabaseManager::getAllGeneratorProtections()
+{
+    QList<QVariantMap> list;
+    QSqlQuery query(m_database);
+    query.exec("SELECT * FROM GeneratorProtectionTable");
+    while (query.next()) {
+        QVariantMap config;
+        config["component_id"] = query.value("component_id").toInt();
+        config["transverse_diff_limit"] = query.value("transverse_diff_limit");
+        config["transverse_diff_enabled"] = query.value("transverse_diff_enabled");
+        config["reverse_power_limit"] = query.value("reverse_power_limit");
+        config["reverse_power_enabled"] = query.value("reverse_power_enabled");
+        config["freq_high_limit"] = query.value("freq_high_limit");
+        config["freq_low_limit"] = query.value("freq_low_limit");
+        config["freq_enabled"] = query.value("freq_enabled");
+        config["reactive_power_limit"] = query.value("reactive_power_limit");
+        config["reactive_power_enabled"] = query.value("reactive_power_enabled");
+        list.append(config);
+    }
+    return list;
+}
+bool DatabaseManager::syncGeneratorJudgmentConfigs(const QString &stationName, const QString &recDevId)
+{
+    if (!m_database.transaction()) {
+        qDebug() << "Failed to start transaction for syncGeneratorJudgmentConfigs";
+        return false;
+    }
+
+    // 删除旧记录
+    QSqlQuery delQuery(m_database);
+    delQuery.prepare("DELETE FROM JudgmentTypeDefinitionTable WHERE source_table = :source_table "
+                     "AND station_name = :station_name AND rec_dev_id = :rec_dev_id");
+    delQuery.bindValue(":source_table", "GeneratorProtectionTable");
+    delQuery.bindValue(":station_name", stationName);
+    delQuery.bindValue(":rec_dev_id", recDevId);
+    if (!delQuery.exec()) {
+        qDebug() << "Failed to delete old generator judgment configs:" << delQuery.lastError().text();
+        m_database.rollback();
+        return false;
+    }
+
+    // 查询所有发电机数据（包括配置表中的通道信息）
+    QSqlQuery query(m_database);
+    QString sql = R"(
+        SELECT
+            g.component_id,
+            g.terminal_voltage_a_channel_id,
+            g.terminal_voltage_b_channel_id,
+            g.terminal_voltage_c_channel_id,
+            g.terminal_current_a_channel_id,
+            g.terminal_current_b_channel_id,
+            g.terminal_current_c_channel_id,
+            g.terminal_zero_voltage_channel_id,
+            g.neutral_zero_voltage_channel_id,
+            g.longitudinal_zero_voltage_channel_id,
+            g.zero_sequence_cross_current_channel_id,
+            g.inter_pole_excitation_voltage_channel_id,
+            g.positive_ground_excitation_voltage_channel_id,
+            g.negative_ground_excitation_voltage_channel_id,
+            g.excitation_current_channel_id,
+            p.transverse_diff_limit,
+            p.transverse_diff_enabled,
+            p.reverse_power_limit,
+            p.reverse_power_enabled,
+            p.freq_high_limit,
+            p.freq_low_limit,
+            p.freq_enabled,
+            p.reactive_power_limit,
+            p.reactive_power_enabled
+        FROM GeneratorConfigTable g
+        LEFT JOIN GeneratorProtectionTable p ON g.component_id = p.component_id
+    )";
+    if (!query.exec(sql)) {
+        qDebug() << "Failed to query generator data:" << query.lastError().text();
+        m_database.rollback();
+        return false;
+    }
+
+    // 定义判据映射
+    struct GeneratorJudgmentMapping {
+        QString judgmentField;
+        int strategyId;
+        QString strategyName;
+        QString paramTemplate;
+        QString paramField;
+    };
+    QList<GeneratorJudgmentMapping> mappings = {
+        {"transverse_diff_enabled", 13, "横向差流保护", "{\"Limit\": %1}", "transverse_diff_limit"},
+        {"reverse_power_enabled", 19, "逆功率保护", "{\"Limit\": %1}", "reverse_power_limit"},
+        {"freq_enabled", 7, "频率越限", "{\"UpperLimit\": %1, \"LowerLimit\": %2}", "freq_high_limit,freq_low_limit"},
+        {"reactive_power_enabled", 203, "无功保护", "{\"Limit\": %1}", "reactive_power_limit"}
+    };
+
+    // 构建 channel_fields JSON
+    auto buildChannelFields = [&](const QSqlQuery &row) -> QString {
+        QJsonObject voltageChannels;
+        QJsonObject currentChannels;
+        QJsonObject excitationChannels;
+
+        auto addIfValid = [&](QJsonObject &obj, const QString &key, const QVariant &val) {
+            int id = val.toInt();
+            if (id > 0) obj.insert(key, id);
+        };
+
+        // 机端电压
+        addIfValid(voltageChannels, "phase_A", row.value("terminal_voltage_a_channel_id"));
+        addIfValid(voltageChannels, "phase_B", row.value("terminal_voltage_b_channel_id"));
+        addIfValid(voltageChannels, "phase_C", row.value("terminal_voltage_c_channel_id"));
+        addIfValid(voltageChannels, "phase_N", row.value("terminal_zero_voltage_channel_id"));
+        addIfValid(voltageChannels, "neutral_N", row.value("neutral_zero_voltage_channel_id"));
+        addIfValid(voltageChannels, "longitudinal_N", row.value("longitudinal_zero_voltage_channel_id"));
+
+        // 机端电流
+        addIfValid(currentChannels, "phase_A", row.value("terminal_current_a_channel_id"));
+        addIfValid(currentChannels, "phase_B", row.value("terminal_current_b_channel_id"));
+        addIfValid(currentChannels, "phase_C", row.value("terminal_current_c_channel_id"));
+        addIfValid(currentChannels, "cross", row.value("zero_sequence_cross_current_channel_id"));
+
+        // 励磁
+        addIfValid(excitationChannels, "inter_pole_voltage", row.value("inter_pole_excitation_voltage_channel_id"));
+        addIfValid(excitationChannels, "positive_ground_voltage", row.value("positive_ground_excitation_voltage_channel_id"));
+        addIfValid(excitationChannels, "negative_ground_voltage", row.value("negative_ground_excitation_voltage_channel_id"));
+        addIfValid(excitationChannels, "current", row.value("excitation_current_channel_id"));
+
+        QJsonObject root;
+        if (!voltageChannels.isEmpty()) root["voltage_channels"] = voltageChannels;
+        if (!currentChannels.isEmpty()) root["current_channels"] = currentChannels;
+        if (!excitationChannels.isEmpty()) root["excitation_channels"] = excitationChannels;
+        return QJsonDocument(root).toJson(QJsonDocument::Compact);
+    };
+
+    QSqlQuery insertQuery(m_database);
+    insertQuery.prepare("INSERT INTO JudgmentTypeDefinitionTable "
+                        "(source_table, judgment_field, station_name, rec_dev_id, "
+                        "strategy_id, strategy_name, parameter_fields, channel_fields) "
+                        "VALUES (:source_table, :judgment_field, :station_name, :rec_dev_id, "
+                        ":strategy_id, :strategy_name, :parameter_fields, :channel_fields)");
+
+    while (query.next()) {
+        QString channelFields = buildChannelFields(query);
+
+        for (const auto &map : mappings) {
+            bool enabled = query.value(map.judgmentField).toInt() == 1;
+            if (!enabled) continue;
+
+            QString paramJson;
+            if (map.paramField.contains(",")) { // 频率有两个参数
+                QStringList fields = map.paramField.split(",");
+                double high = query.value(fields[0].trimmed()).toDouble();
+                double low = query.value(fields[1].trimmed()).toDouble();
+                paramJson = QString(map.paramTemplate).arg(high, 0, 'f', 6).arg(low, 0, 'f', 6);
+            } else {
+                double value = query.value(map.paramField).toDouble();
+                paramJson = map.paramTemplate.arg(value, 0, 'f', 6);
+            }
+
+            insertQuery.bindValue(":source_table", "GeneratorProtectionTable");
+            insertQuery.bindValue(":judgment_field", map.judgmentField);
+            insertQuery.bindValue(":station_name", stationName);
+            insertQuery.bindValue(":rec_dev_id", recDevId);
+            insertQuery.bindValue(":strategy_id", map.strategyId);
+            insertQuery.bindValue(":strategy_name", map.strategyName);
+            insertQuery.bindValue(":parameter_fields", paramJson);
+            insertQuery.bindValue(":channel_fields", channelFields);
+
+            if (!insertQuery.exec()) {
+                qDebug() << "Failed to insert generator judgment:" << insertQuery.lastError().text();
+                m_database.rollback();
+                return false;
+            }
+        }
+    }
+
+    if (!m_database.commit()) {
+        qDebug() << "Failed to commit generator judgment sync transaction";
+        return false;
+    }
+
+    qDebug() << "Generator judgment configs synchronized successfully";
     return true;
 }

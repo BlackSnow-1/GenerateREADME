@@ -234,6 +234,21 @@ public:
     // 线路判据同步
     bool syncLineJudgmentConfigs(const QString &stationName = "", const QString &recDevId = "");
 
+    // 发电机配置相关
+    bool createGeneratorConfigTable();
+    bool createGeneratorProtectionTable();
+    bool saveGeneratorConfig(const QVariantMap& config);
+    QVariantMap loadGeneratorConfig(int componentId);
+    bool deleteGeneratorConfig(int componentId);
+
+    bool saveGeneratorProtection(int componentId, const QVariantMap& config);
+    QVariantMap loadGeneratorProtection(int componentId);
+    bool deleteGeneratorProtection(int componentId);
+    QList<QVariantMap> getAllGeneratorProtections(); // 用于批量加载
+
+    // 发电机判据同步
+    bool syncGeneratorJudgmentConfigs(const QString &stationName = "", const QString &recDevId = "");
+
 private:
     explicit DatabaseManager(QObject *parent = nullptr);
     static DatabaseManager* m_instance;

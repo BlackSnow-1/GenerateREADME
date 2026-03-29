@@ -227,6 +227,7 @@ void ConfigMainWindow::setupUI()
     // 初始更新一次 Tab 状态
     updateBusVoltageGroupTab();
     updateLineCurrentGroupTab();
+    updateGeneratorProtectionTab();
 
 }
 void ConfigMainWindow::updateBusVoltageGroupTab()
@@ -296,9 +297,37 @@ void ConfigMainWindow::updateLineCurrentGroupTab()
         }
     }
 }
+
+void ConfigMainWindow::updateGeneratorProtectionTab()
+{
+    int generatorCount = 0;
+    QList<QVariantMap> allComponents = DatabaseManager::instance()->getAllPrimaryComponents();
+    for (const auto &comp : allComponents) {
+        if (comp["type"].toString() == "发电机") {
+            generatorCount++;
+        }
+    }
+
+    if (generatorCount > 0 && m_generatorProtectionTabIndex == -1) {
+        m_generatorProtectionWidget = new GeneratorProtectionWidget(this);
+        m_generatorProtectionTabIndex = m_tabWidget->addTab(m_generatorProtectionWidget, "发电机组界面");
+    } else if (generatorCount > 0 && m_generatorProtectionTabIndex != -1) {
+        if (m_generatorProtectionWidget) {
+            m_generatorProtectionWidget->refreshData();
+        }
+    } else if (generatorCount == 0 && m_generatorProtectionTabIndex != -1) {
+        if (m_generatorProtectionWidget) {
+            m_tabWidget->removeTab(m_generatorProtectionTabIndex);
+            delete m_generatorProtectionWidget;
+            m_generatorProtectionWidget = nullptr;
+            m_generatorProtectionTabIndex = -1;
+        }
+    }
+}
 void ConfigMainWindow::onPrimaryComponentDataChanged()
 {
     updateBusVoltageGroupTab();
     updateLineCurrentGroupTab();
+    updateGeneratorProtectionTab();
 }
 

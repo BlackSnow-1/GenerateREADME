@@ -33,6 +33,8 @@ SOURCES += \
     ConfigWidgets/currentmoduleconfigwidget.cpp \
     ConfigWidgets/digitalchannelconfigwidget.cpp \
     ConfigWidgets/digitalmoduleconfigwidget.cpp \
+    ConfigWidgets/generatorconfigdialog.cpp \
+    ConfigWidgets/generatorprotectionwidget.cpp \
     ConfigWidgets/lineconfigdialog.cpp \
     ConfigWidgets/linecurrentgroupwidget.cpp \
     ConfigWidgets/primarycomponentwidget.cpp \
@@ -85,6 +87,8 @@ HEADERS += \
     ConfigWidgets/currentmoduleconfigwidget.h \
     ConfigWidgets/digitalchannelconfigwidget.h \
     ConfigWidgets/digitalmoduleconfigwidget.h \
+    ConfigWidgets/generatorconfigdialog.h \
+    ConfigWidgets/generatorprotectionwidget.h \
     ConfigWidgets/lineconfigdialog.h \
     ConfigWidgets/linecurrentgroupwidget.h \
     ConfigWidgets/primarycomponentwidget.h \

@@ -21,6 +21,7 @@
 #include "primarycomponentwidget.h"
 #include "busvoltagegroupwidget.h"
 #include "linecurrentgroupwidget.h"
+#include "generatorprotectionwidget.h"
 
 class SystemConfigWidget;
 class ConfigModel;
@@ -76,6 +77,7 @@ private:
     void setupUI();
     void updateBusVoltageGroupTab();        // 动态管理 Tab
     void updateLineCurrentGroupTab();       // 动态管理线路电流组 Tab
+    void updateGeneratorProtectionTab();
 
     QTabWidget *m_tabWidget = nullptr;
     SystemConfigWidget *m_systemConfigWidget = nullptr;
@@ -89,9 +91,13 @@ private:
     BusVoltageGroupWidget *m_busVoltageGroupWidget = nullptr;
     int m_busVoltageGroupTabIndex = -1;   // Tab 索引，-1 表示不存在
 
-    // 线路电流组界面（新增）
+    // 线路电流组界面
     LineCurrentGroupWidget *m_lineCurrentGroupWidget = nullptr;
     int m_lineCurrentGroupTabIndex = -1;   // Tab 索引，-1 表示不存在
+
+    // 发电机组界面
+    GeneratorProtectionWidget *m_generatorProtectionWidget = nullptr;
+    int m_generatorProtectionTabIndex = -1;
 
 };
 

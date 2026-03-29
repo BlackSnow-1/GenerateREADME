@@ -1,6 +1,7 @@
 #include "primarycomponentwidget.h"
 #include "busconfigdialog.h"
 #include "lineconfigdialog.h"
+#include "generatorconfigdialog.h"
 PrimaryComponentWidget::PrimaryComponentWidget(QWidget *parent)
     : QWidget(parent)
 {
@@ -166,7 +167,33 @@ void PrimaryComponentWidget::onAddTransformerThreeWinding()
 
 void PrimaryComponentWidget::onAddGenerator()
 {
-    QMessageBox::information(this, "提示", "发电机功能待开发");
+    GeneratorConfigDialog dialog(this);
+    if (dialog.exec() == QDialog::Accepted) {
+        QVariantMap genData = dialog.getData();
+        QVariantMap component;
+        component["type"] = "发电机";
+        component["name"] = genData["name"];
+        component["remark"] = "";
+        if (DatabaseManager::instance()->savePrimaryComponent(component)) {
+            int componentId = component["id"].toInt();
+            if (componentId <= 0) {
+                QSqlQuery query;
+                query.exec("SELECT last_insert_rowid()");
+                if (query.next()) componentId = query.value(0).toInt();
+            }
+            genData["component_id"] = componentId;
+            if (DatabaseManager::instance()->saveGeneratorConfig(genData)) {
+                loadComponents();
+                QMessageBox::information(this, "提示", "发电机添加成功！");
+                emit dataChanged();
+            } else {
+                DatabaseManager::instance()->deletePrimaryComponent(componentId);
+                QMessageBox::warning(this, "警告", "发电机配置保存失败！");
+            }
+        } else {
+            QMessageBox::warning(this, "警告", "一次元件保存失败！");
+        }
+    }
 }
 
 void PrimaryComponentWidget::onAddExciter()
@@ -258,6 +285,27 @@ void PrimaryComponentWidget::onTableDoubleClicked(const QModelIndex &index)
                 emit dataChanged();
             } else {
                 QMessageBox::warning(this, "警告", "线路修改失败！");
+            }
+        }
+    }
+    else if (type == "发电机") {
+        QVariantMap genConfig = DatabaseManager::instance()->loadGeneratorConfig(id);
+        if (genConfig.isEmpty()) {
+            QMessageBox::warning(this, "警告", "未找到发电机配置数据！");
+            return;
+        }
+        GeneratorConfigDialog dialog(this);
+        dialog.setData(genConfig);
+        if (dialog.exec() == QDialog::Accepted) {
+            QVariantMap updatedData = dialog.getData();
+            updatedData["component_id"] = id;
+            updatedData["id"] = genConfig["id"];
+            if (DatabaseManager::instance()->saveGeneratorConfig(updatedData)) {
+                loadComponents();
+                QMessageBox::information(this, "提示", "发电机修改成功！");
+                emit dataChanged();
+            } else {
+                QMessageBox::warning(this, "警告", "发电机修改失败！");
             }
         }
     }
