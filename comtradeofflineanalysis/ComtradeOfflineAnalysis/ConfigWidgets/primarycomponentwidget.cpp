@@ -2,6 +2,7 @@
 #include "busconfigdialog.h"
 #include "lineconfigdialog.h"
 #include "generatorconfigdialog.h"
+#include "excitervconfigdialog.h"
 PrimaryComponentWidget::PrimaryComponentWidget(QWidget *parent)
     : QWidget(parent)
 {
@@ -198,7 +199,33 @@ void PrimaryComponentWidget::onAddGenerator()
 
 void PrimaryComponentWidget::onAddExciter()
 {
-    QMessageBox::information(this, "提示", "励磁机功能待开发");
+    ExciterConfigDialog dialog(this);
+    if (dialog.exec() == QDialog::Accepted) {
+        QVariantMap exciterData = dialog.getData();
+        QVariantMap component;
+        component["type"] = "励磁机";
+        component["name"] = exciterData["name"];
+        component["remark"] = "";
+        if (DatabaseManager::instance()->savePrimaryComponent(component)) {
+            int componentId = component["id"].toInt();
+            if (componentId <= 0) {
+                QSqlQuery query;
+                query.exec("SELECT last_insert_rowid()");
+                if (query.next()) componentId = query.value(0).toInt();
+            }
+            exciterData["component_id"] = componentId;
+            if (DatabaseManager::instance()->saveExciterConfig(exciterData)) {
+                loadComponents();
+                QMessageBox::information(this, "提示", "励磁机添加成功！");
+                emit dataChanged();
+            } else {
+                DatabaseManager::instance()->deletePrimaryComponent(componentId);
+                QMessageBox::warning(this, "警告", "励磁机配置保存失败！");
+            }
+        } else {
+            QMessageBox::warning(this, "警告", "一次元件保存失败！");
+        }
+    }
 }
 
 void PrimaryComponentWidget::onRefreshClicked()
@@ -306,6 +333,29 @@ void PrimaryComponentWidget::onTableDoubleClicked(const QModelIndex &index)
                 emit dataChanged();
             } else {
                 QMessageBox::warning(this, "警告", "发电机修改失败！");
+            }
+        }
+    }
+    else if (type == "励磁机") {
+        QVariantMap exciterConfig = DatabaseManager::instance()->loadExciterConfig(id);
+        if (exciterConfig.isEmpty()) {
+            QMessageBox::warning(this, "警告", "未找到励磁机配置数据！");
+            return;
+        }
+
+        ExciterConfigDialog dialog(this);
+        dialog.setData(exciterConfig);
+        if (dialog.exec() == QDialog::Accepted) {
+            QVariantMap updatedData = dialog.getData();
+            updatedData["component_id"] = id;
+            updatedData["id"] = exciterConfig["id"];
+
+            if (DatabaseManager::instance()->saveExciterConfig(updatedData)) {
+                loadComponents();
+                QMessageBox::information(this, "提示", "励磁机修改成功！");
+                emit dataChanged();
+            } else {
+                QMessageBox::warning(this, "警告", "励磁机修改失败！");
             }
         }
     }

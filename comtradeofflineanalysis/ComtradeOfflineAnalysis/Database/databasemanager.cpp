@@ -145,6 +145,8 @@ bool DatabaseManager::initialize(const QString& dbPath)
         createLineCurrentGroupTable() &&
         createGeneratorConfigTable() &&
         createGeneratorProtectionTable() &&
+        createExciterConfigTable() &&
+        createExciterProtectionTable() &&
         createJudgmentTypeDefinitionTable()) {
         m_initialized = true;
         return true;
@@ -3453,5 +3455,504 @@ bool DatabaseManager::syncGeneratorJudgmentConfigs(const QString &stationName, c
     }
 
     qDebug() << "Generator judgment configs synchronized successfully";
+    return true;
+}
+bool DatabaseManager::createExciterConfigTable()
+{
+    QSqlQuery query(m_database);
+    QString sql = R"(
+        CREATE TABLE IF NOT EXISTS ExciterConfigTable (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            component_id INTEGER NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            category TEXT,
+            primary_voltage REAL DEFAULT 0.0,
+            rated_frequency REAL DEFAULT 50.0,
+            related_generator_id INTEGER,
+            channel_zero_seq_voltage INTEGER,
+            channel_terminal_voltage_a INTEGER,
+            channel_terminal_voltage_b INTEGER,
+            channel_terminal_voltage_c INTEGER,
+            terminal_current_direction INTEGER DEFAULT 0,
+            channel_terminal_current_a INTEGER,
+            channel_terminal_current_b INTEGER,
+            channel_terminal_current_c INTEGER,
+            neutral_current_direction INTEGER DEFAULT 0,
+            channel_neutral_current_a INTEGER,
+            channel_neutral_current_b INTEGER,
+            channel_neutral_current_c INTEGER,
+            FOREIGN KEY (component_id) REFERENCES PrimaryComponentTable(id) ON DELETE CASCADE,
+            FOREIGN KEY (related_generator_id) REFERENCES PrimaryComponentTable(id),
+            FOREIGN KEY (channel_zero_seq_voltage) REFERENCES VoltageModuleChannelConfigTable(id),
+            FOREIGN KEY (channel_terminal_voltage_a) REFERENCES VoltageModuleChannelConfigTable(id),
+            FOREIGN KEY (channel_terminal_voltage_b) REFERENCES VoltageModuleChannelConfigTable(id),
+            FOREIGN KEY (channel_terminal_voltage_c) REFERENCES VoltageModuleChannelConfigTable(id),
+            FOREIGN KEY (channel_terminal_current_a) REFERENCES CurrentModuleChannelConfigTable(id),
+            FOREIGN KEY (channel_terminal_current_b) REFERENCES CurrentModuleChannelConfigTable(id),
+            FOREIGN KEY (channel_terminal_current_c) REFERENCES CurrentModuleChannelConfigTable(id),
+            FOREIGN KEY (channel_neutral_current_a) REFERENCES CurrentModuleChannelConfigTable(id),
+            FOREIGN KEY (channel_neutral_current_b) REFERENCES CurrentModuleChannelConfigTable(id),
+            FOREIGN KEY (channel_neutral_current_c) REFERENCES CurrentModuleChannelConfigTable(id)
+        )
+    )";
+    return query.exec(sql);
+}
+
+bool DatabaseManager::createExciterProtectionTable()
+{
+    QSqlQuery query(m_database);
+    QString sql = R"(
+        CREATE TABLE IF NOT EXISTS ExciterProtectionTable (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            component_id INTEGER NOT NULL UNIQUE,
+            over_current REAL DEFAULT 1.2,
+            over_current_enabled INTEGER DEFAULT 1,
+            over_voltage REAL DEFAULT 1.1,
+            over_voltage_enabled INTEGER DEFAULT 1,
+            under_voltage REAL DEFAULT 0.9,
+            under_voltage_enabled INTEGER DEFAULT 1,
+            over_excitation REAL DEFAULT 1.1,
+            over_excitation_enabled INTEGER DEFAULT 1,
+            loss_of_excitation REAL DEFAULT 0.8,
+            loss_of_excitation_enabled INTEGER DEFAULT 1,
+            freq_high_limit REAL DEFAULT 50.5,
+            freq_low_limit REAL DEFAULT 49.5,
+            freq_enabled INTEGER DEFAULT 1,
+            FOREIGN KEY (component_id) REFERENCES PrimaryComponentTable(id) ON DELETE CASCADE
+        )
+    )";
+    return query.exec(sql);
+}
+// ==================== 励磁机配置相关 ====================
+bool DatabaseManager::saveExciterConfig(const QVariantMap& config)
+{
+    QSqlQuery query(m_database);
+    if (config.contains("id") && config["id"].toInt() > 0) {
+        // 更新
+        query.prepare(R"(
+            UPDATE ExciterConfigTable SET
+                name = :name,
+                category = :category,
+                primary_voltage = :primary_voltage,
+                rated_frequency = :rated_frequency,
+                related_generator_id = :related_generator_id,
+                channel_zero_seq_voltage = :channel_zero_seq_voltage,
+                channel_terminal_voltage_a = :channel_terminal_voltage_a,
+                channel_terminal_voltage_b = :channel_terminal_voltage_b,
+                channel_terminal_voltage_c = :channel_terminal_voltage_c,
+                terminal_current_direction = :terminal_current_direction,
+                channel_terminal_current_a = :channel_terminal_current_a,
+                channel_terminal_current_b = :channel_terminal_current_b,
+                channel_terminal_current_c = :channel_terminal_current_c,
+                neutral_current_direction = :neutral_current_direction,
+                channel_neutral_current_a = :channel_neutral_current_a,
+                channel_neutral_current_b = :channel_neutral_current_b,
+                channel_neutral_current_c = :channel_neutral_current_c
+            WHERE id = :id
+        )");
+        query.bindValue(":id", config["id"]);
+    } else {
+        // 插入
+        query.prepare(R"(
+            INSERT INTO ExciterConfigTable (
+                component_id, name, category, primary_voltage, rated_frequency,
+                related_generator_id,
+                channel_zero_seq_voltage,
+                channel_terminal_voltage_a, channel_terminal_voltage_b, channel_terminal_voltage_c,
+                terminal_current_direction,
+                channel_terminal_current_a, channel_terminal_current_b, channel_terminal_current_c,
+                neutral_current_direction,
+                channel_neutral_current_a, channel_neutral_current_b, channel_neutral_current_c
+            ) VALUES (
+                :component_id, :name, :category, :primary_voltage, :rated_frequency,
+                :related_generator_id,
+                :channel_zero_seq_voltage,
+                :channel_terminal_voltage_a, :channel_terminal_voltage_b, :channel_terminal_voltage_c,
+                :terminal_current_direction,
+                :channel_terminal_current_a, :channel_terminal_current_b, :channel_terminal_current_c,
+                :neutral_current_direction,
+                :channel_neutral_current_a, :channel_neutral_current_b, :channel_neutral_current_c
+            )
+        )");
+        query.bindValue(":component_id", config["component_id"]);
+    }
+
+    query.bindValue(":name", config["name"]);
+    query.bindValue(":category", config["category"]);
+    query.bindValue(":primary_voltage", config["primary_voltage"]);
+    query.bindValue(":rated_frequency", config["rated_frequency"]);
+    query.bindValue(":related_generator_id", config["related_generator_id"]);
+    query.bindValue(":channel_zero_seq_voltage", config["channel_zero_seq_voltage"].toInt() > 0 ? config["channel_zero_seq_voltage"] : QVariant());
+    query.bindValue(":channel_terminal_voltage_a", config["channel_terminal_voltage_a"].toInt() > 0 ? config["channel_terminal_voltage_a"] : QVariant());
+    query.bindValue(":channel_terminal_voltage_b", config["channel_terminal_voltage_b"].toInt() > 0 ? config["channel_terminal_voltage_b"] : QVariant());
+    query.bindValue(":channel_terminal_voltage_c", config["channel_terminal_voltage_c"].toInt() > 0 ? config["channel_terminal_voltage_c"] : QVariant());
+    query.bindValue(":terminal_current_direction", config["terminal_current_direction"]);
+    query.bindValue(":channel_terminal_current_a", config["channel_terminal_current_a"].toInt() > 0 ? config["channel_terminal_current_a"] : QVariant());
+    query.bindValue(":channel_terminal_current_b", config["channel_terminal_current_b"].toInt() > 0 ? config["channel_terminal_current_b"] : QVariant());
+    query.bindValue(":channel_terminal_current_c", config["channel_terminal_current_c"].toInt() > 0 ? config["channel_terminal_current_c"] : QVariant());
+    query.bindValue(":neutral_current_direction", config["neutral_current_direction"]);
+    query.bindValue(":channel_neutral_current_a", config["channel_neutral_current_a"].toInt() > 0 ? config["channel_neutral_current_a"] : QVariant());
+    query.bindValue(":channel_neutral_current_b", config["channel_neutral_current_b"].toInt() > 0 ? config["channel_neutral_current_b"] : QVariant());
+    query.bindValue(":channel_neutral_current_c", config["channel_neutral_current_c"].toInt() > 0 ? config["channel_neutral_current_c"] : QVariant());
+
+    if (!query.exec()) {
+        qDebug() << "saveExciterConfig failed:" << query.lastError().text();
+        return false;
+    }
+
+    // 同步更新 PrimaryComponentTable 的名称
+    QSqlQuery updateName(m_database);
+    updateName.prepare("UPDATE PrimaryComponentTable SET name = :name WHERE id = :component_id");
+    updateName.bindValue(":name", config["name"].toString());
+    updateName.bindValue(":component_id", config["component_id"]);
+    if (!updateName.exec()) {
+        qDebug() << "Failed to update primary component name for exciter:" << updateName.lastError().text();
+        return false;
+    }
+
+    return true;
+}
+
+QVariantMap DatabaseManager::loadExciterConfig(int componentId)
+{
+    QVariantMap config;
+    QSqlQuery query(m_database);
+    query.prepare("SELECT * FROM ExciterConfigTable WHERE component_id = ?");
+    query.addBindValue(componentId);
+    if (query.exec() && query.next()) {
+        config["id"] = query.value("id");
+        config["component_id"] = query.value("component_id");
+        config["name"] = query.value("name");
+        config["category"] = query.value("category");
+        config["primary_voltage"] = query.value("primary_voltage");
+        config["rated_frequency"] = query.value("rated_frequency");
+        config["related_generator_id"] = query.value("related_generator_id");
+        config["channel_zero_seq_voltage"] = query.value("channel_zero_seq_voltage");
+        config["channel_terminal_voltage_a"] = query.value("channel_terminal_voltage_a");
+        config["channel_terminal_voltage_b"] = query.value("channel_terminal_voltage_b");
+        config["channel_terminal_voltage_c"] = query.value("channel_terminal_voltage_c");
+        config["terminal_current_direction"] = query.value("terminal_current_direction");
+        config["channel_terminal_current_a"] = query.value("channel_terminal_current_a");
+        config["channel_terminal_current_b"] = query.value("channel_terminal_current_b");
+        config["channel_terminal_current_c"] = query.value("channel_terminal_current_c");
+        config["neutral_current_direction"] = query.value("neutral_current_direction");
+        config["channel_neutral_current_a"] = query.value("channel_neutral_current_a");
+        config["channel_neutral_current_b"] = query.value("channel_neutral_current_b");
+        config["channel_neutral_current_c"] = query.value("channel_neutral_current_c");
+    }
+    return config;
+}
+
+bool DatabaseManager::deleteExciterConfig(int componentId)
+{
+    QSqlQuery query(m_database);
+    query.prepare("DELETE FROM ExciterConfigTable WHERE component_id = ?");
+    query.addBindValue(componentId);
+    return query.exec();
+}
+
+// ==================== 励磁机保护相关 ====================
+bool DatabaseManager::saveExciterProtection(int componentId, const QVariantMap& config)
+{
+    QSqlQuery query(m_database);
+    query.prepare("SELECT id FROM ExciterProtectionTable WHERE component_id = ?");
+    query.addBindValue(componentId);
+    if (query.exec() && query.next()) {
+        // 更新
+        query.prepare(R"(
+            UPDATE ExciterProtectionTable SET
+                over_current = :over_current,
+                over_current_enabled = :over_current_enabled,
+                over_voltage = :over_voltage,
+                over_voltage_enabled = :over_voltage_enabled,
+                under_voltage = :under_voltage,
+                under_voltage_enabled = :under_voltage_enabled,
+                over_excitation = :over_excitation,
+                over_excitation_enabled = :over_excitation_enabled,
+                loss_of_excitation = :loss_of_excitation,
+                loss_of_excitation_enabled = :loss_of_excitation_enabled,
+                freq_high_limit = :freq_high_limit,
+                freq_low_limit = :freq_low_limit,
+                freq_enabled = :freq_enabled
+            WHERE component_id = :component_id
+        )");
+    } else {
+        // 插入
+        query.prepare(R"(
+            INSERT INTO ExciterProtectionTable (
+                component_id, over_current, over_current_enabled,
+                over_voltage, over_voltage_enabled,
+                under_voltage, under_voltage_enabled,
+                over_excitation, over_excitation_enabled,
+                loss_of_excitation, loss_of_excitation_enabled,
+                freq_high_limit, freq_low_limit, freq_enabled
+            ) VALUES (
+                :component_id, :over_current, :over_current_enabled,
+                :over_voltage, :over_voltage_enabled,
+                :under_voltage, :under_voltage_enabled,
+                :over_excitation, :over_excitation_enabled,
+                :loss_of_excitation, :loss_of_excitation_enabled,
+                :freq_high_limit, :freq_low_limit, :freq_enabled
+            )
+        )");
+    }
+
+    query.bindValue(":component_id", componentId);
+    query.bindValue(":over_current", config["over_current"]);
+    query.bindValue(":over_current_enabled", config["over_current_enabled"]);
+    query.bindValue(":over_voltage", config["over_voltage"]);
+    query.bindValue(":over_voltage_enabled", config["over_voltage_enabled"]);
+    query.bindValue(":under_voltage", config["under_voltage"]);
+    query.bindValue(":under_voltage_enabled", config["under_voltage_enabled"]);
+    query.bindValue(":over_excitation", config["over_excitation"]);
+    query.bindValue(":over_excitation_enabled", config["over_excitation_enabled"]);
+    query.bindValue(":loss_of_excitation", config["loss_of_excitation"]);
+    query.bindValue(":loss_of_excitation_enabled", config["loss_of_excitation_enabled"]);
+    query.bindValue(":freq_high_limit", config["freq_high_limit"]);
+    query.bindValue(":freq_low_limit", config["freq_low_limit"]);
+    query.bindValue(":freq_enabled", config["freq_enabled"]);
+
+    bool ok = query.exec();
+    if (!ok) qDebug() << "saveExciterProtection failed:" << query.lastError().text();
+    return ok;
+}
+
+QVariantMap DatabaseManager::loadExciterProtection(int componentId)
+{
+    QVariantMap config;
+    QSqlQuery query(m_database);
+    query.prepare("SELECT * FROM ExciterProtectionTable WHERE component_id = ?");
+    query.addBindValue(componentId);
+    if (query.exec() && query.next()) {
+        config["over_current"] = query.value("over_current");
+        config["over_current_enabled"] = query.value("over_current_enabled");
+        config["over_voltage"] = query.value("over_voltage");
+        config["over_voltage_enabled"] = query.value("over_voltage_enabled");
+        config["under_voltage"] = query.value("under_voltage");
+        config["under_voltage_enabled"] = query.value("under_voltage_enabled");
+        config["over_excitation"] = query.value("over_excitation");
+        config["over_excitation_enabled"] = query.value("over_excitation_enabled");
+        config["loss_of_excitation"] = query.value("loss_of_excitation");
+        config["loss_of_excitation_enabled"] = query.value("loss_of_excitation_enabled");
+        config["freq_high_limit"] = query.value("freq_high_limit");
+        config["freq_low_limit"] = query.value("freq_low_limit");
+        config["freq_enabled"] = query.value("freq_enabled");
+    } else {
+        // 默认值
+        config["over_current"] = 1.2;
+        config["over_current_enabled"] = 1;
+        config["over_voltage"] = 1.1;
+        config["over_voltage_enabled"] = 1;
+        config["under_voltage"] = 0.9;
+        config["under_voltage_enabled"] = 1;
+        config["over_excitation"] = 1.1;
+        config["over_excitation_enabled"] = 1;
+        config["loss_of_excitation"] = 0.8;
+        config["loss_of_excitation_enabled"] = 1;
+        config["freq_high_limit"] = 50.5;
+        config["freq_low_limit"] = 49.5;
+        config["freq_enabled"] = 1;
+    }
+    return config;
+}
+
+bool DatabaseManager::deleteExciterProtection(int componentId)
+{
+    QSqlQuery query(m_database);
+    query.prepare("DELETE FROM ExciterProtectionTable WHERE component_id = ?");
+    query.addBindValue(componentId);
+    return query.exec();
+}
+
+QList<QVariantMap> DatabaseManager::getAllExciterProtections()
+{
+    QList<QVariantMap> list;
+    QSqlQuery query(m_database);
+    query.exec("SELECT * FROM ExciterProtectionTable");
+    while (query.next()) {
+        QVariantMap config;
+        config["component_id"] = query.value("component_id").toInt();
+        config["over_current"] = query.value("over_current");
+        config["over_current_enabled"] = query.value("over_current_enabled");
+        config["over_voltage"] = query.value("over_voltage");
+        config["over_voltage_enabled"] = query.value("over_voltage_enabled");
+        config["under_voltage"] = query.value("under_voltage");
+        config["under_voltage_enabled"] = query.value("under_voltage_enabled");
+        config["over_excitation"] = query.value("over_excitation");
+        config["over_excitation_enabled"] = query.value("over_excitation_enabled");
+        config["loss_of_excitation"] = query.value("loss_of_excitation");
+        config["loss_of_excitation_enabled"] = query.value("loss_of_excitation_enabled");
+        config["freq_high_limit"] = query.value("freq_high_limit");
+        config["freq_low_limit"] = query.value("freq_low_limit");
+        config["freq_enabled"] = query.value("freq_enabled");
+        list.append(config);
+    }
+    return list;
+}
+
+// ==================== 励磁机判据同步 ====================
+bool DatabaseManager::syncExciterJudgmentConfigs(const QString &stationName, const QString &recDevId)
+{
+    if (!m_database.transaction()) {
+        qDebug() << "Failed to start transaction for syncExciterJudgmentConfigs";
+        return false;
+    }
+
+    // 删除旧记录
+    QSqlQuery delQuery(m_database);
+    delQuery.prepare("DELETE FROM JudgmentTypeDefinitionTable WHERE source_table = :source_table "
+                     "AND station_name = :station_name AND rec_dev_id = :rec_dev_id");
+    delQuery.bindValue(":source_table", "ExciterProtectionTable");
+    delQuery.bindValue(":station_name", stationName);
+    delQuery.bindValue(":rec_dev_id", recDevId);
+    if (!delQuery.exec()) {
+        qDebug() << "Failed to delete old exciter judgment configs:" << delQuery.lastError().text();
+        m_database.rollback();
+        return false;
+    }
+
+    // 查询所有励磁机数据（配置 + 保护表）
+    QSqlQuery query(m_database);
+    QString sql = R"(
+        SELECT
+            e.component_id,
+            e.channel_zero_seq_voltage,
+            e.channel_terminal_voltage_a,
+            e.channel_terminal_voltage_b,
+            e.channel_terminal_voltage_c,
+            e.terminal_current_direction,
+            e.channel_terminal_current_a,
+            e.channel_terminal_current_b,
+            e.channel_terminal_current_c,
+            e.neutral_current_direction,
+            e.channel_neutral_current_a,
+            e.channel_neutral_current_b,
+            e.channel_neutral_current_c,
+            p.over_current,
+            p.over_current_enabled,
+            p.over_voltage,
+            p.over_voltage_enabled,
+            p.under_voltage,
+            p.under_voltage_enabled,
+            p.over_excitation,
+            p.over_excitation_enabled,
+            p.loss_of_excitation,
+            p.loss_of_excitation_enabled,
+            p.freq_high_limit,
+            p.freq_low_limit,
+            p.freq_enabled
+        FROM ExciterConfigTable e
+        LEFT JOIN ExciterProtectionTable p ON e.component_id = p.component_id
+    )";
+    if (!query.exec(sql)) {
+        qDebug() << "Failed to query exciter data:" << query.lastError().text();
+        m_database.rollback();
+        return false;
+    }
+
+    // 判据映射
+    struct ExciterJudgmentMapping {
+        QString judgmentField;
+        int strategyId;
+        QString strategyName;
+        QString paramTemplate;
+        QString paramField;
+        bool useTwoParams;  // 频率判据需要两个参数
+    };
+    QList<ExciterJudgmentMapping> mappings = {
+        {"over_current_enabled", 300, "励磁机过流保护", "{\"Limit\": %1}", "over_current", false},
+        {"over_voltage_enabled", 301, "励磁机过压保护", "{\"Limit\": %1}", "over_voltage", false},
+        {"under_voltage_enabled", 302, "励磁机欠压保护", "{\"Limit\": %1}", "under_voltage", false},
+        {"over_excitation_enabled", 303, "励磁机过励磁保护", "{\"Limit\": %1}", "over_excitation", false},
+        {"loss_of_excitation_enabled", 304, "励磁机失磁保护", "{\"Limit\": %1}", "loss_of_excitation", false},
+        {"freq_enabled", 305, "励磁机频率保护", "{\"UpperLimit\": %1, \"LowerLimit\": %2}", "freq_high_limit,freq_low_limit", true}
+    };
+
+    // 构建 channel_fields JSON
+    auto buildChannelFields = [&](const QSqlQuery &row) -> QString {
+        QJsonObject voltageChannels;
+        QJsonObject currentChannels;
+
+        auto addVoltage = [&](const QString &key, int id) {
+            if (id > 0) voltageChannels.insert(key, id);
+        };
+        auto addCurrent = [&](const QString &key, int id) {
+            if (id > 0) currentChannels.insert(key, id);
+        };
+
+        addVoltage("zero_seq", row.value("channel_zero_seq_voltage").toInt());
+        addVoltage("terminal_A", row.value("channel_terminal_voltage_a").toInt());
+        addVoltage("terminal_B", row.value("channel_terminal_voltage_b").toInt());
+        addVoltage("terminal_C", row.value("channel_terminal_voltage_c").toInt());
+
+        // 机端电流（带方向）
+        QJsonObject terminalCurrent;
+        terminalCurrent["direction"] = row.value("terminal_current_direction").toInt();
+        if (row.value("channel_terminal_current_a").toInt() > 0) terminalCurrent["phase_A"] = row.value("channel_terminal_current_a").toInt();
+        if (row.value("channel_terminal_current_b").toInt() > 0) terminalCurrent["phase_B"] = row.value("channel_terminal_current_b").toInt();
+        if (row.value("channel_terminal_current_c").toInt() > 0) terminalCurrent["phase_C"] = row.value("channel_terminal_current_c").toInt();
+        if (!terminalCurrent.isEmpty()) currentChannels["terminal"] = terminalCurrent;
+
+        // 中性点电流（带方向）
+        QJsonObject neutralCurrent;
+        neutralCurrent["direction"] = row.value("neutral_current_direction").toInt();
+        if (row.value("channel_neutral_current_a").toInt() > 0) neutralCurrent["phase_A"] = row.value("channel_neutral_current_a").toInt();
+        if (row.value("channel_neutral_current_b").toInt() > 0) neutralCurrent["phase_B"] = row.value("channel_neutral_current_b").toInt();
+        if (row.value("channel_neutral_current_c").toInt() > 0) neutralCurrent["phase_C"] = row.value("channel_neutral_current_c").toInt();
+        if (!neutralCurrent.isEmpty()) currentChannels["neutral"] = neutralCurrent;
+
+        QJsonObject root;
+        if (!voltageChannels.isEmpty()) root["voltage_channels"] = voltageChannels;
+        if (!currentChannels.isEmpty()) root["current_channels"] = currentChannels;
+        return QJsonDocument(root).toJson(QJsonDocument::Compact);
+    };
+
+    QSqlQuery insertQuery(m_database);
+    insertQuery.prepare("INSERT INTO JudgmentTypeDefinitionTable "
+                        "(source_table, judgment_field, station_name, rec_dev_id, "
+                        "strategy_id, strategy_name, parameter_fields, channel_fields) "
+                        "VALUES (:source_table, :judgment_field, :station_name, :rec_dev_id, "
+                        ":strategy_id, :strategy_name, :parameter_fields, :channel_fields)");
+
+    while (query.next()) {
+        QString channelFields = buildChannelFields(query);
+
+        for (const auto &map : mappings) {
+            bool enabled = query.value(map.judgmentField).toInt() == 1;
+            if (!enabled) continue;
+
+            QString paramJson;
+            if (map.useTwoParams) {
+                double high = query.value("freq_high_limit").toDouble();
+                double low = query.value("freq_low_limit").toDouble();
+                paramJson = map.paramTemplate.arg(high, 0, 'f', 6).arg(low, 0, 'f', 6);
+            } else {
+                double value = query.value(map.paramField).toDouble();
+                paramJson = map.paramTemplate.arg(value, 0, 'f', 6);
+            }
+
+            insertQuery.bindValue(":source_table", "ExciterProtectionTable");
+            insertQuery.bindValue(":judgment_field", map.judgmentField);
+            insertQuery.bindValue(":station_name", stationName);
+            insertQuery.bindValue(":rec_dev_id", recDevId);
+            insertQuery.bindValue(":strategy_id", map.strategyId);
+            insertQuery.bindValue(":strategy_name", map.strategyName);
+            insertQuery.bindValue(":parameter_fields", paramJson);
+            insertQuery.bindValue(":channel_fields", channelFields);
+
+            if (!insertQuery.exec()) {
+                qDebug() << "Failed to insert exciter judgment:" << insertQuery.lastError().text();
+                m_database.rollback();
+                return false;
+            }
+        }
+    }
+
+    if (!m_database.commit()) {
+        qDebug() << "Failed to commit exciter judgment sync transaction";
+        return false;
+    }
+
+    qDebug() << "Exciter judgment configs synchronized successfully";
     return true;
 }

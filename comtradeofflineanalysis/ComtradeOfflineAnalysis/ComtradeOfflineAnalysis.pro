@@ -33,6 +33,8 @@ SOURCES += \
     ConfigWidgets/currentmoduleconfigwidget.cpp \
     ConfigWidgets/digitalchannelconfigwidget.cpp \
     ConfigWidgets/digitalmoduleconfigwidget.cpp \
+    ConfigWidgets/exciterprotectionwidget.cpp \
+    ConfigWidgets/excitervconfigdialog.cpp \
     ConfigWidgets/generatorconfigdialog.cpp \
     ConfigWidgets/generatorprotectionwidget.cpp \
     ConfigWidgets/lineconfigdialog.cpp \
@@ -87,6 +89,8 @@ HEADERS += \
     ConfigWidgets/currentmoduleconfigwidget.h \
     ConfigWidgets/digitalchannelconfigwidget.h \
     ConfigWidgets/digitalmoduleconfigwidget.h \
+    ConfigWidgets/exciterprotectionwidget.h \
+    ConfigWidgets/excitervconfigdialog.h \
     ConfigWidgets/generatorconfigdialog.h \
     ConfigWidgets/generatorprotectionwidget.h \
     ConfigWidgets/lineconfigdialog.h \

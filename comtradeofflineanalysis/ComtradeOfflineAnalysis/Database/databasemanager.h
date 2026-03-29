@@ -249,6 +249,20 @@ public:
     // 发电机判据同步
     bool syncGeneratorJudgmentConfigs(const QString &stationName = "", const QString &recDevId = "");
 
+    // 励磁机配置相关
+    bool createExciterConfigTable();
+    bool createExciterProtectionTable();
+    bool saveExciterConfig(const QVariantMap& config);
+    QVariantMap loadExciterConfig(int componentId);
+    bool deleteExciterConfig(int componentId);
+
+    bool saveExciterProtection(int componentId, const QVariantMap& config);
+    QVariantMap loadExciterProtection(int componentId);
+    bool deleteExciterProtection(int componentId);
+    QList<QVariantMap> getAllExciterProtections();
+
+    bool syncExciterJudgmentConfigs(const QString &stationName = "", const QString &recDevId = "");
+
 private:
     explicit DatabaseManager(QObject *parent = nullptr);
     static DatabaseManager* m_instance;

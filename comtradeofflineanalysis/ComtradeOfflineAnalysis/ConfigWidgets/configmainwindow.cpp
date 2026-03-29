@@ -228,6 +228,7 @@ void ConfigMainWindow::setupUI()
     updateBusVoltageGroupTab();
     updateLineCurrentGroupTab();
     updateGeneratorProtectionTab();
+    updateExciterProtectionTab();
 
 }
 void ConfigMainWindow::updateBusVoltageGroupTab()
@@ -324,10 +325,37 @@ void ConfigMainWindow::updateGeneratorProtectionTab()
         }
     }
 }
+void ConfigMainWindow::updateExciterProtectionTab()
+{
+    int exciterCount = 0;
+    QList<QVariantMap> allComponents = DatabaseManager::instance()->getAllPrimaryComponents();
+    for (const auto &comp : allComponents) {
+        if (comp["type"].toString() == "励磁机") {
+            exciterCount++;
+        }
+    }
+
+    if (exciterCount > 0 && m_exciterProtectionTabIndex == -1) {
+        m_exciterProtectionWidget = new ExciterProtectionWidget(this);
+        m_exciterProtectionTabIndex = m_tabWidget->addTab(m_exciterProtectionWidget, "励磁机保护界面");
+    } else if (exciterCount > 0 && m_exciterProtectionTabIndex != -1) {
+        if (m_exciterProtectionWidget) {
+            m_exciterProtectionWidget->refreshData();
+        }
+    } else if (exciterCount == 0 && m_exciterProtectionTabIndex != -1) {
+        if (m_exciterProtectionWidget) {
+            m_tabWidget->removeTab(m_exciterProtectionTabIndex);
+            delete m_exciterProtectionWidget;
+            m_exciterProtectionWidget = nullptr;
+            m_exciterProtectionTabIndex = -1;
+        }
+    }
+}
 void ConfigMainWindow::onPrimaryComponentDataChanged()
 {
     updateBusVoltageGroupTab();
     updateLineCurrentGroupTab();
     updateGeneratorProtectionTab();
+    updateExciterProtectionTab();
 }
 
