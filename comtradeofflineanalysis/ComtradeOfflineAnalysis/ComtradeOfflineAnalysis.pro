@@ -41,6 +41,8 @@ SOURCES += \
     ConfigWidgets/linecurrentgroupwidget.cpp \
     ConfigWidgets/primarycomponentwidget.cpp \
     ConfigWidgets/systemconfigwidget.cpp \
+    ConfigWidgets/transformerconfigdialog.cpp \
+    ConfigWidgets/transformerprotectionwidget.cpp \
     ConfigWidgets/voltageanalogconfigwidget.cpp \
     ConfigWidgets/voltagemoduleconfigwidget.cpp \
     Database/databasemanager.cpp \
@@ -97,6 +99,8 @@ HEADERS += \
     ConfigWidgets/linecurrentgroupwidget.h \
     ConfigWidgets/primarycomponentwidget.h \
     ConfigWidgets/systemconfigwidget.h \
+    ConfigWidgets/transformerconfigdialog.h \
+    ConfigWidgets/transformerprotectionwidget.h \
     ConfigWidgets/voltageanalogconfigwidget.h \
     ConfigWidgets/voltagemoduleconfigwidget.h \
     Database/databasemanager.h \

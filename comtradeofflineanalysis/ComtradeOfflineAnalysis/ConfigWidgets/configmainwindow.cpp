@@ -229,6 +229,7 @@ void ConfigMainWindow::setupUI()
     updateLineCurrentGroupTab();
     updateGeneratorProtectionTab();
     updateExciterProtectionTab();
+    updateTransformerProtectionTab();
 
 }
 void ConfigMainWindow::updateBusVoltageGroupTab()
@@ -351,11 +352,42 @@ void ConfigMainWindow::updateExciterProtectionTab()
         }
     }
 }
+void ConfigMainWindow::updateTransformerProtectionTab()
+{
+    // 统计变压器数量
+    int transformerCount = 0;
+    QList<QVariantMap> allComponents = DatabaseManager::instance()->getAllPrimaryComponents();
+    for (const auto &comp : allComponents) {
+        if (comp["type"].toString() == "变压器") {
+            transformerCount++;
+        }
+    }
+
+    if (transformerCount > 0 && m_transformerProtectionTabIndex == -1) {
+        // 添加标签页
+        m_transformerProtectionWidget = new TransformerProtectionWidget(this);
+        m_transformerProtectionTabIndex = m_tabWidget->addTab(m_transformerProtectionWidget, "变压器保护界面");
+    } else if (transformerCount > 0 && m_transformerProtectionTabIndex != -1) {
+        // 刷新数据
+        if (m_transformerProtectionWidget) {
+            m_transformerProtectionWidget->refreshData();
+        }
+    } else if (transformerCount == 0 && m_transformerProtectionTabIndex != -1) {
+        // 移除标签页
+        if (m_transformerProtectionWidget) {
+            m_tabWidget->removeTab(m_transformerProtectionTabIndex);
+            delete m_transformerProtectionWidget;
+            m_transformerProtectionWidget = nullptr;
+            m_transformerProtectionTabIndex = -1;
+        }
+    }
+}
 void ConfigMainWindow::onPrimaryComponentDataChanged()
 {
     updateBusVoltageGroupTab();
     updateLineCurrentGroupTab();
     updateGeneratorProtectionTab();
     updateExciterProtectionTab();
+    updateTransformerProtectionTab();
 }
 

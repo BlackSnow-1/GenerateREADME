@@ -23,6 +23,7 @@
 #include "linecurrentgroupwidget.h"
 #include "generatorprotectionwidget.h"
 #include "exciterprotectionwidget.h"
+#include "transformerprotectionwidget.h"
 
 class SystemConfigWidget;
 class ConfigModel;
@@ -80,6 +81,7 @@ private:
     void updateLineCurrentGroupTab();       // 动态管理线路电流组 Tab
     void updateGeneratorProtectionTab();
     void updateExciterProtectionTab();
+    void updateTransformerProtectionTab();
 
     QTabWidget *m_tabWidget = nullptr;
     SystemConfigWidget *m_systemConfigWidget = nullptr;
@@ -103,6 +105,9 @@ private:
 
     ExciterProtectionWidget *m_exciterProtectionWidget = nullptr;
     int m_exciterProtectionTabIndex = -1;
+
+    TransformerProtectionWidget *m_transformerProtectionWidget = nullptr;
+    int m_transformerProtectionTabIndex = -1;
 
 };
 

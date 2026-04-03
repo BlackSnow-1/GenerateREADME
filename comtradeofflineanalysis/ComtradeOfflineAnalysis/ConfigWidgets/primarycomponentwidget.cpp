@@ -3,6 +3,7 @@
 #include "lineconfigdialog.h"
 #include "generatorconfigdialog.h"
 #include "excitervconfigdialog.h"
+#include "transformerconfigdialog.h"
 PrimaryComponentWidget::PrimaryComponentWidget(QWidget *parent)
     : QWidget(parent)
 {
@@ -158,7 +159,33 @@ void PrimaryComponentWidget::onAddLine()
 
 void PrimaryComponentWidget::onAddTransformerTwoWinding()
 {
-    QMessageBox::information(this, "提示", "变压器（两卷变）功能待开发");
+    TransformerConfigDialog dialog(this);
+    if (dialog.exec() == QDialog::Accepted) {
+        QVariantMap transData = dialog.getData();
+        QVariantMap component;
+        component["type"] = "变压器";
+        component["name"] = transData["name"];
+        component["remark"] = "";
+        if (DatabaseManager::instance()->savePrimaryComponent(component)) {
+            int componentId = component["id"].toInt();
+            if (componentId <= 0) {
+                QSqlQuery query;
+                query.exec("SELECT last_insert_rowid()");
+                if (query.next()) componentId = query.value(0).toInt();
+            }
+            transData["component_id"] = componentId;
+            if (DatabaseManager::instance()->saveTransformerConfig(transData)) {
+                loadComponents();
+                QMessageBox::information(this, "提示", "变压器添加成功！");
+                emit dataChanged();
+            } else {
+                DatabaseManager::instance()->deletePrimaryComponent(componentId);
+                QMessageBox::warning(this, "警告", "变压器配置保存失败！");
+            }
+        } else {
+            QMessageBox::warning(this, "警告", "一次元件保存失败！");
+        }
+    }
 }
 
 void PrimaryComponentWidget::onAddTransformerThreeWinding()
@@ -315,6 +342,27 @@ void PrimaryComponentWidget::onTableDoubleClicked(const QModelIndex &index)
             }
         }
     }
+    else if (type == "变压器") {
+            QVariantMap config = DatabaseManager::instance()->loadTransformerConfig(id);
+            if (config.isEmpty()) {
+                QMessageBox::warning(this, "警告", "未找到变压器配置数据！");
+                return;
+            }
+            TransformerConfigDialog dialog(this);
+            dialog.setData(config);
+            if (dialog.exec() == QDialog::Accepted) {
+                QVariantMap updatedData = dialog.getData();
+                updatedData["component_id"] = id;
+                updatedData["id"] = config["id"];
+                if (DatabaseManager::instance()->saveTransformerConfig(updatedData)) {
+                    loadComponents();
+                    QMessageBox::information(this, "提示", "变压器修改成功！");
+                    emit dataChanged();
+                } else {
+                    QMessageBox::warning(this, "警告", "变压器修改失败！");
+                }
+            }
+        }
     else if (type == "发电机") {
         QVariantMap genConfig = DatabaseManager::instance()->loadGeneratorConfig(id);
         if (genConfig.isEmpty()) {
@@ -336,6 +384,7 @@ void PrimaryComponentWidget::onTableDoubleClicked(const QModelIndex &index)
             }
         }
     }
+
     else if (type == "励磁机") {
         QVariantMap exciterConfig = DatabaseManager::instance()->loadExciterConfig(id);
         if (exciterConfig.isEmpty()) {
@@ -364,3 +413,4 @@ void PrimaryComponentWidget::onTableDoubleClicked(const QModelIndex &index)
         QMessageBox::information(this, "提示", QString("编辑%1功能待开发").arg(type));
     }
 }
+

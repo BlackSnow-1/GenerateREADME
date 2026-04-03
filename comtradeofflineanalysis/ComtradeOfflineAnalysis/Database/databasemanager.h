@@ -263,6 +263,20 @@ public:
 
     bool syncExciterJudgmentConfigs(const QString &stationName = "", const QString &recDevId = "");
 
+    // ==================== 变压器配置相关 ====================
+    bool createTransformerConfigTable();
+    bool createTransformerProtectionTable();
+    bool saveTransformerConfig(const QVariantMap& config);
+    QVariantMap loadTransformerConfig(int componentId);
+    bool deleteTransformerConfig(int componentId);
+
+    bool saveTransformerProtection(int componentId, const QVariantMap& config);
+    QVariantMap loadTransformerProtection(int componentId);
+    bool deleteTransformerProtection(int componentId);
+    QList<QVariantMap> getAllTransformerProtections();
+
+    bool syncTransformerJudgmentConfigs(const QString &stationName = "", const QString &recDevId = "");
+
 private:
     explicit DatabaseManager(QObject *parent = nullptr);
     static DatabaseManager* m_instance;
