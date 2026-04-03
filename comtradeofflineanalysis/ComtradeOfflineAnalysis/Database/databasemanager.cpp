@@ -3958,7 +3958,7 @@ bool DatabaseManager::syncExciterJudgmentConfigs(const QString &stationName, con
     qDebug() << "Exciter judgment configs synchronized successfully";
     return true;
 }
-// ==================== 变压器配置表创建 ====================
+// ==================== 变压器（三卷变）相关 ====================
 bool DatabaseManager::createTransformerConfigTable()
 {
     QSqlQuery query(m_database);
@@ -3970,6 +3970,7 @@ bool DatabaseManager::createTransformerConfigTable()
             transformer_type TEXT,
             winding_type TEXT,
             rated_capacity REAL,
+
             hv_primary_voltage REAL,
             hv_branch_count INTEGER DEFAULT 1,
             hv_connection TEXT,
@@ -3987,6 +3988,25 @@ bool DatabaseManager::createTransformerConfigTable()
             hv_branch2_channel_a_id INTEGER,
             hv_branch2_channel_b_id INTEGER,
             hv_branch2_channel_c_id INTEGER,
+
+            mv_primary_voltage REAL,
+            mv_branch_count INTEGER DEFAULT 1,
+            mv_connection TEXT,
+            mv_zero_seq_current_id INTEGER,
+            mv_gap_zero_seq_current_id INTEGER,
+            mv_zero_seq_voltage_id INTEGER,
+            mv_voltage_a_id INTEGER,
+            mv_voltage_b_id INTEGER,
+            mv_voltage_c_id INTEGER,
+            mv_branch1_direction INTEGER DEFAULT 0,
+            mv_branch1_channel_a_id INTEGER,
+            mv_branch1_channel_b_id INTEGER,
+            mv_branch1_channel_c_id INTEGER,
+            mv_branch2_direction INTEGER DEFAULT 0,
+            mv_branch2_channel_a_id INTEGER,
+            mv_branch2_channel_b_id INTEGER,
+            mv_branch2_channel_c_id INTEGER,
+
             lv_primary_voltage REAL,
             lv_branch_count INTEGER DEFAULT 1,
             lv_connection TEXT,
@@ -4008,6 +4028,7 @@ bool DatabaseManager::createTransformerConfigTable()
             lv_branch3_channel_a_id INTEGER,
             lv_branch3_channel_b_id INTEGER,
             lv_branch3_channel_c_id INTEGER,
+
             FOREIGN KEY (component_id) REFERENCES PrimaryComponentTable(id) ON DELETE CASCADE,
             FOREIGN KEY (hv_zero_seq_current_id) REFERENCES CurrentModuleChannelConfigTable(id),
             FOREIGN KEY (hv_gap_zero_seq_current_id) REFERENCES CurrentModuleChannelConfigTable(id),
@@ -4021,6 +4042,20 @@ bool DatabaseManager::createTransformerConfigTable()
             FOREIGN KEY (hv_branch2_channel_a_id) REFERENCES CurrentModuleChannelConfigTable(id),
             FOREIGN KEY (hv_branch2_channel_b_id) REFERENCES CurrentModuleChannelConfigTable(id),
             FOREIGN KEY (hv_branch2_channel_c_id) REFERENCES CurrentModuleChannelConfigTable(id),
+
+            FOREIGN KEY (mv_zero_seq_current_id) REFERENCES CurrentModuleChannelConfigTable(id),
+            FOREIGN KEY (mv_gap_zero_seq_current_id) REFERENCES CurrentModuleChannelConfigTable(id),
+            FOREIGN KEY (mv_zero_seq_voltage_id) REFERENCES VoltageModuleChannelConfigTable(id),
+            FOREIGN KEY (mv_voltage_a_id) REFERENCES VoltageModuleChannelConfigTable(id),
+            FOREIGN KEY (mv_voltage_b_id) REFERENCES VoltageModuleChannelConfigTable(id),
+            FOREIGN KEY (mv_voltage_c_id) REFERENCES VoltageModuleChannelConfigTable(id),
+            FOREIGN KEY (mv_branch1_channel_a_id) REFERENCES CurrentModuleChannelConfigTable(id),
+            FOREIGN KEY (mv_branch1_channel_b_id) REFERENCES CurrentModuleChannelConfigTable(id),
+            FOREIGN KEY (mv_branch1_channel_c_id) REFERENCES CurrentModuleChannelConfigTable(id),
+            FOREIGN KEY (mv_branch2_channel_a_id) REFERENCES CurrentModuleChannelConfigTable(id),
+            FOREIGN KEY (mv_branch2_channel_b_id) REFERENCES CurrentModuleChannelConfigTable(id),
+            FOREIGN KEY (mv_branch2_channel_c_id) REFERENCES CurrentModuleChannelConfigTable(id),
+
             FOREIGN KEY (lv_zero_seq_current_id) REFERENCES CurrentModuleChannelConfigTable(id),
             FOREIGN KEY (lv_gap_zero_seq_current_id) REFERENCES CurrentModuleChannelConfigTable(id),
             FOREIGN KEY (lv_zero_seq_voltage_id) REFERENCES VoltageModuleChannelConfigTable(id),
@@ -4042,6 +4077,41 @@ bool DatabaseManager::createTransformerConfigTable()
         qDebug() << "Failed to create TransformerConfigTable:" << query.lastError().text();
         return false;
     }
+
+    // 数据库升级：添加中压侧列（如果表已存在但没有这些列）
+    QSqlQuery pragma(m_database);
+    pragma.exec("PRAGMA table_info(TransformerConfigTable)");
+    QSet<QString> existingColumns;
+    while (pragma.next()) {
+        existingColumns.insert(pragma.value(1).toString());
+    }
+    auto addColumnIfNotExists = [&](const QString &colDef) {
+        QString colName = colDef.split(' ').first();
+        if (!existingColumns.contains(colName)) {
+            QSqlQuery alter(m_database);
+            if (!alter.exec("ALTER TABLE TransformerConfigTable ADD COLUMN " + colDef)) {
+                qDebug() << "Failed to add column:" << colDef << alter.lastError().text();
+            }
+        }
+    };
+    addColumnIfNotExists("mv_primary_voltage REAL");
+    addColumnIfNotExists("mv_branch_count INTEGER DEFAULT 1");
+    addColumnIfNotExists("mv_connection TEXT");
+    addColumnIfNotExists("mv_zero_seq_current_id INTEGER");
+    addColumnIfNotExists("mv_gap_zero_seq_current_id INTEGER");
+    addColumnIfNotExists("mv_zero_seq_voltage_id INTEGER");
+    addColumnIfNotExists("mv_voltage_a_id INTEGER");
+    addColumnIfNotExists("mv_voltage_b_id INTEGER");
+    addColumnIfNotExists("mv_voltage_c_id INTEGER");
+    addColumnIfNotExists("mv_branch1_direction INTEGER DEFAULT 0");
+    addColumnIfNotExists("mv_branch1_channel_a_id INTEGER");
+    addColumnIfNotExists("mv_branch1_channel_b_id INTEGER");
+    addColumnIfNotExists("mv_branch1_channel_c_id INTEGER");
+    addColumnIfNotExists("mv_branch2_direction INTEGER DEFAULT 0");
+    addColumnIfNotExists("mv_branch2_channel_a_id INTEGER");
+    addColumnIfNotExists("mv_branch2_channel_b_id INTEGER");
+    addColumnIfNotExists("mv_branch2_channel_c_id INTEGER");
+
     return true;
 }
 
@@ -4063,19 +4133,12 @@ bool DatabaseManager::createTransformerProtectionTable()
             FOREIGN KEY (component_id) REFERENCES PrimaryComponentTable(id) ON DELETE CASCADE
         )
     )";
-    if (!query.exec(sql)) {
-        qDebug() << "Failed to create TransformerProtectionTable:" << query.lastError().text();
-        return false;
-    }
-    return true;
+    return query.exec(sql);
 }
 
-// ==================== 变压器配置 CRUD ====================
 bool DatabaseManager::saveTransformerConfig(const QVariantMap& config)
 {
     QSqlQuery query(m_database);
-
-    // 辅助函数：绑定可能为空的整数值（如果 <=0 则绑定 NULL）
     auto bindInt = [&](const QString &name, int value) {
         if (value <= 0)
             query.bindValue(name, QVariant(QVariant::Int));
@@ -4084,7 +4147,7 @@ bool DatabaseManager::saveTransformerConfig(const QVariantMap& config)
     };
 
     if (config.contains("id") && config["id"].toInt() > 0) {
-        // 更新操作
+        // 更新
         query.prepare(R"(
             UPDATE TransformerConfigTable SET
                 name = :name,
@@ -4108,6 +4171,23 @@ bool DatabaseManager::saveTransformerConfig(const QVariantMap& config)
                 hv_branch2_channel_a_id = :hv_branch2_channel_a_id,
                 hv_branch2_channel_b_id = :hv_branch2_channel_b_id,
                 hv_branch2_channel_c_id = :hv_branch2_channel_c_id,
+                mv_primary_voltage = :mv_primary_voltage,
+                mv_branch_count = :mv_branch_count,
+                mv_connection = :mv_connection,
+                mv_zero_seq_current_id = :mv_zero_seq_current_id,
+                mv_gap_zero_seq_current_id = :mv_gap_zero_seq_current_id,
+                mv_zero_seq_voltage_id = :mv_zero_seq_voltage_id,
+                mv_voltage_a_id = :mv_voltage_a_id,
+                mv_voltage_b_id = :mv_voltage_b_id,
+                mv_voltage_c_id = :mv_voltage_c_id,
+                mv_branch1_direction = :mv_branch1_direction,
+                mv_branch1_channel_a_id = :mv_branch1_channel_a_id,
+                mv_branch1_channel_b_id = :mv_branch1_channel_b_id,
+                mv_branch1_channel_c_id = :mv_branch1_channel_c_id,
+                mv_branch2_direction = :mv_branch2_direction,
+                mv_branch2_channel_a_id = :mv_branch2_channel_a_id,
+                mv_branch2_channel_b_id = :mv_branch2_channel_b_id,
+                mv_branch2_channel_c_id = :mv_branch2_channel_c_id,
                 lv_primary_voltage = :lv_primary_voltage,
                 lv_branch_count = :lv_branch_count,
                 lv_connection = :lv_connection,
@@ -4133,7 +4213,7 @@ bool DatabaseManager::saveTransformerConfig(const QVariantMap& config)
         )");
         query.bindValue(":id", config["id"]);
     } else {
-        // 插入操作
+        // 插入
         query.prepare(R"(
             INSERT INTO TransformerConfigTable (
                 component_id, name, transformer_type, winding_type, rated_capacity,
@@ -4142,6 +4222,11 @@ bool DatabaseManager::saveTransformerConfig(const QVariantMap& config)
                 hv_voltage_a_id, hv_voltage_b_id, hv_voltage_c_id,
                 hv_branch1_direction, hv_branch1_channel_a_id, hv_branch1_channel_b_id, hv_branch1_channel_c_id,
                 hv_branch2_direction, hv_branch2_channel_a_id, hv_branch2_channel_b_id, hv_branch2_channel_c_id,
+                mv_primary_voltage, mv_branch_count, mv_connection,
+                mv_zero_seq_current_id, mv_gap_zero_seq_current_id, mv_zero_seq_voltage_id,
+                mv_voltage_a_id, mv_voltage_b_id, mv_voltage_c_id,
+                mv_branch1_direction, mv_branch1_channel_a_id, mv_branch1_channel_b_id, mv_branch1_channel_c_id,
+                mv_branch2_direction, mv_branch2_channel_a_id, mv_branch2_channel_b_id, mv_branch2_channel_c_id,
                 lv_primary_voltage, lv_branch_count, lv_connection,
                 lv_zero_seq_current_id, lv_gap_zero_seq_current_id, lv_zero_seq_voltage_id,
                 lv_voltage_a_id, lv_voltage_b_id, lv_voltage_c_id,
@@ -4155,6 +4240,11 @@ bool DatabaseManager::saveTransformerConfig(const QVariantMap& config)
                 :hv_voltage_a_id, :hv_voltage_b_id, :hv_voltage_c_id,
                 :hv_branch1_direction, :hv_branch1_channel_a_id, :hv_branch1_channel_b_id, :hv_branch1_channel_c_id,
                 :hv_branch2_direction, :hv_branch2_channel_a_id, :hv_branch2_channel_b_id, :hv_branch2_channel_c_id,
+                :mv_primary_voltage, :mv_branch_count, :mv_connection,
+                :mv_zero_seq_current_id, :mv_gap_zero_seq_current_id, :mv_zero_seq_voltage_id,
+                :mv_voltage_a_id, :mv_voltage_b_id, :mv_voltage_c_id,
+                :mv_branch1_direction, :mv_branch1_channel_a_id, :mv_branch1_channel_b_id, :mv_branch1_channel_c_id,
+                :mv_branch2_direction, :mv_branch2_channel_a_id, :mv_branch2_channel_b_id, :mv_branch2_channel_c_id,
                 :lv_primary_voltage, :lv_branch_count, :lv_connection,
                 :lv_zero_seq_current_id, :lv_gap_zero_seq_current_id, :lv_zero_seq_voltage_id,
                 :lv_voltage_a_id, :lv_voltage_b_id, :lv_voltage_c_id,
@@ -4171,50 +4261,62 @@ bool DatabaseManager::saveTransformerConfig(const QVariantMap& config)
     query.bindValue(":transformer_type", config["transformer_type"]);
     query.bindValue(":winding_type", config["winding_type"]);
     query.bindValue(":rated_capacity", config["rated_capacity"]);
-
     query.bindValue(":hv_primary_voltage", config["hv_primary_voltage"]);
     query.bindValue(":hv_branch_count", config["hv_branch_count"]);
     query.bindValue(":hv_connection", config["hv_connection"]);
-
     bindInt(":hv_zero_seq_current_id", config["hv_zero_seq_current_id"].toInt());
     bindInt(":hv_gap_zero_seq_current_id", config["hv_gap_zero_seq_current_id"].toInt());
     bindInt(":hv_zero_seq_voltage_id", config["hv_zero_seq_voltage_id"].toInt());
     bindInt(":hv_voltage_a_id", config["hv_voltage_a_id"].toInt());
     bindInt(":hv_voltage_b_id", config["hv_voltage_b_id"].toInt());
     bindInt(":hv_voltage_c_id", config["hv_voltage_c_id"].toInt());
-
-    query.bindValue(":hv_branch1_direction", config["hv_branch1_direction"].toInt());
+    query.bindValue(":hv_branch1_direction", config["hv_branch1_direction"]);
     bindInt(":hv_branch1_channel_a_id", config["hv_branch1_channel_a_id"].toInt());
     bindInt(":hv_branch1_channel_b_id", config["hv_branch1_channel_b_id"].toInt());
     bindInt(":hv_branch1_channel_c_id", config["hv_branch1_channel_c_id"].toInt());
-
-    query.bindValue(":hv_branch2_direction", config["hv_branch2_direction"].toInt());
+    query.bindValue(":hv_branch2_direction", config["hv_branch2_direction"]);
     bindInt(":hv_branch2_channel_a_id", config["hv_branch2_channel_a_id"].toInt());
     bindInt(":hv_branch2_channel_b_id", config["hv_branch2_channel_b_id"].toInt());
     bindInt(":hv_branch2_channel_c_id", config["hv_branch2_channel_c_id"].toInt());
 
+    // 中压侧
+    query.bindValue(":mv_primary_voltage", config["mv_primary_voltage"]);
+    query.bindValue(":mv_branch_count", config["mv_branch_count"]);
+    query.bindValue(":mv_connection", config["mv_connection"]);
+    bindInt(":mv_zero_seq_current_id", config["mv_zero_seq_current_id"].toInt());
+    bindInt(":mv_gap_zero_seq_current_id", config["mv_gap_zero_seq_current_id"].toInt());
+    bindInt(":mv_zero_seq_voltage_id", config["mv_zero_seq_voltage_id"].toInt());
+    bindInt(":mv_voltage_a_id", config["mv_voltage_a_id"].toInt());
+    bindInt(":mv_voltage_b_id", config["mv_voltage_b_id"].toInt());
+    bindInt(":mv_voltage_c_id", config["mv_voltage_c_id"].toInt());
+    query.bindValue(":mv_branch1_direction", config["mv_branch1_direction"]);
+    bindInt(":mv_branch1_channel_a_id", config["mv_branch1_channel_a_id"].toInt());
+    bindInt(":mv_branch1_channel_b_id", config["mv_branch1_channel_b_id"].toInt());
+    bindInt(":mv_branch1_channel_c_id", config["mv_branch1_channel_c_id"].toInt());
+    query.bindValue(":mv_branch2_direction", config["mv_branch2_direction"]);
+    bindInt(":mv_branch2_channel_a_id", config["mv_branch2_channel_a_id"].toInt());
+    bindInt(":mv_branch2_channel_b_id", config["mv_branch2_channel_b_id"].toInt());
+    bindInt(":mv_branch2_channel_c_id", config["mv_branch2_channel_c_id"].toInt());
+
+    // 低压侧
     query.bindValue(":lv_primary_voltage", config["lv_primary_voltage"]);
     query.bindValue(":lv_branch_count", config["lv_branch_count"]);
     query.bindValue(":lv_connection", config["lv_connection"]);
-
     bindInt(":lv_zero_seq_current_id", config["lv_zero_seq_current_id"].toInt());
     bindInt(":lv_gap_zero_seq_current_id", config["lv_gap_zero_seq_current_id"].toInt());
     bindInt(":lv_zero_seq_voltage_id", config["lv_zero_seq_voltage_id"].toInt());
     bindInt(":lv_voltage_a_id", config["lv_voltage_a_id"].toInt());
     bindInt(":lv_voltage_b_id", config["lv_voltage_b_id"].toInt());
     bindInt(":lv_voltage_c_id", config["lv_voltage_c_id"].toInt());
-
-    query.bindValue(":lv_branch1_direction", config["lv_branch1_direction"].toInt());
+    query.bindValue(":lv_branch1_direction", config["lv_branch1_direction"]);
     bindInt(":lv_branch1_channel_a_id", config["lv_branch1_channel_a_id"].toInt());
     bindInt(":lv_branch1_channel_b_id", config["lv_branch1_channel_b_id"].toInt());
     bindInt(":lv_branch1_channel_c_id", config["lv_branch1_channel_c_id"].toInt());
-
-    query.bindValue(":lv_branch2_direction", config["lv_branch2_direction"].toInt());
+    query.bindValue(":lv_branch2_direction", config["lv_branch2_direction"]);
     bindInt(":lv_branch2_channel_a_id", config["lv_branch2_channel_a_id"].toInt());
     bindInt(":lv_branch2_channel_b_id", config["lv_branch2_channel_b_id"].toInt());
     bindInt(":lv_branch2_channel_c_id", config["lv_branch2_channel_c_id"].toInt());
-
-    query.bindValue(":lv_branch3_direction", config["lv_branch3_direction"].toInt());
+    query.bindValue(":lv_branch3_direction", config["lv_branch3_direction"]);
     bindInt(":lv_branch3_channel_a_id", config["lv_branch3_channel_a_id"].toInt());
     bindInt(":lv_branch3_channel_b_id", config["lv_branch3_channel_b_id"].toInt());
     bindInt(":lv_branch3_channel_c_id", config["lv_branch3_channel_c_id"].toInt());
@@ -4231,7 +4333,6 @@ bool DatabaseManager::saveTransformerConfig(const QVariantMap& config)
     updateName.bindValue(":component_id", config["component_id"]);
     if (!updateName.exec()) {
         qDebug() << "Failed to update primary component name for transformer:" << updateName.lastError().text();
-        // 不返回 false，因为主配置已保存，仅记录日志
     }
 
     return true;
@@ -4269,6 +4370,24 @@ QVariantMap DatabaseManager::loadTransformerConfig(int componentId)
         config["hv_branch2_channel_b_id"] = query.value("hv_branch2_channel_b_id");
         config["hv_branch2_channel_c_id"] = query.value("hv_branch2_channel_c_id");
 
+        config["mv_primary_voltage"] = query.value("mv_primary_voltage");
+        config["mv_branch_count"] = query.value("mv_branch_count");
+        config["mv_connection"] = query.value("mv_connection");
+        config["mv_zero_seq_current_id"] = query.value("mv_zero_seq_current_id");
+        config["mv_gap_zero_seq_current_id"] = query.value("mv_gap_zero_seq_current_id");
+        config["mv_zero_seq_voltage_id"] = query.value("mv_zero_seq_voltage_id");
+        config["mv_voltage_a_id"] = query.value("mv_voltage_a_id");
+        config["mv_voltage_b_id"] = query.value("mv_voltage_b_id");
+        config["mv_voltage_c_id"] = query.value("mv_voltage_c_id");
+        config["mv_branch1_direction"] = query.value("mv_branch1_direction");
+        config["mv_branch1_channel_a_id"] = query.value("mv_branch1_channel_a_id");
+        config["mv_branch1_channel_b_id"] = query.value("mv_branch1_channel_b_id");
+        config["mv_branch1_channel_c_id"] = query.value("mv_branch1_channel_c_id");
+        config["mv_branch2_direction"] = query.value("mv_branch2_direction");
+        config["mv_branch2_channel_a_id"] = query.value("mv_branch2_channel_a_id");
+        config["mv_branch2_channel_b_id"] = query.value("mv_branch2_channel_b_id");
+        config["mv_branch2_channel_c_id"] = query.value("mv_branch2_channel_c_id");
+
         config["lv_primary_voltage"] = query.value("lv_primary_voltage");
         config["lv_branch_count"] = query.value("lv_branch_count");
         config["lv_connection"] = query.value("lv_connection");
@@ -4302,14 +4421,13 @@ bool DatabaseManager::deleteTransformerConfig(int componentId)
     return query.exec();
 }
 
-// ==================== 变压器保护 CRUD ====================
+// 变压器保护相关函数（保持不变）
 bool DatabaseManager::saveTransformerProtection(int componentId, const QVariantMap& config)
 {
     QSqlQuery query(m_database);
     query.prepare("SELECT id FROM TransformerProtectionTable WHERE component_id = ?");
     query.addBindValue(componentId);
     if (query.exec() && query.next()) {
-        // 更新
         query.prepare(R"(
             UPDATE TransformerProtectionTable SET
                 diff_longitudinal = :diff_longitudinal,
@@ -4323,7 +4441,6 @@ bool DatabaseManager::saveTransformerProtection(int componentId, const QVariantM
             WHERE component_id = :component_id
         )");
     } else {
-        // 插入
         query.prepare(R"(
             INSERT INTO TransformerProtectionTable (
                 component_id, diff_longitudinal, diff_longitudinal_enabled,
@@ -4347,7 +4464,6 @@ bool DatabaseManager::saveTransformerProtection(int componentId, const QVariantM
     query.bindValue(":zero_seq_diff_enabled", config["zero_seq_diff_enabled"]);
     query.bindValue(":over_excitation", config["over_excitation"]);
     query.bindValue(":over_excitation_enabled", config["over_excitation_enabled"]);
-
     if (!query.exec()) {
         qDebug() << "saveTransformerProtection failed:" << query.lastError().text();
         return false;
@@ -4371,7 +4487,6 @@ QVariantMap DatabaseManager::loadTransformerProtection(int componentId)
         config["over_excitation"] = query.value("over_excitation");
         config["over_excitation_enabled"] = query.value("over_excitation_enabled");
     } else {
-        // 默认值
         config["diff_longitudinal"] = 0.5;
         config["diff_longitudinal_enabled"] = 1;
         config["diff_side"] = 1.2;
@@ -4413,7 +4528,6 @@ QList<QVariantMap> DatabaseManager::getAllTransformerProtections()
     return list;
 }
 
-// ==================== 变压器判据同步 ====================
 bool DatabaseManager::syncTransformerJudgmentConfigs(const QString &stationName, const QString &recDevId)
 {
     if (!m_database.transaction()) {
@@ -4421,7 +4535,6 @@ bool DatabaseManager::syncTransformerJudgmentConfigs(const QString &stationName,
         return false;
     }
 
-    // 删除旧记录
     QSqlQuery delQuery(m_database);
     delQuery.prepare("DELETE FROM JudgmentTypeDefinitionTable WHERE source_table = :source_table "
                      "AND station_name = :station_name AND rec_dev_id = :rec_dev_id");
@@ -4434,7 +4547,6 @@ bool DatabaseManager::syncTransformerJudgmentConfigs(const QString &stationName,
         return false;
     }
 
-    // 查询所有变压器数据（配置 + 保护表）
     QSqlQuery query(m_database);
     QString sql = R"(
         SELECT
@@ -4444,6 +4556,11 @@ bool DatabaseManager::syncTransformerJudgmentConfigs(const QString &stationName,
             t.hv_voltage_a_id, t.hv_voltage_b_id, t.hv_voltage_c_id,
             t.hv_branch1_direction, t.hv_branch1_channel_a_id, t.hv_branch1_channel_b_id, t.hv_branch1_channel_c_id,
             t.hv_branch2_direction, t.hv_branch2_channel_a_id, t.hv_branch2_channel_b_id, t.hv_branch2_channel_c_id,
+            t.mv_primary_voltage, t.mv_branch_count, t.mv_connection,
+            t.mv_zero_seq_current_id, t.mv_gap_zero_seq_current_id, t.mv_zero_seq_voltage_id,
+            t.mv_voltage_a_id, t.mv_voltage_b_id, t.mv_voltage_c_id,
+            t.mv_branch1_direction, t.mv_branch1_channel_a_id, t.mv_branch1_channel_b_id, t.mv_branch1_channel_c_id,
+            t.mv_branch2_direction, t.mv_branch2_channel_a_id, t.mv_branch2_channel_b_id, t.mv_branch2_channel_c_id,
             t.lv_primary_voltage, t.lv_branch_count, t.lv_connection,
             t.lv_zero_seq_current_id, t.lv_gap_zero_seq_current_id, t.lv_zero_seq_voltage_id,
             t.lv_voltage_a_id, t.lv_voltage_b_id, t.lv_voltage_c_id,
@@ -4463,7 +4580,6 @@ bool DatabaseManager::syncTransformerJudgmentConfigs(const QString &stationName,
         return false;
     }
 
-    // 判据映射
     struct TransformerJudgmentMapping {
         QString judgmentField;
         int strategyId;
@@ -4478,18 +4594,18 @@ bool DatabaseManager::syncTransformerJudgmentConfigs(const QString &stationName,
         {"over_excitation_enabled", 503, "变压器过励磁保护", "{\"Limit\": %1}", "over_excitation"}
     };
 
-    // 构建 channel_fields JSON
     auto buildChannelFields = [&](const QSqlQuery &row) -> QString {
-        QJsonObject hvVoltage, hvCurrent;
-        QJsonObject lvVoltage, lvCurrent;
+        QJsonObject hvVoltage, hvCurrent, hvZero;
+        QJsonObject mvVoltage, mvCurrent, mvZero;
+        QJsonObject lvVoltage, lvCurrent, lvZero;
 
         // 高压侧电压
-        int hvVoltageA = row.value("hv_voltage_a_id").toInt();
-        int hvVoltageB = row.value("hv_voltage_b_id").toInt();
-        int hvVoltageC = row.value("hv_voltage_c_id").toInt();
-        if (hvVoltageA > 0) hvVoltage["phase_A"] = hvVoltageA;
-        if (hvVoltageB > 0) hvVoltage["phase_B"] = hvVoltageB;
-        if (hvVoltageC > 0) hvVoltage["phase_C"] = hvVoltageC;
+        int hvA = row.value("hv_voltage_a_id").toInt();
+        int hvB = row.value("hv_voltage_b_id").toInt();
+        int hvC = row.value("hv_voltage_c_id").toInt();
+        if (hvA > 0) hvVoltage["phase_A"] = hvA;
+        if (hvB > 0) hvVoltage["phase_B"] = hvB;
+        if (hvC > 0) hvVoltage["phase_C"] = hvC;
 
         // 高压侧电流分支
         int hvBranchCount = row.value("hv_branch_count").toInt();
@@ -4506,13 +4622,52 @@ bool DatabaseManager::syncTransformerJudgmentConfigs(const QString &stationName,
             hvCurrent[QString("branch%1").arg(i)] = branch;
         }
 
+        // 高压侧零序
+        int hvZeroCurr = row.value("hv_zero_seq_current_id").toInt();
+        int hvGapCurr = row.value("hv_gap_zero_seq_current_id").toInt();
+        int hvZeroVolt = row.value("hv_zero_seq_voltage_id").toInt();
+        if (hvZeroCurr > 0) hvZero["zero_seq_current"] = hvZeroCurr;
+        if (hvGapCurr > 0) hvZero["gap_zero_seq_current"] = hvGapCurr;
+        if (hvZeroVolt > 0) hvZero["zero_seq_voltage"] = hvZeroVolt;
+
+        // 中压侧电压
+        int mvA = row.value("mv_voltage_a_id").toInt();
+        int mvB = row.value("mv_voltage_b_id").toInt();
+        int mvC = row.value("mv_voltage_c_id").toInt();
+        if (mvA > 0) mvVoltage["phase_A"] = mvA;
+        if (mvB > 0) mvVoltage["phase_B"] = mvB;
+        if (mvC > 0) mvVoltage["phase_C"] = mvC;
+
+        // 中压侧电流分支
+        int mvBranchCount = row.value("mv_branch_count").toInt();
+        for (int i = 1; i <= mvBranchCount; ++i) {
+            QJsonObject branch;
+            int dir = row.value(QString("mv_branch%1_direction").arg(i)).toInt();
+            int a = row.value(QString("mv_branch%1_channel_a_id").arg(i)).toInt();
+            int b = row.value(QString("mv_branch%1_channel_b_id").arg(i)).toInt();
+            int c = row.value(QString("mv_branch%1_channel_c_id").arg(i)).toInt();
+            branch["direction"] = dir;
+            if (a > 0) branch["phase_A"] = a;
+            if (b > 0) branch["phase_B"] = b;
+            if (c > 0) branch["phase_C"] = c;
+            mvCurrent[QString("branch%1").arg(i)] = branch;
+        }
+
+        // 中压侧零序
+        int mvZeroCurr = row.value("mv_zero_seq_current_id").toInt();
+        int mvGapCurr = row.value("mv_gap_zero_seq_current_id").toInt();
+        int mvZeroVolt = row.value("mv_zero_seq_voltage_id").toInt();
+        if (mvZeroCurr > 0) mvZero["zero_seq_current"] = mvZeroCurr;
+        if (mvGapCurr > 0) mvZero["gap_zero_seq_current"] = mvGapCurr;
+        if (mvZeroVolt > 0) mvZero["zero_seq_voltage"] = mvZeroVolt;
+
         // 低压侧电压
-        int lvVoltageA = row.value("lv_voltage_a_id").toInt();
-        int lvVoltageB = row.value("lv_voltage_b_id").toInt();
-        int lvVoltageC = row.value("lv_voltage_c_id").toInt();
-        if (lvVoltageA > 0) lvVoltage["phase_A"] = lvVoltageA;
-        if (lvVoltageB > 0) lvVoltage["phase_B"] = lvVoltageB;
-        if (lvVoltageC > 0) lvVoltage["phase_C"] = lvVoltageC;
+        int lvA = row.value("lv_voltage_a_id").toInt();
+        int lvB = row.value("lv_voltage_b_id").toInt();
+        int lvC = row.value("lv_voltage_c_id").toInt();
+        if (lvA > 0) lvVoltage["phase_A"] = lvA;
+        if (lvB > 0) lvVoltage["phase_B"] = lvB;
+        if (lvC > 0) lvVoltage["phase_C"] = lvC;
 
         // 低压侧电流分支
         int lvBranchCount = row.value("lv_branch_count").toInt();
@@ -4529,27 +4684,23 @@ bool DatabaseManager::syncTransformerJudgmentConfigs(const QString &stationName,
             lvCurrent[QString("branch%1").arg(i)] = branch;
         }
 
-        // 零序通道
-        QJsonObject hvZero, lvZero;
-        int hvZeroSeqCurr = row.value("hv_zero_seq_current_id").toInt();
-        int hvGapZeroSeqCurr = row.value("hv_gap_zero_seq_current_id").toInt();
-        int hvZeroSeqVolt = row.value("hv_zero_seq_voltage_id").toInt();
-        int lvZeroSeqCurr = row.value("lv_zero_seq_current_id").toInt();
-        int lvGapZeroSeqCurr = row.value("lv_gap_zero_seq_current_id").toInt();
-        int lvZeroSeqVolt = row.value("lv_zero_seq_voltage_id").toInt();
-        if (hvZeroSeqCurr > 0) hvZero["zero_seq_current"] = hvZeroSeqCurr;
-        if (hvGapZeroSeqCurr > 0) hvZero["gap_zero_seq_current"] = hvGapZeroSeqCurr;
-        if (hvZeroSeqVolt > 0) hvZero["zero_seq_voltage"] = hvZeroSeqVolt;
-        if (lvZeroSeqCurr > 0) lvZero["zero_seq_current"] = lvZeroSeqCurr;
-        if (lvGapZeroSeqCurr > 0) lvZero["gap_zero_seq_current"] = lvGapZeroSeqCurr;
-        if (lvZeroSeqVolt > 0) lvZero["zero_seq_voltage"] = lvZeroSeqVolt;
+        // 低压侧零序
+        int lvZeroCurr = row.value("lv_zero_seq_current_id").toInt();
+        int lvGapCurr = row.value("lv_gap_zero_seq_current_id").toInt();
+        int lvZeroVolt = row.value("lv_zero_seq_voltage_id").toInt();
+        if (lvZeroCurr > 0) lvZero["zero_seq_current"] = lvZeroCurr;
+        if (lvGapCurr > 0) lvZero["gap_zero_seq_current"] = lvGapCurr;
+        if (lvZeroVolt > 0) lvZero["zero_seq_voltage"] = lvZeroVolt;
 
         QJsonObject root;
         if (!hvVoltage.isEmpty()) root["hv_voltage"] = hvVoltage;
         if (!hvCurrent.isEmpty()) root["hv_current"] = hvCurrent;
+        if (!hvZero.isEmpty()) root["hv_zero"] = hvZero;
+        if (!mvVoltage.isEmpty()) root["mv_voltage"] = mvVoltage;
+        if (!mvCurrent.isEmpty()) root["mv_current"] = mvCurrent;
+        if (!mvZero.isEmpty()) root["mv_zero"] = mvZero;
         if (!lvVoltage.isEmpty()) root["lv_voltage"] = lvVoltage;
         if (!lvCurrent.isEmpty()) root["lv_current"] = lvCurrent;
-        if (!hvZero.isEmpty()) root["hv_zero"] = hvZero;
         if (!lvZero.isEmpty()) root["lv_zero"] = lvZero;
 
         return QJsonDocument(root).toJson(QJsonDocument::Compact);
@@ -4564,14 +4715,11 @@ bool DatabaseManager::syncTransformerJudgmentConfigs(const QString &stationName,
 
     while (query.next()) {
         QString channelFields = buildChannelFields(query);
-
         for (const auto &map : mappings) {
             bool enabled = query.value(map.judgmentField).toInt() == 1;
             if (!enabled) continue;
-
             double value = query.value(map.paramField).toDouble();
             QString paramJson = map.paramTemplate.arg(value, 0, 'f', 6);
-
             insertQuery.bindValue(":source_table", "TransformerProtectionTable");
             insertQuery.bindValue(":judgment_field", map.judgmentField);
             insertQuery.bindValue(":station_name", stationName);
@@ -4580,7 +4728,6 @@ bool DatabaseManager::syncTransformerJudgmentConfigs(const QString &stationName,
             insertQuery.bindValue(":strategy_name", map.strategyName);
             insertQuery.bindValue(":parameter_fields", paramJson);
             insertQuery.bindValue(":channel_fields", channelFields);
-
             if (!insertQuery.exec()) {
                 qDebug() << "Failed to insert transformer judgment:" << insertQuery.lastError().text();
                 m_database.rollback();

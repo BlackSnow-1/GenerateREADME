@@ -8,9 +8,9 @@
 #include <QDoubleSpinBox>
 #include <QSpinBox>
 #include <QGroupBox>
-#include <QStackedWidget>
 #include <QScrollArea>
 #include <QMessageBox>
+#include <QTimer>
 #include "../Database/databasemanager.h"
 
 class TransformerConfigDialog : public QDialog
@@ -25,7 +25,9 @@ public:
 private slots:
     void accept() override;
     void onTypeChanged(const QString &type);
+    void onWindingTypeChanged(const QString &type);
     void onHvBranchCountChanged(int count);
+    void onMvBranchCountChanged(int count);
     void onLvBranchCountChanged(int count);
 
 private:
@@ -33,6 +35,7 @@ private:
     void loadCurrentChannelComboBoxes();
     void loadVoltageChannelComboBoxes();
     void createHvBranchGroups(int count);
+    void createMvBranchGroups(int count);
     void createLvBranchGroups(int count);
     void updateVisibilityBasedOnType();
 
@@ -52,10 +55,44 @@ private:
     QComboBox *m_hvVoltageACombo;
     QComboBox *m_hvVoltageBCombo;
     QComboBox *m_hvVoltageCCombo;
-
     QWidget *m_hvBranchGroupWidget;
     QVBoxLayout *m_hvBranchLayout;
-    QList<QWidget*> m_hvBranchGroups; // 每个分支的控件组
+    struct BranchControls {
+        QComboBox *directionCombo;
+        QComboBox *channelACombo;
+        QComboBox *channelBCombo;
+        QComboBox *channelCCombo;
+    };
+    QList<BranchControls> m_hvBranches;
+    QList<QWidget*> m_hvBranchGroups;
+
+    // 中压侧
+    QGroupBox *m_mvGroup;  // 新增：中压侧分组容器
+    QDoubleSpinBox *m_mvPrimaryVoltageSpin;
+    QSpinBox *m_mvBranchCountSpin;
+    QComboBox *m_mvConnectionCombo;
+    QComboBox *m_mvZeroSeqCurrentCombo;
+    QComboBox *m_mvGapZeroSeqCurrentCombo;
+    QComboBox *m_mvZeroSeqVoltageCombo;
+    QComboBox *m_mvVoltageACombo;
+    QComboBox *m_mvVoltageBCombo;
+    QComboBox *m_mvVoltageCCombo;
+    QWidget *m_mvBranchGroupWidget;
+    QVBoxLayout *m_mvBranchLayout;
+    QList<BranchControls> m_mvBranches;
+    QList<QWidget*> m_mvBranchGroups;
+    QLabel *m_mvZeroSeqCurrentLabel;
+    QLabel *m_mvGapZeroSeqCurrentLabel;
+    QLabel *m_mvZeroSeqVoltageLabel;
+    // 高压侧标签
+    QLabel *m_hvZeroSeqCurrentLabel;
+    QLabel *m_hvGapZeroSeqCurrentLabel;
+    QLabel *m_hvZeroSeqVoltageLabel;
+
+    // 低压侧标签
+    QLabel *m_lvZeroSeqCurrentLabel;
+    QLabel *m_lvGapZeroSeqCurrentLabel;
+    QLabel *m_lvZeroSeqVoltageLabel;
 
     // 低压侧
     QDoubleSpinBox *m_lvPrimaryVoltageSpin;
@@ -67,20 +104,10 @@ private:
     QComboBox *m_lvVoltageACombo;
     QComboBox *m_lvVoltageBCombo;
     QComboBox *m_lvVoltageCCombo;
-
     QWidget *m_lvBranchGroupWidget;
     QVBoxLayout *m_lvBranchLayout;
-    QList<QWidget*> m_lvBranchGroups;
-
-    // 存储分支控件的结构
-    struct BranchControls {
-        QComboBox *directionCombo;
-        QComboBox *channelACombo;
-        QComboBox *channelBCombo;
-        QComboBox *channelCCombo;
-    };
-    QList<BranchControls> m_hvBranches;
     QList<BranchControls> m_lvBranches;
+    QList<QWidget*> m_lvBranchGroups;
 
     int m_componentId = -1;
     int m_configId = -1;
