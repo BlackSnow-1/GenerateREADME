@@ -167,6 +167,7 @@ bool DatabaseManager::createJudgmentTypeDefinitionTable()
             judgment_field TEXT NOT NULL,
             station_name TEXT DEFAULT '',
             rec_dev_id TEXT DEFAULT '',
+            component_id INTEGER,
             strategy_id INTEGER NOT NULL,
             strategy_name TEXT NOT NULL,
             parameter_fields TEXT NOT NULL,
@@ -181,6 +182,26 @@ bool DatabaseManager::createJudgmentTypeDefinitionTable()
         qDebug() << "Failed to create JudgmentTypeDefinitionTable:" << query.lastError().text();
         return false;
     }
+
+    // 如果表已存在但没有 component_id 列，则添加
+    QSqlQuery pragma(m_database);
+    bool hasComponentId = false;
+    if (pragma.exec("PRAGMA table_info(JudgmentTypeDefinitionTable)")) {
+        while (pragma.next()) {
+            if (pragma.value(1).toString() == "component_id") {
+                hasComponentId = true;
+                break;
+            }
+        }
+    }
+    if (!hasComponentId) {
+        qDebug() << "Adding component_id column to JudgmentTypeDefinitionTable";
+        if (!query.exec("ALTER TABLE JudgmentTypeDefinitionTable ADD COLUMN component_id INTEGER")) {
+            qDebug() << "Failed to add component_id column:" << query.lastError().text();
+            // 不返回 false，因为可能列已存在但 PRAGMA 检测失败
+        }
+    }
+
     return true;
 }
 bool DatabaseManager::createSystemParameterConfigTable()
@@ -1811,9 +1832,9 @@ bool DatabaseManager::syncJudgmentConfigs(const QString& sourceTable,
 
     QSqlQuery insertQuery(m_database);
     insertQuery.prepare("INSERT INTO JudgmentTypeDefinitionTable "
-                        "(source_table, judgment_field, station_name, rec_dev_id, "
+                        "(source_table, judgment_field, station_name, rec_dev_id, component_id, "
                         "strategy_id, strategy_name, parameter_fields, channel_fields) "
-                        "VALUES (:source_table, :judgment_field, :station_name, :rec_dev_id, "
+                        "VALUES (:source_table, :judgment_field, :station_name, :rec_dev_id, :component_id, "
                         ":strategy_id, :strategy_name, :parameter_fields, :channel_fields)");
 
     for (const auto& map : mappings) {
@@ -1854,6 +1875,8 @@ bool DatabaseManager::syncJudgmentConfigs(const QString& sourceTable,
             double paramValue = query.value(map.parameterField).toDouble();
             QString paramJson = map.parameterTemplate.arg(paramValue, 0, 'f', 6);
 
+            int componentId = query.value("channel_id").toInt();  // 通道自身ID作为component_id
+
             // 构建 channel_fields JSON
             QJsonObject channelObj;
             if (map.channelType == "digital") {
@@ -1880,6 +1903,7 @@ bool DatabaseManager::syncJudgmentConfigs(const QString& sourceTable,
             insertQuery.bindValue(":judgment_field", map.judgmentField);
             insertQuery.bindValue(":station_name", stationName);
             insertQuery.bindValue(":rec_dev_id", recDevId);
+            insertQuery.bindValue(":component_id", componentId);
             insertQuery.bindValue(":strategy_id", map.strategyId);
             insertQuery.bindValue(":strategy_name", map.strategyName);
             insertQuery.bindValue(":parameter_fields", paramJson);
@@ -1901,7 +1925,6 @@ bool DatabaseManager::syncJudgmentConfigs(const QString& sourceTable,
     qDebug() << "Judgment configs synchronized for source table:" << sourceTable;
     return true;
 }
-
 bool DatabaseManager::createPrimaryComponentTable()
 {
     QSqlQuery query(m_database);
@@ -2326,7 +2349,7 @@ bool DatabaseManager::syncBusJudgmentConfigs(const QString &stationName, const Q
         return false;
     }
 
-    // 1. 删除旧的母线判据记录（仅针对传入的 stationName / recDevId）
+    // 1. 删除旧的母线判据记录
     QSqlQuery delQuery(m_database);
     delQuery.prepare("DELETE FROM JudgmentTypeDefinitionTable WHERE source_table = :source_table "
                      "AND station_name = :station_name AND rec_dev_id = :rec_dev_id");
@@ -2366,12 +2389,12 @@ bool DatabaseManager::syncBusJudgmentConfigs(const QString &stationName, const Q
         return false;
     }
 
-    // 3. 预定义判据映射
+    // 判据映射
     struct BusJudgmentMapping {
         QString judgmentField;
         int strategyId;
         QString strategyName;
-        QString paramTemplate; // 如 "{\"UpperLimit\": %1}"
+        QString paramTemplate;
         QString paramField;
     };
     QList<BusJudgmentMapping> mappings = {
@@ -2404,12 +2427,13 @@ bool DatabaseManager::syncBusJudgmentConfigs(const QString &stationName, const Q
     // 4. 遍历每条母线，插入判据记录
     QSqlQuery insertQuery(m_database);
     insertQuery.prepare("INSERT INTO JudgmentTypeDefinitionTable "
-                        "(source_table, judgment_field, station_name, rec_dev_id, "
+                        "(source_table, judgment_field, station_name, rec_dev_id, component_id, "
                         "strategy_id, strategy_name, parameter_fields, channel_fields) "
-                        "VALUES (:source_table, :judgment_field, :station_name, :rec_dev_id, "
+                        "VALUES (:source_table, :judgment_field, :station_name, :rec_dev_id, :component_id, "
                         ":strategy_id, :strategy_name, :parameter_fields, :channel_fields)");
 
     while (query.next()) {
+        int componentId = query.value("component_id").toInt();
         QString channelFields = buildChannelFields(query);
 
         for (const auto &map : mappings) {
@@ -2423,6 +2447,7 @@ bool DatabaseManager::syncBusJudgmentConfigs(const QString &stationName, const Q
             insertQuery.bindValue(":judgment_field", map.judgmentField);
             insertQuery.bindValue(":station_name", stationName);
             insertQuery.bindValue(":rec_dev_id", recDevId);
+            insertQuery.bindValue(":component_id", componentId);
             insertQuery.bindValue(":strategy_id", map.strategyId);
             insertQuery.bindValue(":strategy_name", map.strategyName);
             insertQuery.bindValue(":parameter_fields", paramJson);
@@ -2444,7 +2469,6 @@ bool DatabaseManager::syncBusJudgmentConfigs(const QString &stationName, const Q
     qDebug() << "Bus judgment configs synchronized successfully";
     return true;
 }
-// databasemanager.cpp
 
 bool DatabaseManager::createLineConfigTable()
 {
@@ -2790,11 +2814,10 @@ bool DatabaseManager::syncLineJudgmentConfigs(const QString &stationName, const 
         {"zero_sudden_enabled", 102, "零序电流突变", "{\"CurrentPositiveIncrement\": %1}", "zero_sudden_change"}
     };
 
-    // 辅助函数：构建 channel_fields JSON（包含两个分支）
+    // 辅助函数：构建 channel_fields JSON
     auto buildChannelFields = [&](const QSqlQuery &row) -> QString {
         QJsonObject currentChannels;
 
-        // 辅助添加分支
         auto addBranch = [&](const QString &branchKey, int iaId, int ibId, int icId, int i0Id) {
             QJsonObject branch;
             if (iaId > 0) branch["phase_A"] = iaId;
@@ -2825,12 +2848,13 @@ bool DatabaseManager::syncLineJudgmentConfigs(const QString &stationName, const 
     // 3. 遍历每条线路，插入判据记录
     QSqlQuery insertQuery(m_database);
     insertQuery.prepare("INSERT INTO JudgmentTypeDefinitionTable "
-                        "(source_table, judgment_field, station_name, rec_dev_id, "
+                        "(source_table, judgment_field, station_name, rec_dev_id, component_id, "
                         "strategy_id, strategy_name, parameter_fields, channel_fields) "
-                        "VALUES (:source_table, :judgment_field, :station_name, :rec_dev_id, "
+                        "VALUES (:source_table, :judgment_field, :station_name, :rec_dev_id, :component_id, "
                         ":strategy_id, :strategy_name, :parameter_fields, :channel_fields)");
 
     while (query.next()) {
+        int componentId = query.value("component_id").toInt();
         QString channelFields = buildChannelFields(query);
 
         for (const auto &map : mappings) {
@@ -2844,6 +2868,7 @@ bool DatabaseManager::syncLineJudgmentConfigs(const QString &stationName, const 
             insertQuery.bindValue(":judgment_field", map.judgmentField);
             insertQuery.bindValue(":station_name", stationName);
             insertQuery.bindValue(":rec_dev_id", recDevId);
+            insertQuery.bindValue(":component_id", componentId);
             insertQuery.bindValue(":strategy_id", map.strategyId);
             insertQuery.bindValue(":strategy_name", map.strategyName);
             insertQuery.bindValue(":parameter_fields", paramJson);
@@ -3299,6 +3324,7 @@ QList<QVariantMap> DatabaseManager::getAllGeneratorProtections()
     }
     return list;
 }
+
 bool DatabaseManager::syncGeneratorJudgmentConfigs(const QString &stationName, const QString &recDevId)
 {
     if (!m_database.transaction()) {
@@ -3319,7 +3345,7 @@ bool DatabaseManager::syncGeneratorJudgmentConfigs(const QString &stationName, c
         return false;
     }
 
-    // 查询所有发电机数据（包括配置表中的通道信息）
+    // 查询所有发电机数据
     QSqlQuery query(m_database);
     QString sql = R"(
         SELECT
@@ -3411,12 +3437,13 @@ bool DatabaseManager::syncGeneratorJudgmentConfigs(const QString &stationName, c
 
     QSqlQuery insertQuery(m_database);
     insertQuery.prepare("INSERT INTO JudgmentTypeDefinitionTable "
-                        "(source_table, judgment_field, station_name, rec_dev_id, "
+                        "(source_table, judgment_field, station_name, rec_dev_id, component_id, "
                         "strategy_id, strategy_name, parameter_fields, channel_fields) "
-                        "VALUES (:source_table, :judgment_field, :station_name, :rec_dev_id, "
+                        "VALUES (:source_table, :judgment_field, :station_name, :rec_dev_id, :component_id, "
                         ":strategy_id, :strategy_name, :parameter_fields, :channel_fields)");
 
     while (query.next()) {
+        int componentId = query.value("component_id").toInt();
         QString channelFields = buildChannelFields(query);
 
         for (const auto &map : mappings) {
@@ -3424,7 +3451,7 @@ bool DatabaseManager::syncGeneratorJudgmentConfigs(const QString &stationName, c
             if (!enabled) continue;
 
             QString paramJson;
-            if (map.paramField.contains(",")) { // 频率有两个参数
+            if (map.paramField.contains(",")) {
                 QStringList fields = map.paramField.split(",");
                 double high = query.value(fields[0].trimmed()).toDouble();
                 double low = query.value(fields[1].trimmed()).toDouble();
@@ -3438,6 +3465,7 @@ bool DatabaseManager::syncGeneratorJudgmentConfigs(const QString &stationName, c
             insertQuery.bindValue(":judgment_field", map.judgmentField);
             insertQuery.bindValue(":station_name", stationName);
             insertQuery.bindValue(":rec_dev_id", recDevId);
+            insertQuery.bindValue(":component_id", componentId);
             insertQuery.bindValue(":strategy_id", map.strategyId);
             insertQuery.bindValue(":strategy_name", map.strategyName);
             insertQuery.bindValue(":parameter_fields", paramJson);
@@ -3459,6 +3487,7 @@ bool DatabaseManager::syncGeneratorJudgmentConfigs(const QString &stationName, c
     qDebug() << "Generator judgment configs synchronized successfully";
     return true;
 }
+
 bool DatabaseManager::createExciterConfigTable()
 {
     QSqlQuery query(m_database);
@@ -3813,7 +3842,7 @@ bool DatabaseManager::syncExciterJudgmentConfigs(const QString &stationName, con
         return false;
     }
 
-    // 查询所有励磁机数据（配置 + 保护表）
+    // 查询所有励磁机数据
     QSqlQuery query(m_database);
     QString sql = R"(
         SELECT
@@ -3859,7 +3888,7 @@ bool DatabaseManager::syncExciterJudgmentConfigs(const QString &stationName, con
         QString strategyName;
         QString paramTemplate;
         QString paramField;
-        bool useTwoParams;  // 频率判据需要两个参数
+        bool useTwoParams;
     };
     QList<ExciterJudgmentMapping> mappings = {
         {"over_current_enabled", 300, "励磁机过流保护", "{\"Limit\": %1}", "over_current", false},
@@ -3887,7 +3916,7 @@ bool DatabaseManager::syncExciterJudgmentConfigs(const QString &stationName, con
         addVoltage("terminal_B", row.value("channel_terminal_voltage_b").toInt());
         addVoltage("terminal_C", row.value("channel_terminal_voltage_c").toInt());
 
-        // 机端电流（带方向）
+        // 机端电流
         QJsonObject terminalCurrent;
         terminalCurrent["direction"] = row.value("terminal_current_direction").toInt();
         if (row.value("channel_terminal_current_a").toInt() > 0) terminalCurrent["phase_A"] = row.value("channel_terminal_current_a").toInt();
@@ -3895,7 +3924,7 @@ bool DatabaseManager::syncExciterJudgmentConfigs(const QString &stationName, con
         if (row.value("channel_terminal_current_c").toInt() > 0) terminalCurrent["phase_C"] = row.value("channel_terminal_current_c").toInt();
         if (!terminalCurrent.isEmpty()) currentChannels["terminal"] = terminalCurrent;
 
-        // 中性点电流（带方向）
+        // 中性点电流
         QJsonObject neutralCurrent;
         neutralCurrent["direction"] = row.value("neutral_current_direction").toInt();
         if (row.value("channel_neutral_current_a").toInt() > 0) neutralCurrent["phase_A"] = row.value("channel_neutral_current_a").toInt();
@@ -3911,12 +3940,13 @@ bool DatabaseManager::syncExciterJudgmentConfigs(const QString &stationName, con
 
     QSqlQuery insertQuery(m_database);
     insertQuery.prepare("INSERT INTO JudgmentTypeDefinitionTable "
-                        "(source_table, judgment_field, station_name, rec_dev_id, "
+                        "(source_table, judgment_field, station_name, rec_dev_id, component_id, "
                         "strategy_id, strategy_name, parameter_fields, channel_fields) "
-                        "VALUES (:source_table, :judgment_field, :station_name, :rec_dev_id, "
+                        "VALUES (:source_table, :judgment_field, :station_name, :rec_dev_id, :component_id, "
                         ":strategy_id, :strategy_name, :parameter_fields, :channel_fields)");
 
     while (query.next()) {
+        int componentId = query.value("component_id").toInt();
         QString channelFields = buildChannelFields(query);
 
         for (const auto &map : mappings) {
@@ -3937,6 +3967,7 @@ bool DatabaseManager::syncExciterJudgmentConfigs(const QString &stationName, con
             insertQuery.bindValue(":judgment_field", map.judgmentField);
             insertQuery.bindValue(":station_name", stationName);
             insertQuery.bindValue(":rec_dev_id", recDevId);
+            insertQuery.bindValue(":component_id", componentId);
             insertQuery.bindValue(":strategy_id", map.strategyId);
             insertQuery.bindValue(":strategy_name", map.strategyName);
             insertQuery.bindValue(":parameter_fields", paramJson);
@@ -3958,6 +3989,7 @@ bool DatabaseManager::syncExciterJudgmentConfigs(const QString &stationName, con
     qDebug() << "Exciter judgment configs synchronized successfully";
     return true;
 }
+
 // ==================== 变压器（三卷变）相关 ====================
 bool DatabaseManager::createTransformerConfigTable()
 {
@@ -4708,12 +4740,13 @@ bool DatabaseManager::syncTransformerJudgmentConfigs(const QString &stationName,
 
     QSqlQuery insertQuery(m_database);
     insertQuery.prepare("INSERT INTO JudgmentTypeDefinitionTable "
-                        "(source_table, judgment_field, station_name, rec_dev_id, "
+                        "(source_table, judgment_field, station_name, rec_dev_id, component_id, "
                         "strategy_id, strategy_name, parameter_fields, channel_fields) "
-                        "VALUES (:source_table, :judgment_field, :station_name, :rec_dev_id, "
+                        "VALUES (:source_table, :judgment_field, :station_name, :rec_dev_id, :component_id, "
                         ":strategy_id, :strategy_name, :parameter_fields, :channel_fields)");
 
     while (query.next()) {
+        int componentId = query.value("component_id").toInt();
         QString channelFields = buildChannelFields(query);
         for (const auto &map : mappings) {
             bool enabled = query.value(map.judgmentField).toInt() == 1;
@@ -4724,6 +4757,7 @@ bool DatabaseManager::syncTransformerJudgmentConfigs(const QString &stationName,
             insertQuery.bindValue(":judgment_field", map.judgmentField);
             insertQuery.bindValue(":station_name", stationName);
             insertQuery.bindValue(":rec_dev_id", recDevId);
+            insertQuery.bindValue(":component_id", componentId);
             insertQuery.bindValue(":strategy_id", map.strategyId);
             insertQuery.bindValue(":strategy_name", map.strategyName);
             insertQuery.bindValue(":parameter_fields", paramJson);
