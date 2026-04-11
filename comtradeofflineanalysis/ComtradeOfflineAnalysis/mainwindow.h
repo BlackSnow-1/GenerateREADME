@@ -4,9 +4,8 @@
 #include <QMainWindow>
 #include "globaldefinition.h"
 #include "DrawDefinition.h"
-//#include "readcomtrade.h"
 #include <QList>
-#include<QMdiSubWindow>
+#include <QMdiSubWindow>
 #include <QMap>
 #include <QFile>
 #include <QThread>
@@ -24,18 +23,14 @@
 #define     _err_baddatatype    8
 #define     _err_badbinary      9
 #define     _err_exit           10
+
 using namespace std;
+
 struct errunit{
     int rt;
     string errstr;
-    errunit():rt(0),errstr("successed")
-    {
-
-    }
-    errunit(int rt1,string str):rt(rt1),errstr(str)
-    {
-
-    }
+    errunit():rt(0),errstr("successed") {}
+    errunit(int rt1,string str):rt(rt1),errstr(str) {}
 };
 
 class ReadFileThread:public QThread
@@ -48,7 +43,6 @@ public:
     ComtradeData *m_pInfo;
     QString m_strPath;
 private:
-//    struct errunit ReadCFG(ComtradeData *pComtradeData,const QString &path);
     struct errunit ReadDatANSI(ComtradeData *pComtradeData,const QString &path);
     struct errunit ReadDatBinary(ComtradeData *pComtradeData,const QString &path);
     struct errunit ReadDat(ComtradeData *pComtradeData,const QString &datapath);
@@ -57,10 +51,7 @@ public slots:
     void slotStopRead();
 signals:
     void progress(int);
-
 };
-
-
 
 namespace Ui {
 class MainWindow;
@@ -75,33 +66,22 @@ public:
     ~MainWindow();
     void keyPressEvent(QKeyEvent *e);
     void closeEvent(QCloseEvent *e);
-    
-    int SetMdiArea(QString &strFileName);//0failed  1 open exist  2 new
-
+    int SetMdiArea(QString &strFileName); // 0失败 1已存在 2新建
 
 private:
     Ui::MainWindow *ui;
     QStringList m_LastOpenList;
-    
-    // 添加标签页控件
     QTabWidget *m_tabWidget;
-    QMdiArea *m_waveMdiArea;    // 波形显示区域
-    ConfigMainWindow *m_configWindow;  // 配置窗口
-    
+    QMdiArea *m_waveMdiArea;
+    ConfigMainWindow *m_configWindow;
+    QMdiSubWindow *m_configSubWindow;
 
-
-    // 配置相关的成员变量
-
-    QMdiSubWindow *m_configSubWindow = nullptr; // MDI子窗口
-    
     void setupUI();
     void SetMenu();
-    void setupConfigMenu();
     void SaveRecentFiles();
     void LoadRecentFiles();
     bool CheckComtradeFile(ComtradeData *pComtradeData,QString cfgpath,QString datapath);
-    struct errunit ReadCFG(ComtradeData *pComtradeData,const QString &path);//读取CFG
-
+    struct errunit ReadCFG(ComtradeData *pComtradeData,const QString &path);
 
 public slots:
     void slotOpenFile();

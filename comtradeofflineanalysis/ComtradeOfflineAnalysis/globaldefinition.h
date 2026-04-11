@@ -98,14 +98,11 @@ public:
 //    }
 };
 
-class DChange
-{
-public:
+struct DChange {
     int index;
     int val;
-    DChange(){index  = val = -1;}
+    DChange(int idx = 0, int v = 0) : index(idx), val(v) {}
 };
-
 class ChnDataD
 {
 public:
