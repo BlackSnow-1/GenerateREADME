@@ -4,7 +4,7 @@
 #
 #-------------------------------------------------
 
-QT       += core gui  sql widgets network
+QT       += core gui  sql widgets network websockets printsupport
 
 greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 
@@ -73,11 +73,14 @@ SOURCES += \
     Dialog/vectorchart.cpp \
     Dialog/vectordlg.cpp \
     Dialog/vectorselchndlg.cpp \
+    WebsocketManager/qcustomplot.cpp \
+    WebsocketManager/websocketmanager.cpp \
     lib/calc.cpp \
         main.cpp \
         mainwindow.cpp \
     drawdefinition.cpp \
     readcomtrade.cpp \
+    realtimemonitor.cpp \
     wavewidget.cpp \
     waveinfowidget.cpp \
     filewindow.cpp
@@ -131,6 +134,8 @@ HEADERS += \
     Dialog/vectorchart.h \
     Dialog/vectordlg.h \
     Dialog/vectorselchndlg.h \
+    WebsocketManager/qcustomplot.h \
+    WebsocketManager/websocketmanager.h \
     lib/calc.h \
     lib/exprtk.hpp \
         mainwindow.h \
@@ -138,6 +143,7 @@ HEADERS += \
     globaldefinition.h \
     mainwindow.h \
     readcomtrade.h \
+    realtimemonitor.h \
     wavewidget.h \
     waveinfowidget.h \
     filewindow.h \

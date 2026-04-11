@@ -13,7 +13,7 @@ public:
 
     void connectToServer();
     void sendMessage(const QString &message);
-    void disconnectFromServer();   // 主动断开
+    void disconnectFromServer();
 
 signals:
     void connected();
@@ -30,7 +30,7 @@ private slots:
 private:
     QWebSocket m_webSocket;
     QString m_url;
-    QTimer m_reconnectTimer;      // 重连定时器
+    QTimer m_reconnectTimer;
 };
 
 #endif // WEBSOCKETMANAGER_H

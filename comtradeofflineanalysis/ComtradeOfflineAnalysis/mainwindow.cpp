@@ -144,19 +144,15 @@ void MainWindow::SetMenu()
 
     ui->menuFile_F->addSeparator();
 
-    // 显示最近文件列表
     for(int i = 0; i < m_LastOpenList.size(); i++)
     {
         QString filePath = m_LastOpenList[i];
         QFileInfo fileInfo(filePath);
-
         if(!fileInfo.exists())
             continue;
 
         QString fileName = fileInfo.fileName();
         QString dirPath = fileInfo.absolutePath();
-
-        // 简化路径显示
         QString displayPath;
         if(dirPath.length() > 30)
         {
@@ -260,8 +256,6 @@ void MainWindow::slotOpenFile()
     if(existingIndex >= 0)
         m_LastOpenList.removeAt(existingIndex);
     m_LastOpenList.prepend(pathToStore);
-
-    // 限制列表大小
     while(m_LastOpenList.size() > 7)
         m_LastOpenList.removeLast();
     SaveRecentFiles();

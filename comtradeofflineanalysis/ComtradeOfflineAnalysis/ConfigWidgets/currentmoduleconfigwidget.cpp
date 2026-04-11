@@ -155,6 +155,7 @@ void CurrentModuleConfigWidget::onTableDoubleClicked(const QModelIndex &index)
 
 void CurrentModuleConfigWidget::showEditDialog(const CurrentModuleChannelConfig& config)
 {
+    qDebug() << "Editing config with id:" << config.id;
     QDialog dialog(this);
     dialog.setWindowTitle(config.id <= 0 ? "添加电流通道配置" : "编辑电流通道配置");
     dialog.setMinimumWidth(400);

@@ -7,6 +7,7 @@
 #include <QTranslator>
 #include <QSettings>
 #include "Database/databasemanager.h"
+
 QString g_LastOpenPath;
 void LoadLastOpenPath()
 {
