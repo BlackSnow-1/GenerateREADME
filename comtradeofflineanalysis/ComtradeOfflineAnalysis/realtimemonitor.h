@@ -28,6 +28,7 @@ public:
     void start();
 
 protected:
+    bool eventFilter(QObject *obj, QEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
 
 private slots:
@@ -47,7 +48,7 @@ private:
     // UI 组件
     QScrollArea *m_scrollArea;
     QWidget *m_scrollWidget;
-    QCustomPlot *m_plot;
+    QVBoxLayout *m_scrollLayout;
     QToolBar *m_toolBar;
     QStatusBar *m_statusBar;
     QListWidget *m_channelList;
@@ -59,7 +60,7 @@ private:
     QLabel *m_mousePosLabel;
     QAction *m_pauseAction;
     QAction *m_autoScaleAction;
-    QAction *m_legendAction;
+//    QAction *m_legendAction;
     QComboBox *m_timeWindowCombo;
 
     // WebSocket
@@ -76,12 +77,14 @@ private:
     };
     QList<ChannelInfo> m_channels;
     QMap<int, int> m_channelIdToIndex;
-    QMap<int, QCPGraph*> m_channelGraph;       // id -> 曲线对象
-    QMap<int, QQueue<QPointF>> m_dataBuffer;   // id -> 数据点队列
-    QSet<int> m_subscribedChannels;            // 当前订阅（勾选）的通道ID
+    QMap<int, QCPGraph*> m_channelGraphs;        // id -> 曲线对象
+    QMap<int, QQueue<QPointF>> m_dataBuffer;     // id -> 数据点队列
+    QSet<int> m_subscribedChannels;              // 当前订阅的通道ID
 
-    // 子图管理
-    QMap<int, QCPAxisRect*> m_channelAxisRect; // id -> 对应的 axisRect
+    // 子图管理（独立 QCustomPlot）
+    QMap<int, QCustomPlot*> m_channelPlots;      // id -> 独立的 QCustomPlot 控件
+    QMap<int, QCPAxisRect*> m_channelAxisRects;  // id -> axisRect（用于同步 X 轴）
+
     double m_maxTime;
     bool m_isConnected;
     bool m_paused;
@@ -104,7 +107,7 @@ private:
     void subscribeChannels(const QSet<int> &channelIds);
     void clearAllData();
     void rebuildSubplots();
-    void removeAllSubplots();
+    void clearAllSubplots();
     void updateAllXAxes();
     void processChannelList(const QJsonObject &obj);
     void processWaveData(const QJsonObject &obj);
@@ -113,7 +116,6 @@ private:
     void updateConnectionStatus(bool connected);
     void updateDataRate();
     void updateChannelCount();
-    void updateMousePosition(const QPointF &pos);
     int guessDigitalFromName(const QString &name) const;
 };
 

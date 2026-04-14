@@ -6,13 +6,13 @@
 #include <QJsonArray>
 #include <QMessageBox>
 #include <QScrollBar>
+#include <QWheelEvent>
 #include <QDebug>
 #include <algorithm>
 
 RealTimeMonitor::RealTimeMonitor(QWidget *parent)
     : QWidget(parent)
     , m_ws(nullptr)
-    , m_plot(nullptr)
     , m_isConnected(false)
     , m_paused(false)
     , m_timeWindowSeconds(10)
@@ -47,13 +47,12 @@ void RealTimeMonitor::setupUI()
     QSplitter *splitter = new QSplitter(Qt::Horizontal, this);
     mainLayout->addWidget(splitter, 1);
 
-    // 左侧通道列表面板（带全选/反选按钮）
+    // 左侧通道列表面板
     QWidget *leftPanel = new QWidget(splitter);
     QVBoxLayout *leftLayout = new QVBoxLayout(leftPanel);
     leftLayout->setContentsMargins(5, 5, 5, 5);
     leftLayout->setSpacing(5);
 
-    // 标题行：全选/反选按钮
     QHBoxLayout *titleLayout = new QHBoxLayout();
     m_selectAllBtn = new QPushButton("全选", leftPanel);
     m_deselectAllBtn = new QPushButton("反选", leftPanel);
@@ -80,15 +79,10 @@ void RealTimeMonitor::setupUI()
     m_scrollArea->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
 
     m_scrollWidget = new QWidget(m_scrollArea);
-    QVBoxLayout *scrollLayout = new QVBoxLayout(m_scrollWidget);
-    scrollLayout->setContentsMargins(0, 0, 0, 0);
-    scrollLayout->setSpacing(0);
+    m_scrollLayout = new QVBoxLayout(m_scrollWidget);
+    m_scrollLayout->setContentsMargins(0, 0, 0, 0);
+    m_scrollLayout->setSpacing(5);  // 子图间距
 
-    m_plot = new QCustomPlot(m_scrollWidget);
-    m_plot->setOpenGl(true);
-    m_plot->setInteractions(QCP::iNone);
-    m_plot->setBackground(QBrush(Qt::white));
-    scrollLayout->addWidget(m_plot);
     m_scrollArea->setWidget(m_scrollWidget);
     splitter->addWidget(m_scrollArea);
     splitter->setStretchFactor(1, 1);
@@ -112,7 +106,6 @@ void RealTimeMonitor::setupUI()
     m_statusBar->addPermanentWidget(m_mousePosLabel);
     mainLayout->addWidget(m_statusBar);
 
-    // 定时器
     m_plotTimer = new QTimer(this);
     connect(m_plotTimer, &QTimer::timeout, this, &RealTimeMonitor::updatePlots);
     m_plotTimer->start(50);
@@ -121,8 +114,6 @@ void RealTimeMonitor::setupUI()
     m_rateTimer->start(1000);
 
     setMouseTracking(true);
-    m_plot->setMouseTracking(true);
-
     setupChannelListPlaceholder();
 }
 
@@ -151,10 +142,10 @@ void RealTimeMonitor::setupToolBar()
     m_autoScaleAction->setChecked(true);
     connect(m_autoScaleAction, &QAction::triggered, this, &RealTimeMonitor::onAutoScaleY);
 
-    m_legendAction = m_toolBar->addAction("📊 隐藏图例");
-    m_legendAction->setCheckable(true);
-    m_legendAction->setChecked(true);
-    connect(m_legendAction, &QAction::triggered, this, &RealTimeMonitor::onToggleLegend);
+//    m_legendAction = m_toolBar->addAction("📊 隐藏图例");
+//    m_legendAction->setCheckable(true);
+//    m_legendAction->setChecked(true);
+//    connect(m_legendAction, &QAction::triggered, this, &RealTimeMonitor::onToggleLegend);
 }
 
 void RealTimeMonitor::setupChannelListPlaceholder()
@@ -163,11 +154,28 @@ void RealTimeMonitor::setupChannelListPlaceholder()
     QListWidgetItem *placeholder = new QListWidgetItem("等待通道信息...");
     placeholder->setFlags(Qt::NoItemFlags);
     m_channelList->addItem(placeholder);
-    // 右侧绘图区显示文本
-    m_plot->plotLayout()->clear();
-    QCPTextElement *textElement = new QCPTextElement(m_plot, "等待通道信息...", QFont("sans", 12));
-    m_plot->plotLayout()->addElement(0, 0, textElement);
-    m_plot->replot();
+    clearAllSubplots();
+    QLabel *label = new QLabel("等待通道信息...");
+    label->setAlignment(Qt::AlignCenter);
+    m_scrollLayout->addWidget(label);
+    m_scrollWidget->setMinimumHeight(200);
+}
+
+void RealTimeMonitor::clearAllSubplots()
+{
+    for(auto it = m_channelPlots.begin(); it != m_channelPlots.end(); ++it){
+        if(it.value()) delete it.value();
+    }
+
+    m_channelPlots.clear();
+    m_channelGraphs.clear();
+    m_channelAxisRects.clear();
+
+    QLayoutItem *child;
+    while ((child = m_scrollLayout->takeAt(0)) != nullptr) {
+        delete child->widget();
+        delete child;
+    }
 }
 
 void RealTimeMonitor::start()
@@ -193,7 +201,7 @@ void RealTimeMonitor::onDisconnected()
     m_isConnected = false;
     updateConnectionStatus(false);
     clearAllData();
-    removeAllSubplots();
+    clearAllSubplots();
     setupChannelListPlaceholder();
 }
 
@@ -232,7 +240,6 @@ void RealTimeMonitor::processChannelList(const QJsonObject &obj)
         m_channels.append(info);
         m_channelIdToIndex[info.id] = i;
     }
-    // 清空占位，填充真实列表
     m_channelList->clear();
     for (const auto &ch : m_channels) {
         QString text = QString("%1 - %2").arg(ch.id).arg(ch.name);
@@ -243,7 +250,6 @@ void RealTimeMonitor::processChannelList(const QJsonObject &obj)
         item->setData(Qt::UserRole, ch.id);
         m_channelList->addItem(item);
     }
-    // 默认全选所有通道（受数量限制，需逐项添加并检查）
     QSet<int> allIds;
     for (const auto &ch : m_channels) allIds.insert(ch.id);
     subscribeChannels(allIds);
@@ -255,7 +261,6 @@ void RealTimeMonitor::onChannelCheckStateChanged(QListWidgetItem *item)
     int channelId = item->data(Qt::UserRole).toInt();
     bool checked = (item->checkState() == Qt::Checked);
 
-    // 先计算当前已选中的数量（不包括当前正在操作的项）
     int analogCount = 0, digitalCount = 0;
     for (int i = 0; i < m_channelList->count(); ++i) {
         QListWidgetItem *it = m_channelList->item(i);
@@ -267,23 +272,19 @@ void RealTimeMonitor::onChannelCheckStateChanged(QListWidgetItem *item)
             else analogCount++;
         }
     }
-    // 如果要选中，增加计数
     if (checked) {
         const auto &info = m_channels[m_channelIdToIndex[channelId]];
         if (info.isDigital) digitalCount++;
         else analogCount++;
     }
-    // 检查限制
     if (checked && (analogCount > 12 || digitalCount > 8)) {
         QMessageBox::warning(this, "限制",
                              QString("最多同时显示12个模拟量通道和8个开关量通道。\n当前模拟量: %1/%2, 开关量: %3/%4")
                              .arg(analogCount).arg(12).arg(digitalCount).arg(8));
-        // 阻止勾选：恢复原状态
         item->setCheckState(Qt::Unchecked);
         return;
     }
 
-    // 更新订阅
     QSet<int> selectedIds;
     for (int i = 0; i < m_channelList->count(); ++i) {
         QListWidgetItem *it = m_channelList->item(i);
@@ -334,7 +335,6 @@ void RealTimeMonitor::onTimeWindowChanged(int index)
         default: m_timeWindowSeconds = 10;
     }
     updateAllXAxes();
-    m_plot->replot();
 }
 
 void RealTimeMonitor::onAutoScaleY()
@@ -344,11 +344,10 @@ void RealTimeMonitor::onAutoScaleY()
 
 void RealTimeMonitor::onToggleLegend()
 {
-    m_legendVisible = m_legendAction->isChecked();
-    m_legendAction->setText(m_legendVisible ? "📊 隐藏图例" : "📊 显示图例");
+//    m_legendVisible = m_legendAction->isChecked();
+//    m_legendAction->setText(m_legendVisible ? "📊 隐藏图例" : "📊 显示图例");
 }
 
-// ---------- 数据接收与绘图 ----------
 void RealTimeMonitor::processWaveData(const QJsonObject &obj)
 {
     int channelId = obj.value("channel_id").toInt();
@@ -367,7 +366,6 @@ void RealTimeMonitor::processWaveData(const QJsonObject &obj)
         queue.enqueue(QPointF(time, value));
         if (time > m_maxTime) m_maxTime = time;
     }
-    // 限制缓冲区大小（30秒数据）
     int maxPoints = 30 * 64;
     if (queue.size() > maxPoints) {
         while (queue.size() > maxPoints) queue.dequeue();
@@ -393,9 +391,14 @@ void RealTimeMonitor::updatePlots()
                 times.append(p.x());
                 values.append(p.y());
             }
-            QCPGraph *graph = m_channelGraph.value(channelId);
+            QCPGraph *graph = m_channelGraphs.value(channelId);
             if (graph && !times.isEmpty()) {
                 graph->addData(times, values);
+                // ========== 删除超出时间窗口的旧数据 ==========
+                double keepTime = m_maxTime - m_timeWindowSeconds - 10.0; // 保留窗口+5秒余量
+                if (keepTime > 0) {
+                    graph->data()->removeBefore(keepTime);
+                }
                 dataUpdated = true;
             }
         }
@@ -407,7 +410,7 @@ void RealTimeMonitor::updatePlots()
             for (int channelId : m_subscribedChannels) {
                 const auto &info = m_channels[m_channelIdToIndex[channelId]];
                 if (!info.isDigital) {
-                    QCPAxisRect *rect = m_channelAxisRect.value(channelId);
+                    QCPAxisRect *rect = m_channelAxisRects.value(channelId);
                     if (rect) {
                         QCPAxis *yAxis = rect->axis(QCPAxis::atLeft);
                         yAxis->rescale(true);
@@ -419,7 +422,9 @@ void RealTimeMonitor::updatePlots()
                 }
             }
         }
-        m_plot->replot(QCustomPlot::rpQueuedReplot);
+        for (auto it = m_channelPlots.begin(); it != m_channelPlots.end(); ++it) {
+            if (it.value()) it.value()->replot(QCustomPlot::rpQueuedReplot);
+        }
     }
 }
 
@@ -428,83 +433,90 @@ void RealTimeMonitor::updateAllXAxes()
     if (m_maxTime <= 0) return;
     double xMin = m_maxTime - m_timeWindowSeconds;
     double xMax = m_maxTime;
-    for (auto rect : m_channelAxisRect) {
-        rect->axis(QCPAxis::atBottom)->setRange(xMin, xMax);
+    for (auto it = m_channelAxisRects.begin(); it != m_channelAxisRects.end(); ++it) {
+        QCPAxisRect *rect = it.value();
+        if (rect) rect->axis(QCPAxis::atBottom)->setRange(xMin, xMax);
     }
 }
 
-// ---------- 子图管理 ----------
 void RealTimeMonitor::rebuildSubplots()
 {
-    removeAllSubplots();
-    m_channelGraph.clear();
-    m_channelAxisRect.clear();
-
+    clearAllSubplots();
     if (m_subscribedChannels.isEmpty()) return;
 
-    int row = 0;
-    for (int channelId : m_subscribedChannels) {
+    QList<int> sortedChannels = m_subscribedChannels.toList();
+    std::sort(sortedChannels.begin(), sortedChannels.end());
+
+    for (int channelId : sortedChannels) {
         const auto &info = m_channels[m_channelIdToIndex[channelId]];
         bool isDigital = info.isDigital;
-        int desiredHeight = isDigital ? 60 : 100;
+        int desiredHeight = 100;  // 统一高度
 
-        QCPAxisRect *axisRect = new QCPAxisRect(m_plot);
-        axisRect->setupFullAxesBox(true);
-        axisRect->setRangeDragAxes(QList<QCPAxis*>());
-        axisRect->setRangeZoomAxes(QList<QCPAxis*>());
+        QCustomPlot *plot = new QCustomPlot(m_scrollWidget);
+        plot->setOpenGl(true);
+        plot->setInteractions(QCP::iNone);
+        plot->setBackground(QBrush(Qt::white));
+        plot->setMinimumHeight(desiredHeight);
+        plot->setMaximumHeight(desiredHeight);
+        plot->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        plot->installEventFilter(this);  // 安装事件过滤器，用于滚轮滚动
 
-        QCPAxis *xAxis = axisRect->axis(QCPAxis::atBottom);
-        QCPAxis *yAxis = axisRect->axis(QCPAxis::atLeft);
-        xAxis->setTickLabelColor(Qt::black);
-        yAxis->setTickLabelColor(Qt::black);
+        // X轴：显示刻度数字，不显示轴标签文字
+        plot->xAxis->setLabel("");
+        plot->xAxis->setTickLabels(true);
+        QFont tickFont = plot->xAxis->tickLabelFont();
+        tickFont.setPointSize(8);
+        plot->xAxis->setTickLabelFont(tickFont);
 
-        QString yLabel = info.name;
-        if (!info.unit.isEmpty()) yLabel += QString(" [%1]").arg(info.unit);
-        yAxis->setLabel(yLabel);
-        if (isDigital) yAxis->setRange(0, 1);
+        // Y轴标签字体
+        QFont labelFont = plot->yAxis->labelFont();
+        labelFont.setPointSize(9);
+        plot->yAxis->setLabelFont(labelFont);
+        plot->yAxis->setLabel(QString("%1 [%2]").arg(info.name, info.unit.isEmpty() ? "" : info.unit));
 
-        m_plot->plotLayout()->addElement(row, 0, axisRect);
-        // 设置固定高度（兼容旧版）
-        axisRect->setMinimumSize(QSize(0, desiredHeight));
-        axisRect->setMaximumSize(QSize(QWIDGETSIZE_MAX, desiredHeight));
-
-        QCPGraph *graph = m_plot->addGraph(xAxis, yAxis);
-        graph->setPen(QPen(getChannelColor(channelId), 1));
-        graph->setName(info.name);
+        QCPGraph *graph = plot->addGraph();
         if (isDigital) {
-            graph->setLineStyle(QCPGraph::lsStepCenter);
-            graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, 2));
+            plot->yAxis->setRange(0, 1);
+            graph->setLineStyle(QCPGraph::lsStepLeft);
+            graph->setScatterStyle(QCPScatterStyle::ssNone);
+            QColor color = getChannelColor(channelId);
+            color = color.toHsv();
+            color.setHsv(color.hue(), 255, 220);
+            graph->setPen(QPen(color, 2));
         } else {
             graph->setLineStyle(QCPGraph::lsLine);
             graph->setScatterStyle(QCPScatterStyle::ssNone);
+            graph->setPen(QPen(getChannelColor(channelId), 1));
         }
-        m_channelGraph[channelId] = graph;
-        m_channelAxisRect[channelId] = axisRect;
-        row++;
+        graph->setName(info.name);
+
+        m_channelPlots[channelId] = plot;
+        m_channelGraphs[channelId] = graph;
+        m_channelAxisRects[channelId] = plot->axisRect();
+
+        m_scrollLayout->addWidget(plot);
     }
 
-    // 设置所有行不拉伸
-    QList<double> stretches;
-    for (int i = 0; i < row; ++i) stretches << 0;
-    m_plot->plotLayout()->setRowStretchFactors(stretches);
-    m_plot->plotLayout()->setRowSpacing(0);
+    int totalHeight = sortedChannels.size() * 100 + (sortedChannels.size() - 1) * 5;
+    m_scrollWidget->setMinimumHeight(totalHeight);
     updateAllXAxes();
-    m_plot->replot();
 }
 
-void RealTimeMonitor::removeAllSubplots()
+bool RealTimeMonitor::eventFilter(QObject *obj, QEvent *event)
 {
-    for (auto graph : m_channelGraph) {
-        if (graph) m_plot->removePlottable(graph);
+    if (event->type() == QEvent::Wheel) {
+        QWheelEvent *wheelEvent = static_cast<QWheelEvent*>(event);
+        QScrollBar *vScrollBar = m_scrollArea->verticalScrollBar();
+        if (vScrollBar) {
+            int delta = wheelEvent->angleDelta().y();
+            int newValue = vScrollBar->value() - delta / 8;  // 调整灵敏度
+            vScrollBar->setValue(newValue);
+            return true;  // 事件已处理
+        }
     }
-    m_plot->plotLayout()->clear();
-    QCPAxisRect *defaultRect = new QCPAxisRect(m_plot);
-    defaultRect->setupFullAxesBox(true);
-    m_plot->plotLayout()->addElement(0, 0, defaultRect);
-    m_plot->plotLayout()->simplify();
+    return QWidget::eventFilter(obj, event);
 }
 
-// ---------- 通信辅助 ----------
 void RealTimeMonitor::requestChannelList()
 {
     QJsonObject cmd;
@@ -532,6 +544,9 @@ void RealTimeMonitor::clearAllData()
     QMutexLocker locker(&m_bufferMutex);
     for (auto &queue : m_dataBuffer) queue.clear();
     m_maxTime = 0;
+    for (auto graph : m_channelGraphs) {
+            if (graph) graph->data()->clear();
+    }
 }
 
 void RealTimeMonitor::sendCommand(const QJsonObject &cmd)
@@ -545,7 +560,7 @@ void RealTimeMonitor::sendCommand(const QJsonObject &cmd)
 QColor RealTimeMonitor::getChannelColor(int channelId) const
 {
     int hue = (channelId * 37) % 360;
-    return QColor::fromHsv(hue, 255, 255);
+    return QColor::fromHsv(hue, 255, 200);
 }
 
 void RealTimeMonitor::updateConnectionStatus(bool connected)
@@ -567,12 +582,6 @@ void RealTimeMonitor::updateChannelCount()
 
 void RealTimeMonitor::mouseMoveEvent(QMouseEvent *event)
 {
-    if (!m_plot) return;
-    QPoint posInPlot = m_plot->mapFromGlobal(event->globalPos());
-    double x = m_plot->xAxis->pixelToCoord(posInPlot.x());
-    double y = m_plot->yAxis->pixelToCoord(posInPlot.y());
-    QString text = QString("时间: %1 s, 值: %2").arg(x, 0, 'f', 3).arg(y, 0, 'f', 2);
-    m_mousePosLabel->setText(text);
     QWidget::mouseMoveEvent(event);
 }
 
