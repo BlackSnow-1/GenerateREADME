@@ -20,7 +20,7 @@
 #include "Database/databasemanager.h"
 #include "ConfigWidgets/configmainwindow.h"
 #include "realtimemonitor.h"   // 新增实时监视页面
-
+#include "Config/recordmanagerdialog.h"
 QList<ComtradeInfo> gFileList;
 void LoadLastOpenPath();
 void SaveLastOpenPath();
@@ -183,6 +183,15 @@ void MainWindow::SetMenu()
     connect(pESC, SIGNAL(triggered()), this, SLOT(slotESC()));
     ui->menuFile_F->addAction(pSet);
     ui->menuFile_F->addAction(pESC);
+
+    // 添加录波管理菜单项
+        QAction *recordAction = new QAction(QIcon(":/res/Icon/Record.ico"), tr("录波管理"), this);
+        connect(recordAction, &QAction::triggered, this, [this]() {
+            RecordManagerDialog dlg(this);
+            dlg.exec();
+        });
+        ui->menuFile_F->addSeparator();   // 可选，添加分隔线
+        ui->menuFile_F->addAction(recordAction);
 }
 
 void MainWindow::slotOpenLast()
@@ -302,7 +311,7 @@ void MainWindow::keyPressEvent(QKeyEvent *e)
     // 未使用
 }
 
-int MainWindow::SetMdiArea(QString &strFileName)
+int MainWindow::SetMdiArea(const QString &strFileName)
 {
     m_tabWidget->setCurrentIndex(0);
 
@@ -406,7 +415,29 @@ int MainWindow::SetMdiArea(QString &strFileName)
     }
     return 1;
 }
-
+void MainWindow::openExternalFile(const QString &strFileName)
+{
+    SetMdiArea(strFileName);                    // 复用原有加载逻辑
+    // 更新最近文件列表（复用原有代码）
+    QString cfgPath = strFileName + ".cfg";
+    QFileInfo fileInfo(cfgPath);
+    QString absolutePath = fileInfo.absoluteFilePath();
+    int existingIndex = -1;
+    for (int i = 0; i < m_LastOpenList.size(); ++i) {
+        QFileInfo existingInfo(m_LastOpenList[i]);
+        if (existingInfo.absoluteFilePath().compare(absolutePath, Qt::CaseInsensitive) == 0) {
+            existingIndex = i;
+            break;
+        }
+    }
+    if (existingIndex >= 0)
+        m_LastOpenList.removeAt(existingIndex);
+    m_LastOpenList.prepend(absolutePath);
+    while (m_LastOpenList.size() > 7)
+        m_LastOpenList.removeLast();
+    SaveRecentFiles();
+    SetMenu();
+}
 bool MainWindow::CheckComtradeFile(ComtradeData *pComtradeData,QString cfgpath,QString datapath)
 {
     if(pComtradeData == nullptr || cfgpath == nullptr || datapath == nullptr ||!isFileExists_fopen(cfgpath) || !isFileExists_fopen(datapath))

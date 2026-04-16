@@ -1,0 +1,466 @@
+#include "recordmanagerdialog.h"
+#include "mainwindow.h"
+#include <QVBoxLayout>
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QFileInfo>
+#include <QDir>
+#include <QMessageBox>
+#include <QFile>
+#include <QTextStream>
+#include <QDateTime>
+#include <QDebug>
+#include <QCoreApplication>
+RecordManagerDialog::RecordManagerDialog(QWidget *parent)
+    : QDialog(parent)
+{
+    setupUI();
+    refreshTransient();
+    refreshSteady();
+}
+
+void RecordManagerDialog::setupUI()
+{
+    setWindowTitle("录波管理");
+    resize(900, 600);
+
+    m_tabWidget = new QTabWidget(this);
+    QVBoxLayout *mainLayout = new QVBoxLayout(this);
+    mainLayout->addWidget(m_tabWidget);
+    setLayout(mainLayout);
+
+    // ========== 暂态记录标签页 ==========
+    QWidget *transientTab = new QWidget();
+    QVBoxLayout *transientLayout = new QVBoxLayout(transientTab);
+
+    // 筛选栏
+    QHBoxLayout *filterLayout = new QHBoxLayout();
+    filterLayout->addWidget(new QLabel("开始时间:"));
+    m_startTimeTransient = new QDateTimeEdit();
+    m_startTimeTransient->setCalendarPopup(true);
+//    m_startTimeTransient->setDateTime(QDateTime::currentDateTime().addDays(-7));
+    m_startTimeTransient->setDateTime(QDateTime::fromString("2020-01-01", "yyyy-MM-dd"));
+    filterLayout->addWidget(m_startTimeTransient);
+
+    filterLayout->addWidget(new QLabel("结束时间:"));
+    m_endTimeTransient = new QDateTimeEdit();
+    m_endTimeTransient->setCalendarPopup(true);
+    m_endTimeTransient->setDateTime(QDateTime::currentDateTime());
+    filterLayout->addWidget(m_endTimeTransient);
+
+    filterLayout->addWidget(new QLabel("启动类型:"));
+    m_triggerTypeCombo = new QComboBox();
+    m_triggerTypeCombo->addItems({"全部", "手动启动", "自动触发", "未知"});
+    filterLayout->addWidget(m_triggerTypeCombo);
+
+    filterLayout->addWidget(new QLabel("文件名:"));
+    m_nameFilter = new QLineEdit();
+    m_nameFilter->setPlaceholderText("模糊搜索");
+    filterLayout->addWidget(m_nameFilter);
+
+    QPushButton *searchBtn = new QPushButton("查询");
+    connect(searchBtn, &QPushButton::clicked, this, &RecordManagerDialog::refreshTransient);
+    filterLayout->addWidget(searchBtn);
+    QPushButton *refreshBtn = new QPushButton("刷新");
+    connect(refreshBtn, &QPushButton::clicked, this, &RecordManagerDialog::refreshTransient);
+    filterLayout->addWidget(refreshBtn);
+    filterLayout->addStretch();
+    transientLayout->addLayout(filterLayout);
+
+    // 表格
+    m_tableTransient = new QTableWidget();
+    m_tableTransient->setColumnCount(6);
+    m_tableTransient->setHorizontalHeaderLabels({"序号", "时刻", "启动类型", "文件名称", "持续时间(s)", "文件大小(KB)"});
+    m_tableTransient->horizontalHeader()->setStretchLastSection(true);
+    m_tableTransient->setSelectionBehavior(QAbstractItemView::SelectRows);
+    m_tableTransient->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    connect(m_tableTransient, &QTableWidget::doubleClicked, this, &RecordManagerDialog::onOpenFile);
+    transientLayout->addWidget(m_tableTransient);
+
+    // 操作按钮
+    QHBoxLayout *btnLayout = new QHBoxLayout();
+    QPushButton *openBtn = new QPushButton("打开分析");
+    connect(openBtn, &QPushButton::clicked, this, &RecordManagerDialog::onOpenFile);
+    QPushButton *deleteBtn = new QPushButton("删除");
+    connect(deleteBtn, &QPushButton::clicked, this, &RecordManagerDialog::onDeleteFile);
+    btnLayout->addWidget(openBtn);
+    btnLayout->addWidget(deleteBtn);
+    btnLayout->addStretch();
+    transientLayout->addLayout(btnLayout);
+
+    m_tabWidget->addTab(transientTab, "暂态记录");
+
+    // ========== 稳态记录标签页 ==========
+    QWidget *steadyTab = new QWidget();
+    QVBoxLayout *steadyLayout = new QVBoxLayout(steadyTab);
+
+    QHBoxLayout *steadyFilterLayout = new QHBoxLayout();
+    steadyFilterLayout->addWidget(new QLabel("开始时间:"));
+    m_startTimeSteady = new QDateTimeEdit();
+    m_startTimeSteady->setCalendarPopup(true);
+    m_startTimeSteady->setDateTime(QDateTime::fromString("2000-01-01", "yyyy-MM-dd"));
+    steadyFilterLayout->addWidget(m_startTimeSteady);
+
+    steadyFilterLayout->addWidget(new QLabel("结束时间:"));
+    m_endTimeSteady = new QDateTimeEdit();
+    m_endTimeSteady->setCalendarPopup(true);
+    m_endTimeSteady->setDateTime(QDateTime::currentDateTime());
+    steadyFilterLayout->addWidget(m_endTimeSteady);
+
+    QPushButton *steadySearchBtn = new QPushButton("查询");
+    connect(steadySearchBtn, &QPushButton::clicked, this, &RecordManagerDialog::refreshSteady);
+    steadyFilterLayout->addWidget(steadySearchBtn);
+    QPushButton *steadyRefreshBtn = new QPushButton("刷新");
+    connect(steadyRefreshBtn, &QPushButton::clicked, this, &RecordManagerDialog::refreshSteady);
+    steadyFilterLayout->addWidget(steadyRefreshBtn);
+    steadyFilterLayout->addStretch();
+    steadyLayout->addLayout(steadyFilterLayout);
+
+    m_tableSteady = new QTableWidget();
+    m_tableSteady->setColumnCount(5);
+    m_tableSteady->setHorizontalHeaderLabels({"序号", "文件名描述", "持续时间(s)", "文件大小(KB)", "开始时间"});
+    m_tableSteady->horizontalHeader()->setStretchLastSection(true);
+    m_tableSteady->setSelectionBehavior(QAbstractItemView::SelectRows);
+    m_tableSteady->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    connect(m_tableSteady, &QTableWidget::doubleClicked, this, &RecordManagerDialog::onOpenFile);
+    steadyLayout->addWidget(m_tableSteady);
+
+    QHBoxLayout *steadyBtnLayout = new QHBoxLayout();
+    QPushButton *steadyOpenBtn = new QPushButton("打开分析");
+    connect(steadyOpenBtn, &QPushButton::clicked, this, &RecordManagerDialog::onOpenFile);
+    QPushButton *steadyDeleteBtn = new QPushButton("删除");
+    connect(steadyDeleteBtn, &QPushButton::clicked, this, &RecordManagerDialog::onDeleteFile);
+    steadyBtnLayout->addWidget(steadyOpenBtn);
+    steadyBtnLayout->addWidget(steadyDeleteBtn);
+    steadyBtnLayout->addStretch();
+    steadyLayout->addLayout(steadyBtnLayout);
+
+    m_tabWidget->addTab(steadyTab, "稳态记录");
+}
+
+// 解析 cfg 文件基本信息（不依赖 getline，使用 QTextStream）
+static bool parseCfgBasicInfo(const QString &cfgPath, QDateTime &startTime, double &durationSec, qint64 &totalSizeKB, QString &triggerType)
+{
+    QFile file(cfgPath);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+        return false;
+    QTextStream stream(&file);
+    stream.setCodec("GBK");
+
+    // 跳过第一行（站标识）
+    QString line = stream.readLine();
+    if (line.isNull()) {
+        file.close();
+        return false;
+    }
+    // 通道数行（第二行）
+    line = stream.readLine();
+    if (line.isNull()) {
+        file.close();
+        return false;
+    }
+    QStringList parts = line.split(',');
+    if (parts.size() < 3) {
+        file.close();
+        return false;
+    }
+    int chnA = parts[1].toInt();
+    int chnD = parts[2].toInt();
+
+    // 跳过模拟通道和数字通道
+    for (int i = 0; i < chnA + chnD; ++i) {
+        if (stream.readLine().isNull()) {
+            file.close();
+            return false;
+        }
+    }
+    // 线路频率
+    line = stream.readLine();
+    if (line.isNull()) {
+        file.close();
+        return false;
+    }
+    double lineFreq = line.toDouble();
+    // 频率数量
+    line = stream.readLine();
+    if (line.isNull()) {
+        file.close();
+        return false;
+    }
+    int freqNum = line.toInt();
+    if (freqNum == 0) freqNum = 1;
+    int totalSections = 0;
+    for (int i = 0; i < freqNum; ++i) {
+        line = stream.readLine();
+        if (line.isNull()) {
+            file.close();
+            return false;
+        }
+        QStringList freqParts = line.split(',');
+        if (freqParts.size() < 2) {
+            file.close();
+            return false;
+        }
+        int num = freqParts[1].toInt();
+        totalSections += num;
+    }
+    // 时间字符串
+    line = stream.readLine();
+    if (line.isNull()) {
+        file.close();
+        return false;
+    }
+    QString timeStr = line.trimmed();
+    file.close();
+
+    // 解析时间
+    startTime = parseComtradeTime(timeStr);
+    if (!startTime.isValid())
+        return false;
+
+    // 持续时间 = 总点数 / 采样率（使用第一个频率段的频率）
+    // 简化：假设采样率 = lineFreq * 每周期点数？实际上需要从 freqInfo 获取，这里简单处理
+    // 更准确：使用第一个频率段的频率
+    // 重新打开文件读取 freqInfo 的第一个频率值（其实已经读过，但为了简化，我们直接使用 lineFreq 替代？不准确）
+    // 更好的办法：重新解析频率段，但为了性能，我们使用 totalSections / (第一个频率值)
+    // 由于需要频率值，我们重新打开文件读取频率段第一行的频率
+    if (freqNum > 0) {
+        file.open(QIODevice::ReadOnly | QIODevice::Text);
+        QTextStream stream2(&file);
+        stream2.setCodec("GBK");
+        // 跳过前几行到频率段
+        // 简单跳过：前2行 + chnA+chnD行 + 线路频率行 + 频率数量行
+        // 第1行
+        stream2.readLine();
+        // 第2行
+        stream2.readLine();
+        for (int i = 0; i < chnA + chnD; ++i) stream2.readLine();
+        stream2.readLine(); // 线路频率
+        stream2.readLine(); // 频率数量
+        // 读取第一段频率
+        line = stream2.readLine();
+        file.close();
+        if (!line.isEmpty()) {
+            QStringList parts2 = line.split(',');
+            if (parts2.size() >= 1) {
+                int freq = parts2[0].toInt();
+                if (freq > 0) {
+                    durationSec = static_cast<double>(totalSections) / freq;
+                } else {
+                    durationSec = static_cast<double>(totalSections) / 800.0; // 默认800
+                }
+            } else {
+                durationSec = static_cast<double>(totalSections) / 800.0;
+            }
+        } else {
+            durationSec = static_cast<double>(totalSections) / 800.0;
+        }
+    } else {
+        durationSec = 0;
+    }
+
+    // 文件大小
+    QFileInfo cfgInfo(cfgPath);
+    QString datPath = cfgPath.left(cfgPath.size() - 4) + ".dat";
+    QFileInfo datInfo(datPath);
+    totalSizeKB = (cfgInfo.size() + datInfo.size()) / 1024;
+
+    // 启动类型：从文件名中提取
+    QString fileName = cfgInfo.fileName();
+    if (fileName.contains("_manual", Qt::CaseInsensitive))
+        triggerType = "手动启动";
+    else if (fileName.contains("_auto", Qt::CaseInsensitive))
+        triggerType = "自动触发";
+    else
+        triggerType = "未知";
+
+    return true;
+}
+
+// 解析 COMTRADE 时间字符串
+QDateTime parseComtradeTime(const QString &timeStr)
+{
+    QString t = timeStr.trimmed();
+    t.replace('/', '-');
+    QStringList parts = t.split(',');
+    if (parts.size() < 2)
+        return QDateTime();
+    QString datePart = parts[0];
+    QString timePart = parts[1];
+    QDateTime dt;
+    dt = QDateTime::fromString(datePart + " " + timePart, "yyyy-MM-dd HH:mm:ss.zzz");
+    if (dt.isValid()) return dt;
+    dt = QDateTime::fromString(datePart + " " + timePart, "yyyyMMdd HH:mm:ss.zzz");
+    if (dt.isValid()) return dt;
+    dt = QDateTime::fromString(datePart + " " + timePart, "yyyy-MM-dd HH:mm:ss");
+    if (dt.isValid()) return dt;
+    return QDateTime();
+}
+
+void RecordManagerDialog::refreshTransient()
+{
+    loadRecords(true);
+}
+
+void RecordManagerDialog::refreshSteady()
+{
+    loadRecords(false);
+}
+
+void RecordManagerDialog::loadRecords(bool isTransient)
+{
+    QString subDir = isTransient ? "Transient" : "Steady";
+    QString dirPath = QCoreApplication::applicationDirPath() + "/Recordings/" + subDir;
+    qDebug() << "Scanning directory:" << dirPath;
+    QDir dir(dirPath);
+    if (!dir.exists()) {
+        qDebug() << "Directory does NOT exist!";
+                // 可选：尝试创建目录
+        dir.mkpath(".");
+        if (isTransient) m_tableTransient->setRowCount(0);
+        else m_tableSteady->setRowCount(0);
+        return;
+    }
+    QStringList filters;
+    filters << "*.cfg";
+    QFileInfoList cfgFiles = dir.entryInfoList(filters, QDir::Files);
+
+    QDateTime startFilter, endFilter;
+    QString triggerFilter;
+    QString nameFilter;
+    if (isTransient) {
+        startFilter = m_startTimeTransient->dateTime();
+        endFilter = m_endTimeTransient->dateTime();
+        triggerFilter = m_triggerTypeCombo->currentText();
+        nameFilter = m_nameFilter->text().trimmed();
+    } else {
+        startFilter = m_startTimeSteady->dateTime();
+        endFilter = m_endTimeSteady->dateTime();
+    }
+
+    QList<QMap<QString, QVariant>> records;
+    for (const QFileInfo &cfgInfo : cfgFiles) {
+        QString cfgPath = cfgInfo.absoluteFilePath();
+        QDateTime startTime;
+        double durationSec = 0;
+        qint64 totalSizeKB = 0;
+        QString triggerType;
+        if (!parseCfgBasicInfo(cfgPath, startTime, durationSec, totalSizeKB, triggerType))
+            continue;
+        if (!startTime.isValid()) continue;
+        if (startTime < startFilter || startTime > endFilter) continue;
+        if (isTransient) {
+            if (triggerFilter != "全部" && triggerType != triggerFilter) continue;
+            if (!nameFilter.isEmpty() && !cfgInfo.fileName().contains(nameFilter, Qt::CaseInsensitive)) continue;
+        }
+        QMap<QString, QVariant> rec;
+        rec["fileName"] = cfgInfo.fileName();
+        rec["filePath"] = cfgPath;
+        rec["startTime"] = startTime;
+        rec["duration"] = durationSec;
+        rec["sizeKB"] = totalSizeKB;
+        if (isTransient) rec["triggerType"] = triggerType;
+        records.append(rec);
+    }
+
+    std::sort(records.begin(), records.end(),
+              [](const QMap<QString, QVariant> &a, const QMap<QString, QVariant> &b) {
+                  return a["startTime"].toDateTime() > b["startTime"].toDateTime();
+              });
+
+    QTableWidget *table = isTransient ? m_tableTransient : m_tableSteady;
+    table->setRowCount(records.size());
+    for (int i = 0; i < records.size(); ++i) {
+        const auto &rec = records[i];
+        table->setItem(i, 0, new QTableWidgetItem(QString::number(i+1)));
+        table->setItem(i, 1, new QTableWidgetItem(rec["startTime"].toDateTime().toString("yyyy-MM-dd HH:mm:ss.zzz")));
+        if (isTransient) {
+            table->setItem(i, 2, new QTableWidgetItem(rec["triggerType"].toString()));
+            table->setItem(i, 3, new QTableWidgetItem(rec["fileName"].toString()));
+            table->setItem(i, 4, new QTableWidgetItem(QString::number(rec["duration"].toDouble(), 'f', 3)));
+            table->setItem(i, 5, new QTableWidgetItem(QString::number(rec["sizeKB"].toInt())));
+            table->item(i, 3)->setData(Qt::UserRole, rec["filePath"].toString());
+        } else {
+            table->setItem(i, 1, new QTableWidgetItem(rec["fileName"].toString()));
+            table->setItem(i, 2, new QTableWidgetItem(QString::number(rec["duration"].toDouble(), 'f', 3)));
+            table->setItem(i, 3, new QTableWidgetItem(QString::number(rec["sizeKB"].toInt())));
+            table->setItem(i, 4, new QTableWidgetItem(rec["startTime"].toDateTime().toString("yyyy-MM-dd HH:mm:ss.zzz")));
+            table->item(i, 1)->setData(Qt::UserRole, rec["filePath"].toString());
+        }
+    }
+    table->resizeColumnsToContents();
+
+}
+
+void RecordManagerDialog::onOpenFile()
+{
+    QTableWidget *table = nullptr;
+    if (m_tabWidget->currentIndex() == 0)
+        table = m_tableTransient;
+    else
+        table = m_tableSteady;
+    int row = table->currentRow();
+    if (row < 0) {
+        QMessageBox::information(this, "提示", "请先选中一行记录");
+        return;
+    }
+    QString cfgPath;
+    if (m_tabWidget->currentIndex() == 0)
+        cfgPath = table->item(row, 3)->data(Qt::UserRole).toString();
+    else
+        cfgPath = table->item(row, 1)->data(Qt::UserRole).toString();
+    if (cfgPath.isEmpty() || !QFile::exists(cfgPath)) {
+        QMessageBox::warning(this, "错误", "文件不存在: " + cfgPath);
+        return;
+    }
+    // 调用主窗口打开文件
+    MainWindow *mw = qobject_cast<MainWindow*>(parent());
+    if (!mw) {
+        mw = qobject_cast<MainWindow*>(window());
+    }
+    if (mw) {
+        QString fileName = cfgPath.left(cfgPath.size() - 4);
+        mw->openExternalFile(fileName);  // 需要主窗口提供公共接口
+    } else {
+        QMessageBox::warning(this, "错误", "无法找到主窗口");
+    }
+}
+
+void RecordManagerDialog::onDeleteFile()
+{
+    QTableWidget *table = nullptr;
+    if (m_tabWidget->currentIndex() == 0)
+        table = m_tableTransient;
+    else
+        table = m_tableSteady;
+    int row = table->currentRow();
+    if (row < 0) {
+        QMessageBox::information(this, "提示", "请先选中一行记录");
+        return;
+    }
+    QString cfgPath;
+    if (m_tabWidget->currentIndex() == 0)
+        cfgPath = table->item(row, 3)->data(Qt::UserRole).toString();
+    else
+        cfgPath = table->item(row, 1)->data(Qt::UserRole).toString();
+    if (cfgPath.isEmpty()) return;
+
+    QMessageBox::StandardButton reply = QMessageBox::question(this, "确认删除",
+        QString("确定要删除录波文件吗？\n%1\n及其对应的.dat文件").arg(cfgPath),
+        QMessageBox::Yes | QMessageBox::No);
+    if (reply != QMessageBox::Yes) return;
+
+    QString datPath = cfgPath.left(cfgPath.size() - 4) + ".dat";
+    bool ok = QFile::remove(cfgPath);
+    if (QFile::exists(datPath))
+        ok = QFile::remove(datPath) && ok;
+    if (ok) {
+        QMessageBox::information(this, "成功", "文件已删除");
+        if (m_tabWidget->currentIndex() == 0)
+            refreshTransient();
+        else
+            refreshSteady();
+    } else {
+        QMessageBox::warning(this, "错误", "删除文件失败");
+    }
+}

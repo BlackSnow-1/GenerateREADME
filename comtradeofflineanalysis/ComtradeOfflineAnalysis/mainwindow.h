@@ -66,7 +66,8 @@ public:
     ~MainWindow();
     void keyPressEvent(QKeyEvent *e);
     void closeEvent(QCloseEvent *e);
-    int SetMdiArea(QString &strFileName); // 0失败 1已存在 2新建
+    int SetMdiArea(const  QString &strFileName); // 0失败 1已存在 2新建
+    void openExternalFile(const QString &strFileName);   // 新增：供外部调用打开录波文件并更新最近文件列表
 
 private:
     Ui::MainWindow *ui;

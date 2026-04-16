@@ -26,6 +26,7 @@ CONFIG += c++11
 win32:QMAKE_CXXFLAGS += /bigobj
 SOURCES += \
     Config/configmodel.cpp \
+    Config/recordmanagerdialog.cpp \
     ConfigWidgets/busconfigdialog.cpp \
     ConfigWidgets/busvoltagegroupwidget.cpp \
     ConfigWidgets/configmainwindow.cpp \
@@ -87,6 +88,7 @@ SOURCES += \
 
 HEADERS += \
     Config/configmodel.h \
+    Config/recordmanagerdialog.h \
     ConfigWidgets/busconfigdialog.h \
     ConfigWidgets/busvoltagegroupwidget.h \
     ConfigWidgets/configmainwindow.h \
