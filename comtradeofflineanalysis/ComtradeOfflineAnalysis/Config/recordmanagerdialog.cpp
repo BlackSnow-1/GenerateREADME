@@ -143,20 +143,26 @@ static bool parseCfgBasicInfo(const QString &cfgPath, QDateTime &startTime, doub
 {
     QFile file(cfgPath);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
-        return false;
-    QTextStream stream(&file);
-    stream.setCodec("GBK");
+    {
+       qDebug() << "1";
+         return false;
+    }
 
-    // 跳过第一行（站标识）
+    QTextStream stream(&file);
+    stream.setCodec("UTF-8");
+
+    // 跳过第一行（站名,记录设备,修改年份）
     QString line = stream.readLine();
     if (line.isNull()) {
         file.close();
+         qDebug() << "2";
         return false;
     }
-    // 通道数行（第二行）
+    // 通道数行（第二行,总通道数,模拟通道数,数字通道数）
     line = stream.readLine();
     if (line.isNull()) {
         file.close();
+            qDebug() << "3";
         return false;
     }
     QStringList parts = line.split(',');
@@ -164,13 +170,15 @@ static bool parseCfgBasicInfo(const QString &cfgPath, QDateTime &startTime, doub
         file.close();
         return false;
     }
-    int chnA = parts[1].toInt();
-    int chnD = parts[2].toInt();
+    // 提取数字部分（去掉末尾的 A/D 等字母）
+    int chnA = QString(parts[1]).remove(QRegExp("[^0-9]")).toInt();
+    int chnD = QString(parts[2]).remove(QRegExp("[^0-9]")).toInt();
 
     // 跳过模拟通道和数字通道
     for (int i = 0; i < chnA + chnD; ++i) {
         if (stream.readLine().isNull()) {
             file.close();
+                qDebug() << "4";
             return false;
         }
     }
@@ -178,6 +186,7 @@ static bool parseCfgBasicInfo(const QString &cfgPath, QDateTime &startTime, doub
     line = stream.readLine();
     if (line.isNull()) {
         file.close();
+         qDebug() << "5";
         return false;
     }
     double lineFreq = line.toDouble();
@@ -185,27 +194,39 @@ static bool parseCfgBasicInfo(const QString &cfgPath, QDateTime &startTime, doub
     line = stream.readLine();
     if (line.isNull()) {
         file.close();
+         qDebug() << "6";
         return false;
     }
     int freqNum = line.toInt();
-    if (freqNum == 0) freqNum = 1;
     int totalSections = 0;
-    for (int i = 0; i < freqNum; ++i) {
+    if (freqNum > 0) {
+        for (int i = 0; i < freqNum; ++i) {
+            line = stream.readLine();
+            if (line.isNull()) { file.close(); return false; }
+            QStringList freqParts = line.split(',');
+            if (freqParts.size() < 2) { file.close(); return false; }
+            int num = freqParts[1].toInt();
+            totalSections += num;
+        }
+        // 正常情况：下一行是时间
         line = stream.readLine();
-        if (line.isNull()) {
-            file.close();
-            return false;
+    } else {
+        // freqNum == 0：尝试读取可能的 "0,点数" 行
+        line = stream.readLine();
+        if (!line.isNull() && line.contains(',')) {
+            QStringList parts = line.split(',');
+            if (parts.size() >= 2) {
+                bool ok;
+                int num = parts[1].toInt(&ok);
+                if (ok) totalSections = num;
+            }
         }
-        QStringList freqParts = line.split(',');
-        if (freqParts.size() < 2) {
-            file.close();
-            return false;
-        }
-        int num = freqParts[1].toInt();
-        totalSections += num;
+        // 设置默认采样率（根据实际设备修改，例如 800 Hz）
+        double sampleRate = 800.0;
+        durationSec = totalSections / sampleRate;
+        // 再下一行是时间
+        line = stream.readLine();
     }
-    // 时间字符串
-    line = stream.readLine();
     if (line.isNull()) {
         file.close();
         return false;
@@ -215,25 +236,19 @@ static bool parseCfgBasicInfo(const QString &cfgPath, QDateTime &startTime, doub
 
     // 解析时间
     startTime = parseComtradeTime(timeStr);
-    if (!startTime.isValid())
+    if (!startTime.isValid()) {
+        qDebug() << "7";
         return false;
+    }
 
-    // 持续时间 = 总点数 / 采样率（使用第一个频率段的频率）
-    // 简化：假设采样率 = lineFreq * 每周期点数？实际上需要从 freqInfo 获取，这里简单处理
-    // 更准确：使用第一个频率段的频率
-    // 重新打开文件读取 freqInfo 的第一个频率值（其实已经读过，但为了简化，我们直接使用 lineFreq 替代？不准确）
-    // 更好的办法：重新解析频率段，但为了性能，我们使用 totalSections / (第一个频率值)
-    // 由于需要频率值，我们重新打开文件读取频率段第一行的频率
+    // 如果 freqNum > 0，重新计算持续时间（使用更精确的采样率）
     if (freqNum > 0) {
         file.open(QIODevice::ReadOnly | QIODevice::Text);
         QTextStream stream2(&file);
-        stream2.setCodec("GBK");
+        stream2.setCodec("UTF-8");
         // 跳过前几行到频率段
-        // 简单跳过：前2行 + chnA+chnD行 + 线路频率行 + 频率数量行
-        // 第1行
-        stream2.readLine();
-        // 第2行
-        stream2.readLine();
+        stream2.readLine(); // 第1行
+        stream2.readLine(); // 第2行
         for (int i = 0; i < chnA + chnD; ++i) stream2.readLine();
         stream2.readLine(); // 线路频率
         stream2.readLine(); // 频率数量
@@ -247,7 +262,7 @@ static bool parseCfgBasicInfo(const QString &cfgPath, QDateTime &startTime, doub
                 if (freq > 0) {
                     durationSec = static_cast<double>(totalSections) / freq;
                 } else {
-                    durationSec = static_cast<double>(totalSections) / 800.0; // 默认800
+                    durationSec = static_cast<double>(totalSections) / 800.0;
                 }
             } else {
                 durationSec = static_cast<double>(totalSections) / 800.0;
@@ -255,8 +270,6 @@ static bool parseCfgBasicInfo(const QString &cfgPath, QDateTime &startTime, doub
         } else {
             durationSec = static_cast<double>(totalSections) / 800.0;
         }
-    } else {
-        durationSec = 0;
     }
 
     // 文件大小
@@ -281,19 +294,38 @@ static bool parseCfgBasicInfo(const QString &cfgPath, QDateTime &startTime, doub
 QDateTime parseComtradeTime(const QString &timeStr)
 {
     QString t = timeStr.trimmed();
-    t.replace('/', '-');
     QStringList parts = t.split(',');
     if (parts.size() < 2)
         return QDateTime();
     QString datePart = parts[0];
     QString timePart = parts[1];
-    QDateTime dt;
-    dt = QDateTime::fromString(datePart + " " + timePart, "yyyy-MM-dd HH:mm:ss.zzz");
+
+    // 处理毫秒：截取前3位
+    if (timePart.contains('.')) {
+        int dotPos = timePart.indexOf('.');
+        QString ms = timePart.mid(dotPos + 1);
+        if (ms.length() > 3) ms = ms.left(3);
+        timePart = timePart.left(dotPos) + "." + ms;
+    }
+
+    // 尝试直接解析原始格式（不替换斜杠）
+    QDateTime dt = QDateTime::fromString(datePart + " " + timePart, "dd/MM/yyyy HH:mm:ss.zzz");
     if (dt.isValid()) return dt;
+
+    // 尝试替换斜杠为短横后的格式
+    QString datePart2 = datePart;
+    datePart2.replace('/', '-');
+    dt = QDateTime::fromString(datePart2 + " " + timePart, "dd-MM-yyyy HH:mm:ss.zzz");
+    if (dt.isValid()) return dt;
+
+    // 尝试 yyyy-MM-dd 格式（常见）
+    dt = QDateTime::fromString(datePart2 + " " + timePart, "yyyy-MM-dd HH:mm:ss.zzz");
+    if (dt.isValid()) return dt;
+
+    // 尝试无分隔符格式
     dt = QDateTime::fromString(datePart + " " + timePart, "yyyyMMdd HH:mm:ss.zzz");
     if (dt.isValid()) return dt;
-    dt = QDateTime::fromString(datePart + " " + timePart, "yyyy-MM-dd HH:mm:ss");
-    if (dt.isValid()) return dt;
+
     return QDateTime();
 }
 
@@ -345,8 +377,13 @@ void RecordManagerDialog::loadRecords(bool isTransient)
         double durationSec = 0;
         qint64 totalSizeKB = 0;
         QString triggerType;
+        qDebug() << "Trying to parse:" << cfgPath;
         if (!parseCfgBasicInfo(cfgPath, startTime, durationSec, totalSizeKB, triggerType))
+        {
+            qDebug() << "  -> parse failed";
             continue;
+        }
+        qDebug() << "  -> startTime=" << startTime << "duration=" << durationSec << "trigger=" << triggerType;
         if (!startTime.isValid()) continue;
         if (startTime < startFilter || startTime > endFilter) continue;
         if (isTransient) {

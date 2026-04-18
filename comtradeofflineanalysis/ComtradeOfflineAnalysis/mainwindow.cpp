@@ -32,7 +32,7 @@ void getline(QFile &file,QStringList &data,bool split)
 {
     char tmpData[1024];
     qint64 len = file.readLine(tmpData,1024);
-    QTextCodec *codec = QTextCodec::codecForName("GBK");
+    QTextCodec *codec = QTextCodec::codecForName("UTF-8");
     QString str = codec->toUnicode(tmpData);
     str.replace("\n","\0");
     if(split)
@@ -418,7 +418,7 @@ int MainWindow::SetMdiArea(const QString &strFileName)
 void MainWindow::openExternalFile(const QString &strFileName)
 {
     SetMdiArea(strFileName);                    // 复用原有加载逻辑
-    // 更新最近文件列表（复用原有代码）
+    // 更新最近文件列表
     QString cfgPath = strFileName + ".cfg";
     QFileInfo fileInfo(cfgPath);
     QString absolutePath = fileInfo.absoluteFilePath();
