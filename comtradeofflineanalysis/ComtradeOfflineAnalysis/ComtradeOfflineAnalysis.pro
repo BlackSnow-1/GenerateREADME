@@ -74,6 +74,7 @@ SOURCES += \
     Dialog/vectorchart.cpp \
     Dialog/vectordlg.cpp \
     Dialog/vectorselchndlg.cpp \
+    WebsocketManager/debugmanagerdialog.cpp \
     WebsocketManager/qcustomplot.cpp \
     WebsocketManager/websocketmanager.cpp \
     lib/calc.cpp \
@@ -136,6 +137,7 @@ HEADERS += \
     Dialog/vectorchart.h \
     Dialog/vectordlg.h \
     Dialog/vectorselchndlg.h \
+    WebsocketManager/debugmanagerdialog.h \
     WebsocketManager/qcustomplot.h \
     WebsocketManager/websocketmanager.h \
     lib/calc.h \

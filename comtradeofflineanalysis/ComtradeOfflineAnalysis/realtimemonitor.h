@@ -14,10 +14,12 @@
 #include <QStatusBar>
 #include <QToolBar>
 #include <QComboBox>
+#include "mainwindow.h"
+#include <QAction>
 
 #include "WebsocketManager/websocketmanager.h"
 #include "WebsocketManager/qcustomplot.h"
-
+#include "WebsocketManager/debugmanagerdialog.h"
 class RealTimeMonitor : public QWidget
 {
     Q_OBJECT
@@ -26,6 +28,21 @@ public:
     ~RealTimeMonitor();
 
     void start();
+    // 调试管理接口
+    struct ChannelInfoSimple {
+        int id;
+        QString name;
+        QString unit;
+        bool isDigital;
+    };
+    QList<ChannelInfoSimple> getChannelList() const;
+    bool isWebSocketConnected() const;
+    void sendDebugCommand(const QString &json);
+
+signals:
+    void recordingComplete(const QString &recordingId, const QString &filePath);
+    void webSocketError(const QString &error);
+    void openRecordingFileRequested(const QString &cfgPath);
 
 protected:
     bool eventFilter(QObject *obj, QEvent *event) override;
@@ -43,6 +60,7 @@ private slots:
     void onTimeWindowChanged(int index);
     void onAutoScaleY();
     void onToggleLegend();
+    void onOpenRecordingFileRequested(const QString &cfgPath);
 
 private:
     // UI 组件

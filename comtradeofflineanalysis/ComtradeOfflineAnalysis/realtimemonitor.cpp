@@ -23,6 +23,8 @@ RealTimeMonitor::RealTimeMonitor(QWidget *parent)
     , m_rateTimer(nullptr)
 {
     setupUI();
+    connect(this, &RealTimeMonitor::openRecordingFileRequested,
+            this, &RealTimeMonitor::onOpenRecordingFileRequested);
 }
 
 RealTimeMonitor::~RealTimeMonitor()
@@ -142,6 +144,13 @@ void RealTimeMonitor::setupToolBar()
     m_autoScaleAction->setChecked(true);
     connect(m_autoScaleAction, &QAction::triggered, this, &RealTimeMonitor::onAutoScaleY);
 
+    m_toolBar->addSeparator();
+    QAction *debugAction = m_toolBar->addAction("🔧 调试管理");
+    connect(debugAction, &QAction::triggered, this, [this](){
+        DebugManagerDialog dlg(this, this);
+        dlg.exec();
+    });
+
 //    m_legendAction = m_toolBar->addAction("📊 隐藏图例");
 //    m_legendAction->setCheckable(true);
 //    m_legendAction->setChecked(true);
@@ -215,6 +224,11 @@ void RealTimeMonitor::onDataReceived(const QString &message)
         processChannelList(obj);
     } else if (type == "wave") {
         processWaveData(obj);
+    }
+    else if (type == "recording_complete") {
+        QString recordingId = obj.value("recording_id").toString();
+        QString filePath = obj.value("file_path").toString();
+        emit recordingComplete(recordingId, filePath);
     }
 }
 
@@ -593,4 +607,35 @@ int RealTimeMonitor::guessDigitalFromName(const QString &name) const
         return 1;
     }
     return 0;
+}
+// ========== 调试管理接口实现 ==========
+QList<RealTimeMonitor::ChannelInfoSimple> RealTimeMonitor::getChannelList() const
+{
+    QList<ChannelInfoSimple> list;
+    for (const auto &ch : m_channels) {
+        list.append({ch.id, ch.name, ch.unit, ch.isDigital});
+    }
+    return list;
+}
+
+bool RealTimeMonitor::isWebSocketConnected() const
+{
+    return m_isConnected;
+}
+
+void RealTimeMonitor::sendDebugCommand(const QString &json)
+{
+    if (m_ws) {
+        m_ws->sendMessage(json);
+    }
+}
+
+void RealTimeMonitor::onOpenRecordingFileRequested(const QString &cfgPath)
+{
+    // 通过父窗口（MainWindow）打开文件
+    MainWindow *mw = qobject_cast<MainWindow*>(parent());
+    if (mw) {
+        QString fileName = cfgPath.left(cfgPath.size() - 4);
+        mw->openExternalFile(fileName);
+    }
 }
