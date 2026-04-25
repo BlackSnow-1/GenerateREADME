@@ -28,6 +28,27 @@ extern QString g_LastOpenPath;
 
 // 辅助函数
 void getline(QFile &file,QStringList &data,bool split=true);
+
+// 字节序检测和转换辅助函数
+inline bool isLittleEndian()
+{
+    volatile uint16_t i = 0x1234;
+    volatile uint8_t* p = (volatile uint8_t*)&i;
+    return (p[0] == 0x34 && p[1] == 0x12);
+}
+
+inline short readInt16BE(const char* p)
+{
+    // 读取大端序的16位整数
+    return (short)((((uint8_t)p[0]) << 8) | ((uint8_t)p[1]));
+}
+
+inline int readInt32BE(const char* p)
+{
+    // 读取大端序的32位整数
+    return (int)((((uint8_t)p[0]) << 24) | (((uint8_t)p[1]) << 16) |
+                 (((uint8_t)p[2]) << 8) | ((uint8_t)p[3]));
+}
 void getline(QFile &file,QStringList &data,bool split)
 {
     char tmpData[1024];
@@ -634,15 +655,34 @@ ReadFileThread::ReadFileThread(ComtradeData *pComtradeData,const QString &datapa
 struct errunit ReadFileThread::ReadDatANSI(ComtradeData *pComtradeData,const QString &path)
 {
     QFile file(path);
-    if(!file.open(QIODevice::Truncate|QIODevice::ReadOnly))
-        return errunit(_err_nofile,"File error Open *cfg");
+    // 修复：移除 QIODevice::Truncate，使用只读模式打开
+    if(!file.open(QIODevice::ReadOnly))
+        return errunit(_err_nofile,"File error Open *.dat");
+
+    // 新增：检查文件是否为空
+    qint64 fileSize = file.size();
+    if(fileSize == 0)
+    {
+        file.close();
+        return errunit(_err_nofile,"File is empty");
+    }
+
     emit progress(40);
     int ps1 = pComtradeData->m_nTotalSection/20000;
+    if(ps1 <= 0) ps1 = 1;
     double pis = 60.0/ps1;
     int index = 0;
     int oldindex=-1;
     QStringList strData;
     int oneSectionSize = 2 +pComtradeData->m_nChnA + pComtradeData->m_nChnD;
+
+    // 新增：估算文件应有的最小大小
+    qint64 minExpectedSize = (qint64)oneSectionSize * 20; // 至少应该有20行数据
+    if(fileSize < minExpectedSize && pComtradeData->m_nTotalSection > 20)
+    {
+        qWarning() << "File size" << fileSize << "is smaller than expected minimum" << minExpectedSize;
+        qWarning() << "This may indicate a truncated .dat file";
+    }
     for(int section = 0;section<pComtradeData->m_nTotalSection;section++)
     {
         if(m_State != 1)
@@ -652,8 +692,18 @@ struct errunit ReadFileThread::ReadDatANSI(ComtradeData *pComtradeData,const QSt
         }
         strData.clear();
         getline(file,strData);
+        // 检查数据行完整性
         if(strData.size() != oneSectionSize)
         {
+            // 新增：如果section为0说明完全没有有效数据，报错
+            if(section == 0)
+            {
+                qWarning() << "First data line is invalid, expected" << oneSectionSize << "fields, got" << strData.size();
+                qWarning() << "This may indicate the .dat file is empty or corrupted";
+                file.close();
+                return errunit(_err_nofile,"dat file is empty or corrupted");
+            }
+
             pComtradeData->m_nTotalSection = section;
             for(vector<FreqInfoUnit>::iterator iter = pComtradeData->m_FreqInfo.begin();iter != pComtradeData->m_FreqInfo.end();++iter)
             {
@@ -672,6 +722,7 @@ struct errunit ReadFileThread::ReadDatANSI(ComtradeData *pComtradeData,const QSt
                 }
             }
             pComtradeData->m_nFreqNum = pComtradeData->m_FreqInfo.size();
+            qWarning() << "dat file ended early at section" << section << ", expected" << pComtradeData->m_nTotalSection;
             file.close();
             return errunit();
         }
@@ -732,18 +783,43 @@ struct errunit ReadFileThread::ReadDatBinary(ComtradeData *pComtradeData,const Q
     QFile file(path);
     if(!file.open(QIODevice::ReadOnly))
         return errunit(_err_nofile,"File error Open *.dat");
+
+    // 新增：检查文件是否为空
+    qint64 filesize = file.size();
+    if(filesize == 0)
+    {
+        file.close();
+        return errunit(_err_nofile,"File is empty");
+    }
+
     emit progress(40);
     QByteArray byt =  file.readAll();
-    size_t filesize = byt.size();
+    filesize = byt.size();
     int dn = pComtradeData->m_nChnD/16;
     if(pComtradeData->m_nChnD%16 != 0) dn++;
     int secUnitSize = 4 + 4 +pComtradeData->m_nChnA*2 + dn*2;
+
+    // 新增：检查文件大小是否满足最小要求
+    if(filesize < secUnitSize)
+    {
+        qWarning() << "Binary file size" << filesize << "is smaller than one section size" << secUnitSize;
+        qWarning() << "This may indicate a truncated .dat file";
+        file.close();
+        return errunit(_err_nofile,"Binary dat file is too small or corrupted");
+    }
+
     char* pSt = byt.data();
     char* pD = (char*)calloc(pComtradeData->m_nChnD,sizeof(char));
+    if(!pD)
+    {
+        file.close();
+        return errunit(_err_nofile,"Memory allocation failed");
+    }
     memset(pD,0,sizeof(char)*pComtradeData->m_nChnD);
     char tmpchar[2];
     short tmpshort;
     int ps1 = pComtradeData->m_nTotalSection/20000;
+    if(ps1 <= 0) ps1 = 1;
     double pis = 60.0/ps1;
     int index = 0;
     int oldindex=-1;
@@ -780,11 +856,24 @@ struct errunit ReadFileThread::ReadDatBinary(ComtradeData *pComtradeData,const Q
             return errunit();
         }
         pSt = byt.data() + secUnitSize*section;
+
+        // 读取时间戳 (大端序)
+        int timestamp = readInt32BE(pSt);
+
         for(int i = 0;i<pComtradeData->m_nChnA;i++)
         {
-            tmpchar[0] = pSt[8+i*2];
-            tmpchar[1] = pSt[9+i*2];
-            memcpy(&tmpshort,tmpchar,2);
+            // Comtrade标准要求大端序传输，但某些系统可能生成小端序数据
+            short tmpshort;
+            if(isLittleEndian())
+            {
+                // 当前系统是小端序，直接memcpy
+                memcpy(&tmpshort, pSt + 4 + i*2, 2);
+            }
+            else
+            {
+                // 当前系统是大端序，需要读取大端数据
+                tmpshort = readInt16BE(pSt + 4 + i*2);
+            }
             pComtradeData->ChannelA[i].m_pFData[section] = tmpshort * pComtradeData->ChannelA[i].m_fA + pComtradeData->ChannelA[i].m_fB;
             if(pComtradeData->ChannelA[i].m_max < fabs(pComtradeData->ChannelA[i].m_pFData[section]))
                 pComtradeData->ChannelA[i].m_max = fabs(pComtradeData->ChannelA[i].m_pFData[section]);
@@ -793,12 +882,18 @@ struct errunit ReadFileThread::ReadDatBinary(ComtradeData *pComtradeData,const Q
             if(pComtradeData->ChannelA[i].m_valMin > pComtradeData->ChannelA[i].m_pFData[section])
                 pComtradeData->ChannelA[i].m_valMin = pComtradeData->ChannelA[i].m_pFData[section];
         }
-        int dst = 8+ pComtradeData->m_nChnA*2;
+        int dst = 4 + pComtradeData->m_nChnA*2;
         for(int i = 0;i<dn;i++)
         {
-            tmpchar[0] = pSt[dst+i*2];
-            tmpchar[1] = pSt[dst+i*2+1];
-            memcpy(&tmpshort,tmpchar,2);
+            short tmpshort;
+            if(isLittleEndian())
+            {
+                memcpy(&tmpshort, pSt + dst + i*2, 2);
+            }
+            else
+            {
+                tmpshort = readInt16BE(pSt + dst + i*2);
+            }
             for(int j = 0;j<16;j++)
             {
                 if(i*16+j<pComtradeData->m_nChnD)
