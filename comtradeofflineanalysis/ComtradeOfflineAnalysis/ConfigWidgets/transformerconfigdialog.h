@@ -11,6 +11,7 @@
 #include <QScrollArea>
 #include <QMessageBox>
 #include <QTimer>
+#include <QFrame>
 #include "../Database/databasemanager.h"
 
 class TransformerConfigDialog : public QDialog
@@ -67,7 +68,7 @@ private:
     QList<QWidget*> m_hvBranchGroups;
 
     // 中压侧
-    QGroupBox *m_mvGroup;  // 新增：中压侧分组容器
+    QFrame *m_mvGroup;  // 中压侧分组容器（使用Frame代替GroupBox以统一风格）
     QDoubleSpinBox *m_mvPrimaryVoltageSpin;
     QSpinBox *m_mvBranchCountSpin;
     QComboBox *m_mvConnectionCombo;
@@ -111,6 +112,7 @@ private:
 
     int m_componentId = -1;
     int m_configId = -1;
+    QString m_frameStyle;  // 二级分组Frame样式
 };
 
 #endif // TRANSFORMERCONFIGDIALOG_H
