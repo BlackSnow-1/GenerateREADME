@@ -69,8 +69,8 @@ void PrimaryComponentWidget::onCustomContextMenu(const QPoint &pos)
     QMenu menu;
     QAction *addBus = menu.addAction("添加母线");
     QAction *addLine = menu.addAction("添加线路");
-    QAction *addTransformerTwo = menu.addAction("添加变压器（两卷变）");
-    QAction *addTransformerThree = menu.addAction("添加变压器（三卷变）");
+    QAction *addTransformerTwo = menu.addAction("添加变压器");
+//    QAction *addTransformerThree = menu.addAction("添加变压器（三卷变）");
     QAction *addGenerator = menu.addAction("添加发电机");
     QAction *addExciter = menu.addAction("添加励磁机");
     QAction *selectedAction = menu.exec(m_tableView->viewport()->mapToGlobal(pos));
@@ -80,9 +80,9 @@ void PrimaryComponentWidget::onCustomContextMenu(const QPoint &pos)
         onAddLine();
     } else if (selectedAction == addTransformerTwo) {
         onAddTransformerTwoWinding();
-    } else if (selectedAction == addTransformerThree) {
-        onAddTransformerThreeWinding();
-    } else if (selectedAction == addGenerator) {
+    } /*else if (selectedAction == addTransformerThree) {
+        onAddTransformerThreeWinding();}*/
+     else if (selectedAction == addGenerator) {
         onAddGenerator();
     } else if (selectedAction == addExciter) {
         onAddExciter();
