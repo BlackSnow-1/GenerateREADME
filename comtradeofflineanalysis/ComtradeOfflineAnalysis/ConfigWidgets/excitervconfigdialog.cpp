@@ -1,4 +1,13 @@
 #include "excitervconfigdialog.h"
+#include <QScrollArea>
+#include <QGridLayout>
+#include <QLabel>
+#include <QVBoxLayout>
+#include <QHBoxLayout>
+#include <QGroupBox>
+#include <QFrame>
+#include <QDialogButtonBox>
+#include <QMessageBox>
 
 ExciterConfigDialog::ExciterConfigDialog(QWidget *parent)
     : QDialog(parent)
@@ -12,84 +21,298 @@ ExciterConfigDialog::ExciterConfigDialog(QWidget *parent)
 void ExciterConfigDialog::setupUI()
 {
     setWindowTitle("励磁机配置");
-    setMinimumWidth(500);
+    setMinimumWidth(830);
+    setMinimumHeight(700);
 
-    QFormLayout *formLayout = new QFormLayout(this);
+    // ========== 公共样式（与母线界面完全一致）==========
+    const QString groupBoxStyle = R"(
+        QGroupBox {
+            font-weight: bold;
+            font-size: 14px;
+            border: 1px solid #999;
+            border-radius: 4px;
+            margin-top: 10px;
+            padding: 12px 12px 10px 12px;
+        }
+        QGroupBox::title {
+            subcontrol-origin: margin;
+            subcontrol-position: top left;
+            left: 12px;
+            padding: 0 6px;
+        }
+    )";
 
+    const QString nestedFrameStyle = R"(
+        QFrame#nestedFrame {
+            border: 1px solid #bbb;
+            border-radius: 4px;
+            background-color: transparent;
+            margin-top: 8px;
+        }
+    )";
+
+    // 嵌套区域内小标题样式
+    const QString subTitleStyle = "font-weight: bold; color: #333;";
+
+    // 下拉框最小宽度
+    const int comboMinWidth = 170;
+
+    // ========== 滚动区域容器 ==========
+    QScrollArea *scrollArea = new QScrollArea(this);
+    scrollArea->setWidgetResizable(true);
+    QWidget *container = new QWidget;
+    QVBoxLayout *mainLayout = new QVBoxLayout(container);
+    mainLayout->setSpacing(15);
+    mainLayout->setContentsMargins(10, 10, 10, 10);
+
+    // ========== 基本信息 ==========
+    QGroupBox *basicGroup = new QGroupBox("基本信息");
+    basicGroup->setStyleSheet(groupBoxStyle);
+    QGridLayout *basicLayout = new QGridLayout(basicGroup);
+    basicLayout->setSpacing(10);
+    basicLayout->setColumnStretch(1, 1);
+    basicLayout->setContentsMargins(15, 10, 15, 10);
+
+    basicLayout->addWidget(new QLabel("励磁机名称:"), 0, 0);
     m_nameEdit = new QLineEdit(this);
-    formLayout->addRow("名称:", m_nameEdit);
+    m_nameEdit->setMinimumHeight(28);
+    basicLayout->addWidget(m_nameEdit, 0, 1);
 
+    basicLayout->addWidget(new QLabel("类别:"), 0, 2);
     m_categoryCombo = new QComboBox(this);
+    m_categoryCombo->setMinimumHeight(28);
+    m_categoryCombo->setMinimumWidth(150);
     m_categoryCombo->addItems({"主励磁", "副励磁"});
-    formLayout->addRow("类别:", m_categoryCombo);
+    basicLayout->addWidget(m_categoryCombo, 0, 3);
 
+    basicLayout->addWidget(new QLabel("相关发电机:"), 1, 0);
+    m_relatedGeneratorCombo = new QComboBox(this);
+    m_relatedGeneratorCombo->setMinimumHeight(28);
+    m_relatedGeneratorCombo->setMinimumWidth(comboMinWidth);
+    basicLayout->addWidget(m_relatedGeneratorCombo, 1, 1);
+    mainLayout->addWidget(basicGroup);
+
+    // ========== 额定参数 ==========
+    QGroupBox *paramGroup = new QGroupBox("额定参数");
+    paramGroup->setStyleSheet(groupBoxStyle);
+    QGridLayout *paramLayout = new QGridLayout(paramGroup);
+    paramLayout->setSpacing(10);
+    paramLayout->setColumnStretch(1, 1);
+    paramLayout->setColumnStretch(3, 1);
+    paramLayout->setContentsMargins(15, 10, 15, 10);
+
+    paramLayout->addWidget(new QLabel("一次额定电压(kV):"), 0, 0);
     m_primaryVoltageSpin = new QDoubleSpinBox(this);
     m_primaryVoltageSpin->setRange(0, 1000);
     m_primaryVoltageSpin->setSuffix(" kV");
     m_primaryVoltageSpin->setValue(10.5);
-    formLayout->addRow("一次额定电压:", m_primaryVoltageSpin);
+    m_primaryVoltageSpin->setMinimumHeight(28);
+    paramLayout->addWidget(m_primaryVoltageSpin, 0, 1);
 
-    m_primaryCurrentSpin = new QDoubleSpinBox(this);
-    m_primaryCurrentSpin->setRange(0, 10000);
-    m_primaryCurrentSpin->setSuffix(" A");
-    m_primaryCurrentSpin->setValue(1000.0);
-    formLayout->addRow("一次额定电流:", m_primaryCurrentSpin);
-
-    m_secondaryCurrentSpin = new QDoubleSpinBox(this);
-    m_secondaryCurrentSpin->setRange(0, 100);
-    m_secondaryCurrentSpin->setSuffix(" A");
-    m_secondaryCurrentSpin->setValue(5.0);
-    formLayout->addRow("二次额定电流:", m_secondaryCurrentSpin);
-
+    paramLayout->addWidget(new QLabel("额定频率(Hz):"), 0, 2);
     m_ratedFrequencySpin = new QDoubleSpinBox(this);
     m_ratedFrequencySpin->setRange(0, 100);
     m_ratedFrequencySpin->setSuffix(" Hz");
     m_ratedFrequencySpin->setValue(50.0);
-    formLayout->addRow("额定频率:", m_ratedFrequencySpin);
+    m_ratedFrequencySpin->setMinimumHeight(28);
+    paramLayout->addWidget(m_ratedFrequencySpin, 0, 3);
 
-    m_relatedGeneratorCombo = new QComboBox(this);
-    formLayout->addRow("相关发电机:", m_relatedGeneratorCombo);
+    paramLayout->addWidget(new QLabel("一次额定电流(A):"), 1, 0);
+    m_primaryCurrentSpin = new QDoubleSpinBox(this);
+    m_primaryCurrentSpin->setRange(0, 10000);
+    m_primaryCurrentSpin->setSuffix(" A");
+    m_primaryCurrentSpin->setValue(1000.0);
+    m_primaryCurrentSpin->setMinimumHeight(28);
+    paramLayout->addWidget(m_primaryCurrentSpin, 1, 1);
 
-    // 电压通道
-    m_zeroSeqVoltageCombo = new QComboBox(this);
+    paramLayout->addWidget(new QLabel("二次额定电流(A):"), 1, 2);
+    m_secondaryCurrentSpin = new QDoubleSpinBox(this);
+    m_secondaryCurrentSpin->setRange(0, 100);
+    m_secondaryCurrentSpin->setSuffix(" A");
+    m_secondaryCurrentSpin->setValue(5.0);
+    m_secondaryCurrentSpin->setMinimumHeight(28);
+    paramLayout->addWidget(m_secondaryCurrentSpin, 1, 3);
+    mainLayout->addWidget(paramGroup);
+
+    // ========== 电压通道配置 ==========
+    QGroupBox *voltageGroup = new QGroupBox("电压通道配置");
+    voltageGroup->setStyleSheet(groupBoxStyle);
+    QVBoxLayout *voltageLayout = new QVBoxLayout(voltageGroup);
+    voltageLayout->setSpacing(12);
+    voltageLayout->setContentsMargins(12, 10, 12, 10);
+
+    // --- 机端相电压通道 ---
+    QFrame *terminalVoltageFrame = new QFrame;
+    terminalVoltageFrame->setObjectName("nestedFrame");
+    terminalVoltageFrame->setStyleSheet(nestedFrameStyle);
+    QGridLayout *terminalLayout = new QGridLayout(terminalVoltageFrame);
+    terminalLayout->setSpacing(10);
+    terminalLayout->setContentsMargins(12, 10, 12, 10);
+
+    QLabel *terminalTitle = new QLabel("机端电压通道");
+    terminalTitle->setStyleSheet(subTitleStyle);
+    terminalLayout->addWidget(terminalTitle, 0, 0, 1, 6);
+
+    terminalLayout->addWidget(new QLabel("A相[Ua]:"), 1, 0);
     m_terminalVoltageACombo = new QComboBox(this);
-    m_terminalVoltageBCombo = new QComboBox(this);
-    m_terminalVoltageCCombo = new QComboBox(this);
-    formLayout->addRow("机端零序电压通道:", m_zeroSeqVoltageCombo);
-    formLayout->addRow("机端电压A相通道:", m_terminalVoltageACombo);
-    formLayout->addRow("机端电压B相通道:", m_terminalVoltageBCombo);
-    formLayout->addRow("机端电压C相通道:", m_terminalVoltageCCombo);
+    m_terminalVoltageACombo->setMinimumHeight(28);
+    m_terminalVoltageACombo->setMinimumWidth(comboMinWidth);
+    terminalLayout->addWidget(m_terminalVoltageACombo, 1, 1);
 
-    // 机端电流
+    terminalLayout->addWidget(new QLabel("B相[Ub]:"), 1, 2);
+    m_terminalVoltageBCombo = new QComboBox(this);
+    m_terminalVoltageBCombo->setMinimumHeight(28);
+    m_terminalVoltageBCombo->setMinimumWidth(comboMinWidth);
+    terminalLayout->addWidget(m_terminalVoltageBCombo, 1, 3);
+
+    terminalLayout->addWidget(new QLabel("C相[Uc]:"), 1, 4);
+    m_terminalVoltageCCombo = new QComboBox(this);
+    m_terminalVoltageCCombo->setMinimumHeight(28);
+    m_terminalVoltageCCombo->setMinimumWidth(comboMinWidth);
+    terminalLayout->addWidget(m_terminalVoltageCCombo, 1, 5);
+
+    voltageLayout->addWidget(terminalVoltageFrame);
+
+    // --- 其他电压通道 ---
+    QFrame *otherVoltageFrame = new QFrame;
+    otherVoltageFrame->setObjectName("nestedFrame");
+    otherVoltageFrame->setStyleSheet(nestedFrameStyle);
+    QGridLayout *otherLayout = new QGridLayout(otherVoltageFrame);
+    otherLayout->setSpacing(10);
+    otherLayout->setContentsMargins(12, 10, 12, 10);
+
+    QLabel *otherTitle = new QLabel("其他电压通道");
+    otherTitle->setStyleSheet(subTitleStyle);
+    otherLayout->addWidget(otherTitle, 0, 0, 1, 4);
+
+    otherLayout->addWidget(new QLabel("零序电压[3U0]:"), 1, 0);
+    m_zeroSeqVoltageCombo = new QComboBox(this);
+    m_zeroSeqVoltageCombo->setMinimumHeight(28);
+    m_zeroSeqVoltageCombo->setMinimumWidth(comboMinWidth);
+    otherLayout->addWidget(m_zeroSeqVoltageCombo, 1, 1);
+    otherLayout->setColumnStretch(2, 1);
+    otherLayout->setColumnStretch(3, 1);
+
+    voltageLayout->addWidget(otherVoltageFrame);
+    mainLayout->addWidget(voltageGroup);
+
+    // ========== 机端电流配置 ==========
+    QGroupBox *terminalCurrentGroup = new QGroupBox("机端电流配置");
+    terminalCurrentGroup->setStyleSheet(groupBoxStyle);
+    QVBoxLayout *terminalCurrentLayout = new QVBoxLayout(terminalCurrentGroup);
+    terminalCurrentLayout->setSpacing(12);
+    terminalCurrentLayout->setContentsMargins(12, 10, 12, 10);
+
+    QFrame *terminalCurrentFrame = new QFrame;
+    terminalCurrentFrame->setObjectName("nestedFrame");
+    terminalCurrentFrame->setStyleSheet(nestedFrameStyle);
+    QGridLayout *tcLayout = new QGridLayout(terminalCurrentFrame);
+    tcLayout->setSpacing(10);
+    tcLayout->setContentsMargins(12, 10, 12, 10);
+
+    QLabel *tcTitle = new QLabel("机端电流通道");
+    tcTitle->setStyleSheet(subTitleStyle);
+    tcLayout->addWidget(tcTitle, 0, 0, 1, 6);
+
+    tcLayout->addWidget(new QLabel("电流方向:"), 1, 0);
     m_terminalCurrentDirCombo = new QComboBox(this);
+    m_terminalCurrentDirCombo->setMinimumHeight(28);
+    m_terminalCurrentDirCombo->setMinimumWidth(100);
     m_terminalCurrentDirCombo->addItem("正向", 0);
     m_terminalCurrentDirCombo->addItem("反向", 1);
-    formLayout->addRow("机端电流方向:", m_terminalCurrentDirCombo);
+    tcLayout->addWidget(m_terminalCurrentDirCombo, 1, 1);
 
+    tcLayout->addWidget(new QLabel("A相[Ia]:"), 1, 2);
     m_terminalCurrentACombo = new QComboBox(this);
-    m_terminalCurrentBCombo = new QComboBox(this);
-    m_terminalCurrentCCombo = new QComboBox(this);
-    formLayout->addRow("机端电流A相通道:", m_terminalCurrentACombo);
-    formLayout->addRow("机端电流B相通道:", m_terminalCurrentBCombo);
-    formLayout->addRow("机端电流C相通道:", m_terminalCurrentCCombo);
+    m_terminalCurrentACombo->setMinimumHeight(28);
+    m_terminalCurrentACombo->setMinimumWidth(comboMinWidth);
+    tcLayout->addWidget(m_terminalCurrentACombo, 1, 3);
 
-    // 中性点电流
+    tcLayout->addWidget(new QLabel("B相[Ib]:"), 1, 4);
+    m_terminalCurrentBCombo = new QComboBox(this);
+    m_terminalCurrentBCombo->setMinimumHeight(28);
+    m_terminalCurrentBCombo->setMinimumWidth(comboMinWidth);
+    tcLayout->addWidget(m_terminalCurrentBCombo, 1, 5);
+
+    tcLayout->addWidget(new QLabel("C相[Ic]:"), 2, 0);
+    m_terminalCurrentCCombo = new QComboBox(this);
+    m_terminalCurrentCCombo->setMinimumHeight(28);
+    m_terminalCurrentCCombo->setMinimumWidth(comboMinWidth);
+    tcLayout->addWidget(m_terminalCurrentCCombo, 2, 1);
+    tcLayout->setColumnStretch(2, 1);
+    tcLayout->setColumnStretch(3, 1);
+    tcLayout->setColumnStretch(4, 1);
+    tcLayout->setColumnStretch(5, 1);
+
+    terminalCurrentLayout->addWidget(terminalCurrentFrame);
+    mainLayout->addWidget(terminalCurrentGroup);
+
+    // ========== 中性点电流配置 ==========
+    QGroupBox *neutralCurrentGroup = new QGroupBox("中性点电流配置");
+    neutralCurrentGroup->setStyleSheet(groupBoxStyle);
+    QVBoxLayout *neutralCurrentLayout = new QVBoxLayout(neutralCurrentGroup);
+    neutralCurrentLayout->setSpacing(12);
+    neutralCurrentLayout->setContentsMargins(12, 10, 12, 10);
+
+    QFrame *neutralCurrentFrame = new QFrame;
+    neutralCurrentFrame->setObjectName("nestedFrame");
+    neutralCurrentFrame->setStyleSheet(nestedFrameStyle);
+    QGridLayout *ncLayout = new QGridLayout(neutralCurrentFrame);
+    ncLayout->setSpacing(10);
+    ncLayout->setContentsMargins(12, 10, 12, 10);
+
+    QLabel *ncTitle = new QLabel("中性点电流通道");
+    ncTitle->setStyleSheet(subTitleStyle);
+    ncLayout->addWidget(ncTitle, 0, 0, 1, 6);
+
+    ncLayout->addWidget(new QLabel("电流方向:"), 1, 0);
     m_neutralCurrentDirCombo = new QComboBox(this);
+    m_neutralCurrentDirCombo->setMinimumHeight(28);
+    m_neutralCurrentDirCombo->setMinimumWidth(100);
     m_neutralCurrentDirCombo->addItem("正向", 0);
     m_neutralCurrentDirCombo->addItem("反向", 1);
-    formLayout->addRow("中性点电流方向:", m_neutralCurrentDirCombo);
+    ncLayout->addWidget(m_neutralCurrentDirCombo, 1, 1);
 
+    ncLayout->addWidget(new QLabel("A相[Ia]:"), 1, 2);
     m_neutralCurrentACombo = new QComboBox(this);
-    m_neutralCurrentBCombo = new QComboBox(this);
-    m_neutralCurrentCCombo = new QComboBox(this);
-    formLayout->addRow("中性点电流A相通道:", m_neutralCurrentACombo);
-    formLayout->addRow("中性点电流B相通道:", m_neutralCurrentBCombo);
-    formLayout->addRow("中性点电流C相通道:", m_neutralCurrentCCombo);
+    m_neutralCurrentACombo->setMinimumHeight(28);
+    m_neutralCurrentACombo->setMinimumWidth(comboMinWidth);
+    ncLayout->addWidget(m_neutralCurrentACombo, 1, 3);
 
+    ncLayout->addWidget(new QLabel("B相[Ib]:"), 1, 4);
+    m_neutralCurrentBCombo = new QComboBox(this);
+    m_neutralCurrentBCombo->setMinimumHeight(28);
+    m_neutralCurrentBCombo->setMinimumWidth(comboMinWidth);
+    ncLayout->addWidget(m_neutralCurrentBCombo, 1, 5);
+
+    ncLayout->addWidget(new QLabel("C相[Ic]:"), 2, 0);
+    m_neutralCurrentCCombo = new QComboBox(this);
+    m_neutralCurrentCCombo->setMinimumHeight(28);
+    m_neutralCurrentCCombo->setMinimumWidth(comboMinWidth);
+    ncLayout->addWidget(m_neutralCurrentCCombo, 2, 1);
+    ncLayout->setColumnStretch(2, 1);
+    ncLayout->setColumnStretch(3, 1);
+    ncLayout->setColumnStretch(4, 1);
+    ncLayout->setColumnStretch(5, 1);
+
+    neutralCurrentLayout->addWidget(neutralCurrentFrame);
+    mainLayout->addWidget(neutralCurrentGroup);
+
+    // ========== 按钮 ==========
     QDialogButtonBox *buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     connect(buttonBox, &QDialogButtonBox::accepted, this, &ExciterConfigDialog::accept);
     connect(buttonBox, &QDialogButtonBox::rejected, this, &ExciterConfigDialog::reject);
-    formLayout->addRow(buttonBox);
+
+    QHBoxLayout *buttonLayout = new QHBoxLayout;
+    buttonLayout->addStretch();
+    buttonLayout->addWidget(buttonBox);
+    buttonLayout->setContentsMargins(15, 5, 15, 5);
+    mainLayout->addLayout(buttonLayout);
+
+    // 将容器放入滚动区域，并设置为对话框的主布局
+    scrollArea->setWidget(container);
+    QVBoxLayout *finalLayout = new QVBoxLayout(this);
+    finalLayout->addWidget(scrollArea);
 }
 
 void ExciterConfigDialog::loadGeneratorComboBox()
