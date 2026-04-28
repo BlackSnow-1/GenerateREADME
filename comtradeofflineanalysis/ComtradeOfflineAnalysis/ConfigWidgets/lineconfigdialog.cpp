@@ -1,4 +1,13 @@
 #include "lineconfigdialog.h"
+#include <QScrollArea>
+#include <QGridLayout>
+#include <QLabel>
+#include <QVBoxLayout>
+#include <QHBoxLayout>
+#include <QGroupBox>
+#include <QFrame>
+#include <QDialogButtonBox>
+#include <QMessageBox>
 
 LineConfigDialog::LineConfigDialog(QWidget *parent)
     : QDialog(parent)
@@ -11,85 +20,228 @@ LineConfigDialog::LineConfigDialog(QWidget *parent)
 void LineConfigDialog::setupUI()
 {
     setWindowTitle("线路配置");
-    setMinimumWidth(500);
+    setMinimumWidth(840);
+    setMinimumHeight(730);
 
-    QFormLayout *formLayout = new QFormLayout(this);
+    // ========== 与母线完全一致的样式 ==========
+    const QString groupBoxStyle = R"(
+        QGroupBox {
+            font-weight: bold;
+            font-size: 14px;
+            border: 1px solid #999;
+            border-radius: 4px;
+            margin-top: 10px;
+            padding: 12px 12px 10px 12px;
+        }
+        QGroupBox::title {
+            subcontrol-origin: margin;
+            subcontrol-position: top left;
+            left: 12px;
+            padding: 0 6px;
+        }
+    )";
 
+    const QString nestedFrameStyle = R"(
+        QFrame#nestedFrame {
+            border: 1px solid #bbb;
+            border-radius: 4px;
+            background-color: transparent;
+            margin-top: 8px;
+        }
+    )";
+
+    const QString subTitleStyle = "font-weight: bold; color: #333;";
+
+    // ========== 滚动区域容器 ==========
+    QScrollArea *scrollArea = new QScrollArea(this);
+    scrollArea->setWidgetResizable(true);
+    QWidget *container = new QWidget;
+    QVBoxLayout *mainLayout = new QVBoxLayout(container);
+    mainLayout->setSpacing(15);
+    mainLayout->setContentsMargins(10, 10, 10, 10);
+
+    // ---------- 基本信息 ----------
+    QGroupBox *basicGroup = new QGroupBox("基本信息");
+    basicGroup->setStyleSheet(groupBoxStyle);
+    QGridLayout *basicLayout = new QGridLayout(basicGroup);
+    basicLayout->setSpacing(10);
+    basicLayout->setColumnStretch(1, 1);
+    basicLayout->setContentsMargins(15, 10, 15, 10);
+
+    basicLayout->addWidget(new QLabel("线路名称:"), 0, 0);
     m_lineNameEdit = new QLineEdit(this);
-    formLayout->addRow("线路名称:", m_lineNameEdit);
+    m_lineNameEdit->setMinimumHeight(28);
+    basicLayout->addWidget(m_lineNameEdit, 0, 1);
 
+    basicLayout->addWidget(new QLabel("相关母线:"), 1, 0);
     m_relatedBusCombo = new QComboBox(this);
-    formLayout->addRow("相关母线:", m_relatedBusCombo);
+    m_relatedBusCombo->setMinimumHeight(28);
+    basicLayout->addWidget(m_relatedBusCombo, 1, 1);
+    mainLayout->addWidget(basicGroup);
 
+    // ---------- 额定参数 ----------
+    QGroupBox *paramGroup = new QGroupBox("额定参数");
+    paramGroup->setStyleSheet(groupBoxStyle);
+    QGridLayout *paramLayout = new QGridLayout(paramGroup);
+    paramLayout->setSpacing(10);
+    paramLayout->setColumnStretch(1, 1);
+    paramLayout->setColumnStretch(3, 1);
+    paramLayout->setContentsMargins(15, 10, 15, 10);
+
+    paramLayout->addWidget(new QLabel("一次额定电压:"), 0, 0);
     m_primaryVoltageSpin = new QDoubleSpinBox(this);
     m_primaryVoltageSpin->setRange(0, 1000);
     m_primaryVoltageSpin->setSuffix(" kV");
-    formLayout->addRow("一次额定电压:", m_primaryVoltageSpin);
+    m_primaryVoltageSpin->setMinimumHeight(28);
+    paramLayout->addWidget(m_primaryVoltageSpin, 0, 1);
 
-    m_branchCountSpin = new QSpinBox(this);
-    m_branchCountSpin->setRange(0, 2);
-    m_branchCountSpin->setValue(1);
-    connect(m_branchCountSpin, QOverload<int>::of(&QSpinBox::valueChanged),
-            this, &LineConfigDialog::onBranchCountChanged);
-    formLayout->addRow("电流分支数:", m_branchCountSpin);
-
-    m_primaryCurrentSpin = new QDoubleSpinBox(this);
-    m_primaryCurrentSpin->setRange(0, 10000);
-    m_primaryCurrentSpin->setSuffix(" A");
-    formLayout->addRow("一次额定电流:", m_primaryCurrentSpin);
-
+    paramLayout->addWidget(new QLabel("二次额定电流:"), 0, 2);
     m_secondaryCurrentSpin = new QDoubleSpinBox(this);
     m_secondaryCurrentSpin->setRange(0, 100);
     m_secondaryCurrentSpin->setSuffix(" A");
     m_secondaryCurrentSpin->setValue(5.0);
-    formLayout->addRow("二次额定电流:", m_secondaryCurrentSpin);
+    m_secondaryCurrentSpin->setMinimumHeight(28);
+    paramLayout->addWidget(m_secondaryCurrentSpin, 0, 3);
 
-    // 分支1组
-    m_branch1Widget = new QWidget(this);
-    QFormLayout *branch1Layout = new QFormLayout(m_branch1Widget);
-    branch1Layout->setContentsMargins(0, 0, 0, 0);
-    branch1Layout->setSpacing(5);
+    paramLayout->addWidget(new QLabel("一次额定电流:"), 1, 0);
+    m_primaryCurrentSpin = new QDoubleSpinBox(this);
+    m_primaryCurrentSpin->setRange(0, 10000);
+    m_primaryCurrentSpin->setSuffix(" A");
+    m_primaryCurrentSpin->setMinimumHeight(28);
+    paramLayout->addWidget(m_primaryCurrentSpin, 1, 1);
+    mainLayout->addWidget(paramGroup);
 
+    // ---------- 电流分支配置 ----------
+    QGroupBox *branchGroup = new QGroupBox("电流分支配置");
+    branchGroup->setStyleSheet(groupBoxStyle);
+    QVBoxLayout *branchOuterLayout = new QVBoxLayout(branchGroup);
+    branchOuterLayout->setSpacing(12);
+    branchOuterLayout->setContentsMargins(12, 10, 12, 10);
+
+    // 分支数控制行
+    QHBoxLayout *branchCountLayout = new QHBoxLayout();
+    branchCountLayout->addWidget(new QLabel("电流分支数:"));
+    m_branchCountSpin = new QSpinBox(this);
+    m_branchCountSpin->setRange(0, 2);
+    m_branchCountSpin->setValue(1);
+    m_branchCountSpin->setMinimumHeight(28);
+    m_branchCountSpin->setFixedWidth(80);
+    branchCountLayout->addWidget(m_branchCountSpin);
+    branchCountLayout->addStretch();
+    branchOuterLayout->addLayout(branchCountLayout);
+
+    connect(m_branchCountSpin, QOverload<int>::of(&QSpinBox::valueChanged),
+            this, &LineConfigDialog::onBranchCountChanged);
+
+    // ===== 分支 1 紧凑布局 =====
+    m_branch1Widget = new QFrame(this);
+    m_branch1Widget->setObjectName("nestedFrame");
+    m_branch1Widget->setStyleSheet(nestedFrameStyle);
+    QVBoxLayout *branch1VBox = new QVBoxLayout(m_branch1Widget);
+    branch1VBox->setSpacing(8);
+
+    // 标题 + 方向（水平排列）
+    QHBoxLayout *b1HeaderLayout = new QHBoxLayout();
+    QLabel *b1Title = new QLabel("分支 1 电流");
+    b1Title->setStyleSheet(subTitleStyle);
+    b1HeaderLayout->addWidget(b1Title);
+    b1HeaderLayout->addStretch();
+    b1HeaderLayout->addWidget(new QLabel("方向:"));
     m_branch1DirCombo = new QComboBox();
     m_branch1DirCombo->addItem("正向", 0);
     m_branch1DirCombo->addItem("反向", 1);
-    branch1Layout->addRow("电流方向:", m_branch1DirCombo);
+    m_branch1DirCombo->setMinimumHeight(28);
+    m_branch1DirCombo->setFixedWidth(100);
+    b1HeaderLayout->addWidget(m_branch1DirCombo);
+    branch1VBox->addLayout(b1HeaderLayout);
 
-    m_branch1IaCombo = new QComboBox();
-    m_branch1IbCombo = new QComboBox();
-    m_branch1IcCombo = new QComboBox();
-    m_branch1I0Combo = new QComboBox();
-    branch1Layout->addRow("通道Ia:", m_branch1IaCombo);
-    branch1Layout->addRow("通道Ib:", m_branch1IbCombo);
-    branch1Layout->addRow("通道Ic:", m_branch1IcCombo);
-    branch1Layout->addRow("通道3I0:", m_branch1I0Combo);
-    formLayout->addRow("电流分支1配置:", m_branch1Widget);
+    // 通道网格（紧凑，不拉伸）
+    QGridLayout *ch1Grid = new QGridLayout();
+    ch1Grid->setSpacing(8);
+    // 固定控件宽度，让标签与控件紧密贴合
+    const int chComboWidth = 150;
+    m_branch1IaCombo = new QComboBox(); m_branch1IaCombo->setMinimumHeight(28); m_branch1IaCombo->setFixedWidth(chComboWidth);
+    m_branch1IbCombo = new QComboBox(); m_branch1IbCombo->setMinimumHeight(28); m_branch1IbCombo->setFixedWidth(chComboWidth);
+    m_branch1IcCombo = new QComboBox(); m_branch1IcCombo->setMinimumHeight(28); m_branch1IcCombo->setFixedWidth(chComboWidth);
+    m_branch1I0Combo = new QComboBox(); m_branch1I0Combo->setMinimumHeight(28); m_branch1I0Combo->setFixedWidth(chComboWidth);
 
-    // 分支2组
-    m_branch2Widget = new QWidget(this);
-    QFormLayout *branch2Layout = new QFormLayout(m_branch2Widget);
-    branch2Layout->setContentsMargins(0, 0, 0, 0);
-    branch2Layout->setSpacing(5);
+    ch1Grid->addWidget(new QLabel("A相:"), 0, 0);
+    ch1Grid->addWidget(m_branch1IaCombo, 0, 1);
+    ch1Grid->addWidget(new QLabel("B相:"), 0, 2);
+    ch1Grid->addWidget(m_branch1IbCombo, 0, 3);
 
+    ch1Grid->addWidget(new QLabel("C相:"), 1, 0);
+    ch1Grid->addWidget(m_branch1IcCombo, 1, 1);
+    ch1Grid->addWidget(new QLabel("3I0:"), 1, 2);
+    ch1Grid->addWidget(m_branch1I0Combo, 1, 3);
+
+    // 列不伸缩，多余空间留在右侧
+    ch1Grid->setColumnStretch(2, 0);
+    ch1Grid->setColumnStretch(3, 0);
+    // 可添加一个拉伸列到最右侧让整体靠左
+    ch1Grid->setColumnStretch(4, 1);
+
+    branch1VBox->addLayout(ch1Grid);
+    branchOuterLayout->addWidget(m_branch1Widget);
+
+    // ===== 分支 2 紧凑布局（与分支1完全一致） =====
+    m_branch2Widget = new QFrame(this);
+    m_branch2Widget->setObjectName("nestedFrame");
+    m_branch2Widget->setStyleSheet(nestedFrameStyle);
+    QVBoxLayout *branch2VBox = new QVBoxLayout(m_branch2Widget);
+    branch2VBox->setSpacing(8);
+
+    QHBoxLayout *b2HeaderLayout = new QHBoxLayout();
+    QLabel *b2Title = new QLabel("分支 2 电流");
+    b2Title->setStyleSheet(subTitleStyle);
+    b2HeaderLayout->addWidget(b2Title);
+    b2HeaderLayout->addStretch();
+    b2HeaderLayout->addWidget(new QLabel("方向:"));
     m_branch2DirCombo = new QComboBox();
     m_branch2DirCombo->addItem("正向", 0);
     m_branch2DirCombo->addItem("反向", 1);
-    branch2Layout->addRow("电流方向:", m_branch2DirCombo);
+    m_branch2DirCombo->setMinimumHeight(28);
+    m_branch2DirCombo->setFixedWidth(100);
+    b2HeaderLayout->addWidget(m_branch2DirCombo);
+    branch2VBox->addLayout(b2HeaderLayout);
 
-    m_branch2IaCombo = new QComboBox();
-    m_branch2IbCombo = new QComboBox();
-    m_branch2IcCombo = new QComboBox();
-    m_branch2I0Combo = new QComboBox();
-    branch2Layout->addRow("通道Ia:", m_branch2IaCombo);
-    branch2Layout->addRow("通道Ib:", m_branch2IbCombo);
-    branch2Layout->addRow("通道Ic:", m_branch2IcCombo);
-    branch2Layout->addRow("通道3I0:", m_branch2I0Combo);
-    formLayout->addRow("电流分支2配置:", m_branch2Widget);
+    QGridLayout *ch2Grid = new QGridLayout();
+    ch2Grid->setSpacing(8);
+    m_branch2IaCombo = new QComboBox(); m_branch2IaCombo->setMinimumHeight(28); m_branch2IaCombo->setFixedWidth(chComboWidth);
+    m_branch2IbCombo = new QComboBox(); m_branch2IbCombo->setMinimumHeight(28); m_branch2IbCombo->setFixedWidth(chComboWidth);
+    m_branch2IcCombo = new QComboBox(); m_branch2IcCombo->setMinimumHeight(28); m_branch2IcCombo->setFixedWidth(chComboWidth);
+    m_branch2I0Combo = new QComboBox(); m_branch2I0Combo->setMinimumHeight(28); m_branch2I0Combo->setFixedWidth(chComboWidth);
 
+    ch2Grid->addWidget(new QLabel("A相:"), 0, 0);
+    ch2Grid->addWidget(m_branch2IaCombo, 0, 1);
+    ch2Grid->addWidget(new QLabel("B相:"), 0, 2);
+    ch2Grid->addWidget(m_branch2IbCombo, 0, 3);
+
+    ch2Grid->addWidget(new QLabel("C相:"), 1, 0);
+    ch2Grid->addWidget(m_branch2IcCombo, 1, 1);
+    ch2Grid->addWidget(new QLabel("3I0:"), 1, 2);
+    ch2Grid->addWidget(m_branch2I0Combo, 1, 3);
+
+    ch2Grid->setColumnStretch(4, 1);
+
+    branch2VBox->addLayout(ch2Grid);
+    branchOuterLayout->addWidget(m_branch2Widget);
+
+    mainLayout->addWidget(branchGroup);
+
+    // ========== 按钮 ==========
     QDialogButtonBox *buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     connect(buttonBox, &QDialogButtonBox::accepted, this, &LineConfigDialog::accept);
     connect(buttonBox, &QDialogButtonBox::rejected, this, &LineConfigDialog::reject);
-    formLayout->addRow(buttonBox);
+    QHBoxLayout *buttonLayout = new QHBoxLayout;
+    buttonLayout->addStretch();
+    buttonLayout->addWidget(buttonBox);
+    buttonLayout->setContentsMargins(15, 5, 15, 5);
+    mainLayout->addLayout(buttonLayout);
+
+    scrollArea->setWidget(container);
+    QVBoxLayout *finalLayout = new QVBoxLayout(this);
+    finalLayout->addWidget(scrollArea);
 
     onBranchCountChanged(m_branchCountSpin->value());
 }
@@ -157,11 +309,6 @@ void LineConfigDialog::accept()
     if (m_secondaryCurrentSpin->value() <= 0) {
         QMessageBox::warning(this, "警告", "二次额定电流必须大于0！");
         return;
-    }
-
-    // 如果分支数>=1，检查分支1是否至少有一个通道被选择（可以根据需要放宽）
-    if (m_branchCountSpin->value() >= 1) {
-        // 可选：检查是否至少配置了一个通道
     }
 
     QDialog::accept();
