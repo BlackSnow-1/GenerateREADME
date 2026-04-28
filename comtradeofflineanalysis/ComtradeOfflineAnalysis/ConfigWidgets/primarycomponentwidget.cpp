@@ -165,7 +165,7 @@ void PrimaryComponentWidget::onAddTransformerTwoWinding()
         QVariantMap component;
         component["type"] = "变压器";
         component["name"] = transData["name"];
-        component["remark"] = "";
+        component["remark"] = transData["winding_type"];
         if (DatabaseManager::instance()->savePrimaryComponent(component)) {
             int componentId = component["id"].toInt();
             if (componentId <= 0) {
@@ -354,6 +354,13 @@ void PrimaryComponentWidget::onTableDoubleClicked(const QModelIndex &index)
                 QVariantMap updatedData = dialog.getData();
                 updatedData["component_id"] = id;
                 updatedData["id"] = config["id"];
+                // 更新一次元件表的备注（绕组类型）
+                QVariantMap component;
+                component["id"] = id;
+                component["type"] = "变压器";
+                component["name"] = updatedData["name"];
+                component["remark"] = updatedData["winding_type"];
+                DatabaseManager::instance()->savePrimaryComponent(component);
                 if (DatabaseManager::instance()->saveTransformerConfig(updatedData)) {
                     loadComponents();
                     QMessageBox::information(this, "提示", "变压器修改成功！");
