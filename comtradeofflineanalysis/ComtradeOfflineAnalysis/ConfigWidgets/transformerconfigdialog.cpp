@@ -110,7 +110,7 @@ void TransformerConfigDialog::setupUI()
     row++;
     hvLayout->addWidget(new QLabel("接线方式:"), row, 0);
     m_hvConnectionCombo = new QComboBox;
-    m_hvConnectionCombo->addItems({"Y", "D", "Yn"});
+    m_hvConnectionCombo->addItems({"Y", "D"});
     hvLayout->addWidget(m_hvConnectionCombo, row, 1);
     row++;
     // 高压侧 - 零序电流通道
@@ -202,7 +202,7 @@ void TransformerConfigDialog::setupUI()
     row++;
     mvLayout->addWidget(new QLabel("接线方式:"), row, 0);
     m_mvConnectionCombo = new QComboBox;
-    m_mvConnectionCombo->addItems({"y0", "yn0", "d11", "d1"});
+    m_mvConnectionCombo->addItems({"Y12", "Y6", "D1", "D5","D7","D11"});
     mvLayout->addWidget(m_mvConnectionCombo, row, 1);
     row++;
     // 中压侧 - 零序电流通道
@@ -280,7 +280,7 @@ void TransformerConfigDialog::setupUI()
     row++;
     lvLayout->addWidget(new QLabel("接线方式:"), row, 0);
     m_lvConnectionCombo = new QComboBox;
-    m_lvConnectionCombo->addItems({"y0", "yn0", "d11", "d1"});
+    m_lvConnectionCombo->addItems({"Y12", "Y6", "D1", "D5","D7","D11"});
     lvLayout->addWidget(m_lvConnectionCombo, row, 1);
     row++;
     m_lvZeroSeqCurrentLabel = new QLabel("零序电流通道:");
