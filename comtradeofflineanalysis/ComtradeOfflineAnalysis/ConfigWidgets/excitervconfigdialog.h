@@ -33,6 +33,8 @@ private:
     QLineEdit *m_nameEdit;
     QComboBox *m_categoryCombo;
     QDoubleSpinBox *m_primaryVoltageSpin;
+    QDoubleSpinBox *m_primaryCurrentSpin;
+    QDoubleSpinBox *m_secondaryCurrentSpin;
     QDoubleSpinBox *m_ratedFrequencySpin;
     QComboBox *m_relatedGeneratorCombo;
 

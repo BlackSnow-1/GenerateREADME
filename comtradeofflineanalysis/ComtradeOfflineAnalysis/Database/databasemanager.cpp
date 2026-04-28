@@ -147,6 +147,7 @@ bool DatabaseManager::initialize(const QString& dbPath)
         createGeneratorProtectionTable() &&
         createExciterConfigTable() &&
         createExciterProtectionTable() &&
+        upgradeExciterConfigTable() &&
         createTransformerConfigTable() &&
         createTransformerProtectionTable() &&
         createJudgmentTypeDefinitionTable()) {
@@ -2479,9 +2480,9 @@ bool DatabaseManager::createLineConfigTable()
             component_id INTEGER NOT NULL UNIQUE,
             line_name TEXT NOT NULL,
             related_bus_id INTEGER,
-            primary_voltage REAL DEFAULT 0.0,
+            primary_voltage REAL DEFAULT 220.0,
             current_branch_count INTEGER DEFAULT 1,
-            primary_current REAL DEFAULT 0.0,
+            primary_current REAL DEFAULT 500.0,
             secondary_current REAL DEFAULT 5.0,
             branch1_direction INTEGER DEFAULT 0,
             branch1_channel_ia_id INTEGER,
@@ -3497,7 +3498,9 @@ bool DatabaseManager::createExciterConfigTable()
             component_id INTEGER NOT NULL UNIQUE,
             name TEXT NOT NULL,
             category TEXT,
-            primary_voltage REAL DEFAULT 0.0,
+            primary_voltage REAL DEFAULT 10.5,
+            primary_current REAL DEFAULT 1000.0,
+            secondary_current REAL DEFAULT 5.0,
             rated_frequency REAL DEFAULT 50.0,
             related_generator_id INTEGER,
             channel_zero_seq_voltage INTEGER,
@@ -3554,6 +3557,34 @@ bool DatabaseManager::createExciterProtectionTable()
     )";
     return query.exec(sql);
 }
+
+    // 数据库升级：为励磁机配置表添加一次额定电流和二次额定电流字段
+bool DatabaseManager::upgradeExciterConfigTable()
+{
+    QSqlQuery pragma(m_database);
+    pragma.exec("PRAGMA table_info(ExciterConfigTable)");
+    QSet<QString> existingColumns;
+    while (pragma.next()) {
+        existingColumns.insert(pragma.value(1).toString());
+    }
+
+    auto addColumnIfNotExists = [&](const QString &colDef) {
+        QString colName = colDef.split(' ').first();
+        if (!existingColumns.contains(colName)) {
+            QSqlQuery alter(m_database);
+            if (!alter.exec("ALTER TABLE ExciterConfigTable ADD COLUMN " + colDef)) {
+                qDebug() << "Failed to add column to ExciterConfigTable:" << colDef << alter.lastError().text();
+            }
+        }
+    };
+
+    // 添加一次额定电流（默认值1000A，适用于励磁机）
+    addColumnIfNotExists("primary_current REAL DEFAULT 1000.0");
+    // 添加二次额定电流（默认值5A，标准电流互感器输出）
+    addColumnIfNotExists("secondary_current REAL DEFAULT 5.0");
+
+    return true;
+}
 // ==================== 励磁机配置相关 ====================
 bool DatabaseManager::saveExciterConfig(const QVariantMap& config)
 {
@@ -3565,6 +3596,8 @@ bool DatabaseManager::saveExciterConfig(const QVariantMap& config)
                 name = :name,
                 category = :category,
                 primary_voltage = :primary_voltage,
+                primary_current = :primary_current,
+                secondary_current = :secondary_current,
                 rated_frequency = :rated_frequency,
                 related_generator_id = :related_generator_id,
                 channel_zero_seq_voltage = :channel_zero_seq_voltage,
@@ -3586,8 +3619,8 @@ bool DatabaseManager::saveExciterConfig(const QVariantMap& config)
         // 插入
         query.prepare(R"(
             INSERT INTO ExciterConfigTable (
-                component_id, name, category, primary_voltage, rated_frequency,
-                related_generator_id,
+                component_id, name, category, primary_voltage, primary_current, secondary_current,
+                rated_frequency, related_generator_id,
                 channel_zero_seq_voltage,
                 channel_terminal_voltage_a, channel_terminal_voltage_b, channel_terminal_voltage_c,
                 terminal_current_direction,
@@ -3595,8 +3628,8 @@ bool DatabaseManager::saveExciterConfig(const QVariantMap& config)
                 neutral_current_direction,
                 channel_neutral_current_a, channel_neutral_current_b, channel_neutral_current_c
             ) VALUES (
-                :component_id, :name, :category, :primary_voltage, :rated_frequency,
-                :related_generator_id,
+                :component_id, :name, :category, :primary_voltage, :primary_current, :secondary_current,
+                :rated_frequency, :related_generator_id,
                 :channel_zero_seq_voltage,
                 :channel_terminal_voltage_a, :channel_terminal_voltage_b, :channel_terminal_voltage_c,
                 :terminal_current_direction,
@@ -3611,6 +3644,8 @@ bool DatabaseManager::saveExciterConfig(const QVariantMap& config)
     query.bindValue(":name", config["name"]);
     query.bindValue(":category", config["category"]);
     query.bindValue(":primary_voltage", config["primary_voltage"]);
+    query.bindValue(":primary_current", config["primary_current"]);
+    query.bindValue(":secondary_current", config["secondary_current"]);
     query.bindValue(":rated_frequency", config["rated_frequency"]);
     query.bindValue(":related_generator_id", config["related_generator_id"]);
     query.bindValue(":channel_zero_seq_voltage", config["channel_zero_seq_voltage"].toInt() > 0 ? config["channel_zero_seq_voltage"] : QVariant());
@@ -3656,6 +3691,8 @@ QVariantMap DatabaseManager::loadExciterConfig(int componentId)
         config["name"] = query.value("name");
         config["category"] = query.value("category");
         config["primary_voltage"] = query.value("primary_voltage");
+        config["primary_current"] = query.value("primary_current");
+        config["secondary_current"] = query.value("secondary_current");
         config["rated_frequency"] = query.value("rated_frequency");
         config["related_generator_id"] = query.value("related_generator_id");
         config["channel_zero_seq_voltage"] = query.value("channel_zero_seq_voltage");
@@ -4003,7 +4040,9 @@ bool DatabaseManager::createTransformerConfigTable()
             winding_type TEXT,
             rated_capacity REAL,
 
-            hv_primary_voltage REAL,
+            hv_primary_voltage REAL DEFAULT 220.0,
+            hv_primary_current REAL DEFAULT 1000,
+            hv_secondary_current REAL DEFAULT 5,
             hv_branch_count INTEGER DEFAULT 1,
             hv_connection TEXT,
             hv_zero_seq_current_id INTEGER,
@@ -4021,7 +4060,9 @@ bool DatabaseManager::createTransformerConfigTable()
             hv_branch2_channel_b_id INTEGER,
             hv_branch2_channel_c_id INTEGER,
 
-            mv_primary_voltage REAL,
+            mv_primary_voltage REAL DEFAULT 110.0,
+            mv_primary_current REAL DEFAULT 1000,
+            mv_secondary_current REAL DEFAULT 5,
             mv_branch_count INTEGER DEFAULT 1,
             mv_connection TEXT,
             mv_zero_seq_current_id INTEGER,
@@ -4039,7 +4080,9 @@ bool DatabaseManager::createTransformerConfigTable()
             mv_branch2_channel_b_id INTEGER,
             mv_branch2_channel_c_id INTEGER,
 
-            lv_primary_voltage REAL,
+            lv_primary_voltage REAL DEFAULT 35.0,
+            lv_primary_current REAL DEFAULT 1000,
+            lv_secondary_current REAL DEFAULT 5,
             lv_branch_count INTEGER DEFAULT 1,
             lv_connection TEXT,
             lv_zero_seq_current_id INTEGER,
@@ -4126,7 +4169,9 @@ bool DatabaseManager::createTransformerConfigTable()
             }
         }
     };
-    addColumnIfNotExists("mv_primary_voltage REAL");
+    addColumnIfNotExists("hv_primary_voltage REAL DEFAULT 220.0");
+    addColumnIfNotExists("mv_primary_voltage REAL DEFAULT 110.0");
+    addColumnIfNotExists("lv_primary_voltage REAL DEFAULT 35.0");
     addColumnIfNotExists("mv_branch_count INTEGER DEFAULT 1");
     addColumnIfNotExists("mv_connection TEXT");
     addColumnIfNotExists("mv_zero_seq_current_id INTEGER");
@@ -4143,6 +4188,13 @@ bool DatabaseManager::createTransformerConfigTable()
     addColumnIfNotExists("mv_branch2_channel_a_id INTEGER");
     addColumnIfNotExists("mv_branch2_channel_b_id INTEGER");
     addColumnIfNotExists("mv_branch2_channel_c_id INTEGER");
+
+    addColumnIfNotExists("hv_primary_current REAL DEFAULT 1000");
+    addColumnIfNotExists("hv_secondary_current REAL DEFAULT 5");
+    addColumnIfNotExists("mv_primary_current REAL DEFAULT 1000");
+    addColumnIfNotExists("mv_secondary_current REAL DEFAULT 5");
+    addColumnIfNotExists("lv_primary_current REAL DEFAULT 1000");
+    addColumnIfNotExists("lv_secondary_current REAL DEFAULT 5");
 
     return true;
 }
@@ -4187,6 +4239,8 @@ bool DatabaseManager::saveTransformerConfig(const QVariantMap& config)
                 winding_type = :winding_type,
                 rated_capacity = :rated_capacity,
                 hv_primary_voltage = :hv_primary_voltage,
+                hv_primary_current = :hv_primary_current,
+                hv_secondary_current = :hv_secondary_current,
                 hv_branch_count = :hv_branch_count,
                 hv_connection = :hv_connection,
                 hv_zero_seq_current_id = :hv_zero_seq_current_id,
@@ -4204,6 +4258,8 @@ bool DatabaseManager::saveTransformerConfig(const QVariantMap& config)
                 hv_branch2_channel_b_id = :hv_branch2_channel_b_id,
                 hv_branch2_channel_c_id = :hv_branch2_channel_c_id,
                 mv_primary_voltage = :mv_primary_voltage,
+                mv_primary_current = :mv_primary_current,
+                mv_secondary_current = :mv_secondary_current,
                 mv_branch_count = :mv_branch_count,
                 mv_connection = :mv_connection,
                 mv_zero_seq_current_id = :mv_zero_seq_current_id,
@@ -4221,6 +4277,8 @@ bool DatabaseManager::saveTransformerConfig(const QVariantMap& config)
                 mv_branch2_channel_b_id = :mv_branch2_channel_b_id,
                 mv_branch2_channel_c_id = :mv_branch2_channel_c_id,
                 lv_primary_voltage = :lv_primary_voltage,
+                lv_primary_current = :lv_primary_current,
+                lv_secondary_current = :lv_secondary_current,
                 lv_branch_count = :lv_branch_count,
                 lv_connection = :lv_connection,
                 lv_zero_seq_current_id = :lv_zero_seq_current_id,
@@ -4249,17 +4307,17 @@ bool DatabaseManager::saveTransformerConfig(const QVariantMap& config)
         query.prepare(R"(
             INSERT INTO TransformerConfigTable (
                 component_id, name, transformer_type, winding_type, rated_capacity,
-                hv_primary_voltage, hv_branch_count, hv_connection,
+                hv_primary_voltage, hv_primary_current, hv_secondary_current, hv_branch_count, hv_connection,
                 hv_zero_seq_current_id, hv_gap_zero_seq_current_id, hv_zero_seq_voltage_id,
                 hv_voltage_a_id, hv_voltage_b_id, hv_voltage_c_id,
                 hv_branch1_direction, hv_branch1_channel_a_id, hv_branch1_channel_b_id, hv_branch1_channel_c_id,
                 hv_branch2_direction, hv_branch2_channel_a_id, hv_branch2_channel_b_id, hv_branch2_channel_c_id,
-                mv_primary_voltage, mv_branch_count, mv_connection,
+                mv_primary_voltage, mv_primary_current, mv_secondary_current, mv_branch_count, mv_connection,
                 mv_zero_seq_current_id, mv_gap_zero_seq_current_id, mv_zero_seq_voltage_id,
                 mv_voltage_a_id, mv_voltage_b_id, mv_voltage_c_id,
                 mv_branch1_direction, mv_branch1_channel_a_id, mv_branch1_channel_b_id, mv_branch1_channel_c_id,
                 mv_branch2_direction, mv_branch2_channel_a_id, mv_branch2_channel_b_id, mv_branch2_channel_c_id,
-                lv_primary_voltage, lv_branch_count, lv_connection,
+                lv_primary_voltage, lv_primary_current, lv_secondary_current, lv_branch_count, lv_connection,
                 lv_zero_seq_current_id, lv_gap_zero_seq_current_id, lv_zero_seq_voltage_id,
                 lv_voltage_a_id, lv_voltage_b_id, lv_voltage_c_id,
                 lv_branch1_direction, lv_branch1_channel_a_id, lv_branch1_channel_b_id, lv_branch1_channel_c_id,
@@ -4267,17 +4325,17 @@ bool DatabaseManager::saveTransformerConfig(const QVariantMap& config)
                 lv_branch3_direction, lv_branch3_channel_a_id, lv_branch3_channel_b_id, lv_branch3_channel_c_id
             ) VALUES (
                 :component_id, :name, :transformer_type, :winding_type, :rated_capacity,
-                :hv_primary_voltage, :hv_branch_count, :hv_connection,
+                :hv_primary_voltage, :hv_primary_current, :hv_secondary_current, :hv_branch_count, :hv_connection,
                 :hv_zero_seq_current_id, :hv_gap_zero_seq_current_id, :hv_zero_seq_voltage_id,
                 :hv_voltage_a_id, :hv_voltage_b_id, :hv_voltage_c_id,
                 :hv_branch1_direction, :hv_branch1_channel_a_id, :hv_branch1_channel_b_id, :hv_branch1_channel_c_id,
                 :hv_branch2_direction, :hv_branch2_channel_a_id, :hv_branch2_channel_b_id, :hv_branch2_channel_c_id,
-                :mv_primary_voltage, :mv_branch_count, :mv_connection,
+                :mv_primary_voltage, :mv_primary_current, :mv_secondary_current, :mv_branch_count, :mv_connection,
                 :mv_zero_seq_current_id, :mv_gap_zero_seq_current_id, :mv_zero_seq_voltage_id,
                 :mv_voltage_a_id, :mv_voltage_b_id, :mv_voltage_c_id,
                 :mv_branch1_direction, :mv_branch1_channel_a_id, :mv_branch1_channel_b_id, :mv_branch1_channel_c_id,
                 :mv_branch2_direction, :mv_branch2_channel_a_id, :mv_branch2_channel_b_id, :mv_branch2_channel_c_id,
-                :lv_primary_voltage, :lv_branch_count, :lv_connection,
+                :lv_primary_voltage, :lv_primary_current, :lv_secondary_current, :lv_branch_count, :lv_connection,
                 :lv_zero_seq_current_id, :lv_gap_zero_seq_current_id, :lv_zero_seq_voltage_id,
                 :lv_voltage_a_id, :lv_voltage_b_id, :lv_voltage_c_id,
                 :lv_branch1_direction, :lv_branch1_channel_a_id, :lv_branch1_channel_b_id, :lv_branch1_channel_c_id,
@@ -4294,6 +4352,8 @@ bool DatabaseManager::saveTransformerConfig(const QVariantMap& config)
     query.bindValue(":winding_type", config["winding_type"]);
     query.bindValue(":rated_capacity", config["rated_capacity"]);
     query.bindValue(":hv_primary_voltage", config["hv_primary_voltage"]);
+    query.bindValue(":hv_primary_current", config["hv_primary_current"]);
+    query.bindValue(":hv_secondary_current", config["hv_secondary_current"]);
     query.bindValue(":hv_branch_count", config["hv_branch_count"]);
     query.bindValue(":hv_connection", config["hv_connection"]);
     bindInt(":hv_zero_seq_current_id", config["hv_zero_seq_current_id"].toInt());
@@ -4313,6 +4373,8 @@ bool DatabaseManager::saveTransformerConfig(const QVariantMap& config)
 
     // 中压侧
     query.bindValue(":mv_primary_voltage", config["mv_primary_voltage"]);
+    query.bindValue(":mv_primary_current", config["mv_primary_current"]);
+    query.bindValue(":mv_secondary_current", config["mv_secondary_current"]);
     query.bindValue(":mv_branch_count", config["mv_branch_count"]);
     query.bindValue(":mv_connection", config["mv_connection"]);
     bindInt(":mv_zero_seq_current_id", config["mv_zero_seq_current_id"].toInt());
@@ -4332,6 +4394,8 @@ bool DatabaseManager::saveTransformerConfig(const QVariantMap& config)
 
     // 低压侧
     query.bindValue(":lv_primary_voltage", config["lv_primary_voltage"]);
+    query.bindValue(":lv_primary_current", config["lv_primary_current"]);
+    query.bindValue(":lv_secondary_current", config["lv_secondary_current"]);
     query.bindValue(":lv_branch_count", config["lv_branch_count"]);
     query.bindValue(":lv_connection", config["lv_connection"]);
     bindInt(":lv_zero_seq_current_id", config["lv_zero_seq_current_id"].toInt());
@@ -4385,6 +4449,8 @@ QVariantMap DatabaseManager::loadTransformerConfig(int componentId)
         config["rated_capacity"] = query.value("rated_capacity");
 
         config["hv_primary_voltage"] = query.value("hv_primary_voltage");
+        config["hv_primary_current"] = query.value("hv_primary_current");
+        config["hv_secondary_current"] = query.value("hv_secondary_current");
         config["hv_branch_count"] = query.value("hv_branch_count");
         config["hv_connection"] = query.value("hv_connection");
         config["hv_zero_seq_current_id"] = query.value("hv_zero_seq_current_id");
@@ -4403,6 +4469,8 @@ QVariantMap DatabaseManager::loadTransformerConfig(int componentId)
         config["hv_branch2_channel_c_id"] = query.value("hv_branch2_channel_c_id");
 
         config["mv_primary_voltage"] = query.value("mv_primary_voltage");
+        config["mv_primary_current"] = query.value("mv_primary_current");
+        config["mv_secondary_current"] = query.value("mv_secondary_current");
         config["mv_branch_count"] = query.value("mv_branch_count");
         config["mv_connection"] = query.value("mv_connection");
         config["mv_zero_seq_current_id"] = query.value("mv_zero_seq_current_id");
@@ -4421,6 +4489,8 @@ QVariantMap DatabaseManager::loadTransformerConfig(int componentId)
         config["mv_branch2_channel_c_id"] = query.value("mv_branch2_channel_c_id");
 
         config["lv_primary_voltage"] = query.value("lv_primary_voltage");
+        config["lv_primary_current"] = query.value("lv_primary_current");
+        config["lv_secondary_current"] = query.value("lv_secondary_current");
         config["lv_branch_count"] = query.value("lv_branch_count");
         config["lv_connection"] = query.value("lv_connection");
         config["lv_zero_seq_current_id"] = query.value("lv_zero_seq_current_id");

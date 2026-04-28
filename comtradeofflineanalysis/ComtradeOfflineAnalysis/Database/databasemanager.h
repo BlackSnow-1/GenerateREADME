@@ -252,6 +252,7 @@ public:
     // 励磁机配置相关
     bool createExciterConfigTable();
     bool createExciterProtectionTable();
+    bool upgradeExciterConfigTable();
     bool saveExciterConfig(const QVariantMap& config);
     QVariantMap loadExciterConfig(int componentId);
     bool deleteExciterConfig(int componentId);

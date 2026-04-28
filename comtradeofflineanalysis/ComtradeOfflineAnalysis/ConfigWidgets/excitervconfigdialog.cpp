@@ -26,7 +26,20 @@ void ExciterConfigDialog::setupUI()
     m_primaryVoltageSpin = new QDoubleSpinBox(this);
     m_primaryVoltageSpin->setRange(0, 1000);
     m_primaryVoltageSpin->setSuffix(" kV");
+    m_primaryVoltageSpin->setValue(10.5);
     formLayout->addRow("一次额定电压:", m_primaryVoltageSpin);
+
+    m_primaryCurrentSpin = new QDoubleSpinBox(this);
+    m_primaryCurrentSpin->setRange(0, 10000);
+    m_primaryCurrentSpin->setSuffix(" A");
+    m_primaryCurrentSpin->setValue(1000.0);
+    formLayout->addRow("一次额定电流:", m_primaryCurrentSpin);
+
+    m_secondaryCurrentSpin = new QDoubleSpinBox(this);
+    m_secondaryCurrentSpin->setRange(0, 100);
+    m_secondaryCurrentSpin->setSuffix(" A");
+    m_secondaryCurrentSpin->setValue(5.0);
+    formLayout->addRow("二次额定电流:", m_secondaryCurrentSpin);
 
     m_ratedFrequencySpin = new QDoubleSpinBox(this);
     m_ratedFrequencySpin->setRange(0, 100);
@@ -154,6 +167,8 @@ QVariantMap ExciterConfigDialog::getData() const
     data["name"] = m_nameEdit->text().trimmed();
     data["category"] = m_categoryCombo->currentText();
     data["primary_voltage"] = m_primaryVoltageSpin->value();
+    data["primary_current"] = m_primaryCurrentSpin->value();
+    data["secondary_current"] = m_secondaryCurrentSpin->value();
     data["rated_frequency"] = m_ratedFrequencySpin->value();
     data["related_generator_id"] = m_relatedGeneratorCombo->currentData().toInt();
 
@@ -181,6 +196,8 @@ void ExciterConfigDialog::setData(const QVariantMap &data)
     m_nameEdit->setText(data["name"].toString());
     m_categoryCombo->setCurrentText(data["category"].toString());
     m_primaryVoltageSpin->setValue(data["primary_voltage"].toDouble());
+    m_primaryCurrentSpin->setValue(data["primary_current"].toDouble());
+    m_secondaryCurrentSpin->setValue(data["secondary_current"].toDouble());
     m_ratedFrequencySpin->setValue(data["rated_frequency"].toDouble());
 
     int genId = data["related_generator_id"].toInt();
