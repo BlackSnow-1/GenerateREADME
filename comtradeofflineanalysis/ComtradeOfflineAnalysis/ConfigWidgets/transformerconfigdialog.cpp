@@ -83,7 +83,7 @@ void TransformerConfigDialog::setupUI()
     m_windingCombo->addItems({"两卷变", "三卷变"});
     connect(m_windingCombo, &QComboBox::currentTextChanged, this, &TransformerConfigDialog::onWindingTypeChanged);
     basicLayout->addWidget(m_windingCombo, 0, 5);
-    basicLayout->addWidget(new QLabel("额定容量(MVA):"), 0, 6);
+    basicLayout->addWidget(new QLabel("额定容量:"), 0, 6);
     m_ratedCapacitySpin = new QDoubleSpinBox;
     m_ratedCapacitySpin->setRange(0, 10000);
     m_ratedCapacitySpin->setSuffix(" MVA");
@@ -99,7 +99,7 @@ void TransformerConfigDialog::setupUI()
     hvLayout->setContentsMargins(15, 10, 15, 10);
 
     // 第1行：所有额定参数在一行
-    hvLayout->addWidget(new QLabel("一次额定电压(kV):"), 0, 0);
+    hvLayout->addWidget(new QLabel("一次额定电压:"), 0, 0);
     m_hvPrimaryVoltageSpin = new QDoubleSpinBox;
     m_hvPrimaryVoltageSpin->setRange(0, 1000);
     m_hvPrimaryVoltageSpin->setSuffix(" kV");
@@ -107,7 +107,7 @@ void TransformerConfigDialog::setupUI()
     m_hvPrimaryVoltageSpin->setMinimumWidth(80);
     hvLayout->addWidget(m_hvPrimaryVoltageSpin, 0, 1);
 
-    hvLayout->addWidget(new QLabel("一次额定电流(A):"), 0, 2);
+    hvLayout->addWidget(new QLabel("一次额定电流:"), 0, 2);
     m_hvPrimaryCurrentSpin = new QDoubleSpinBox;
     m_hvPrimaryCurrentSpin->setRange(0, 10000);
     m_hvPrimaryCurrentSpin->setSuffix(" A");
@@ -116,7 +116,7 @@ void TransformerConfigDialog::setupUI()
     m_hvPrimaryCurrentSpin->setMinimumWidth(80);
     hvLayout->addWidget(m_hvPrimaryCurrentSpin, 0, 3);
 
-    hvLayout->addWidget(new QLabel("二次额定电流(A):"), 0, 4);
+    hvLayout->addWidget(new QLabel("二次额定电流:"), 0, 4);
     m_hvSecondaryCurrentSpin = new QDoubleSpinBox;
     m_hvSecondaryCurrentSpin->setRange(0, 10000);
     m_hvSecondaryCurrentSpin->setSuffix(" A");
@@ -236,7 +236,7 @@ void TransformerConfigDialog::setupUI()
     mvLayout->addWidget(mvTitle, 0, 0, 1, 10);
 
     // 第1行：所有额定参数在一行
-    mvLayout->addWidget(new QLabel("一次额定电压(kV):"), 1, 0);
+    mvLayout->addWidget(new QLabel("一次额定电压:"), 1, 0);
     m_mvPrimaryVoltageSpin = new QDoubleSpinBox;
     m_mvPrimaryVoltageSpin->setRange(0, 1000);
     m_mvPrimaryVoltageSpin->setSuffix(" kV");
@@ -244,7 +244,7 @@ void TransformerConfigDialog::setupUI()
     m_mvPrimaryVoltageSpin->setMinimumWidth(80);
     mvLayout->addWidget(m_mvPrimaryVoltageSpin, 1, 1);
 
-    mvLayout->addWidget(new QLabel("一次额定电流(A):"), 1, 2);
+    mvLayout->addWidget(new QLabel("一次额定电流:"), 1, 2);
     m_mvPrimaryCurrentSpin = new QDoubleSpinBox;
     m_mvPrimaryCurrentSpin->setRange(0, 10000);
     m_mvPrimaryCurrentSpin->setSuffix(" A");
@@ -253,7 +253,7 @@ void TransformerConfigDialog::setupUI()
     m_mvPrimaryCurrentSpin->setMinimumWidth(80);
     mvLayout->addWidget(m_mvPrimaryCurrentSpin, 1, 3);
 
-    mvLayout->addWidget(new QLabel("二次额定电流(A):"), 1, 4);
+    mvLayout->addWidget(new QLabel("二次额定电流:"), 1, 4);
     m_mvSecondaryCurrentSpin = new QDoubleSpinBox;
     m_mvSecondaryCurrentSpin->setRange(0, 10000);
     m_mvSecondaryCurrentSpin->setSuffix(" A");
@@ -359,7 +359,7 @@ void TransformerConfigDialog::setupUI()
     lvLayout->setContentsMargins(15, 10, 15, 10);
 
     // 第1行：所有额定参数在一行
-    lvLayout->addWidget(new QLabel("一次额定电压(kV):"), 0, 0);
+    lvLayout->addWidget(new QLabel("一次额定电压:"), 0, 0);
     m_lvPrimaryVoltageSpin = new QDoubleSpinBox;
     m_lvPrimaryVoltageSpin->setRange(0, 1000);
     m_lvPrimaryVoltageSpin->setSuffix(" kV");
@@ -367,7 +367,7 @@ void TransformerConfigDialog::setupUI()
     m_lvPrimaryVoltageSpin->setMinimumWidth(80);
     lvLayout->addWidget(m_lvPrimaryVoltageSpin, 0, 1);
 
-    lvLayout->addWidget(new QLabel("一次额定电流(A):"), 0, 2);
+    lvLayout->addWidget(new QLabel("一次额定电流:"), 0, 2);
     m_lvPrimaryCurrentSpin = new QDoubleSpinBox;
     m_lvPrimaryCurrentSpin->setRange(0, 10000);
     m_lvPrimaryCurrentSpin->setSuffix(" A");
@@ -376,7 +376,7 @@ void TransformerConfigDialog::setupUI()
     m_lvPrimaryCurrentSpin->setMinimumWidth(80);
     lvLayout->addWidget(m_lvPrimaryCurrentSpin, 0, 3);
 
-    lvLayout->addWidget(new QLabel("二次额定电流(A):"), 0, 4);
+    lvLayout->addWidget(new QLabel("二次额定电流:"), 0, 4);
     m_lvSecondaryCurrentSpin = new QDoubleSpinBox;
     m_lvSecondaryCurrentSpin->setRange(0, 10000);
     m_lvSecondaryCurrentSpin->setSuffix(" A");
