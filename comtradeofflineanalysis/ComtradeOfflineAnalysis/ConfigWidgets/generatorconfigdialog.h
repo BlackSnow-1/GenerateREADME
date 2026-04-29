@@ -45,29 +45,38 @@ private:
     QDoubleSpinBox *m_noLoadExcitationVoltageSpin;
 
     // 运行参数组
-    QComboBox *m_terminalCurrentDirectionCombo; // 0:流入,1:流出
+    QComboBox *m_terminalCurrentDirectionCombo;
     QComboBox *m_excitationTypeCombo;
 
-    // 通道配置组
+    // 通道配置组 - 零序电压
     QComboBox *m_terminalZeroVoltageCombo;
     QComboBox *m_neutralZeroVoltageCombo;
     QComboBox *m_longitudinalZeroVoltageCombo;
     QComboBox *m_zeroSequenceCrossCurrentCombo;
+
+    // 通道配置组 - 励磁电压
     QComboBox *m_interPoleExcitationVoltageCombo;
     QComboBox *m_positiveGroundExcitationVoltageCombo;
     QComboBox *m_negativeGroundExcitationVoltageCombo;
     QComboBox *m_excitationCurrentCombo;
+
+    // 通道配置组 - 机端电压
     QComboBox *m_terminalVoltageACombo;
     QComboBox *m_terminalVoltageBCombo;
     QComboBox *m_terminalVoltageCCombo;
-    QComboBox *m_terminalCurrentDirectionFlagCombo; // 电流方向
+
+    // 通道配置组 - 机端电流
+    QComboBox *m_terminalCurrentDirectionFlagCombo;
     QComboBox *m_terminalCurrentACombo;
     QComboBox *m_terminalCurrentBCombo;
     QComboBox *m_terminalCurrentCCombo;
 
-    // 中性点配置组（动态）
+    // 中性点配置组
     QSpinBox *m_neutralBranchCountSpin;
-    QList<QWidget*> m_neutralBranchWidgets; // 用于动态管理
+    QSpinBox *m_branch1CountSpin;
+    QSpinBox *m_branch2CountSpin;
+    QSpinBox *m_branch3CountSpin;
+    QList<QWidget*> m_neutralBranchWidgets;
     QList<QComboBox*> m_neutralBranchDirectionCombos;
     QList<QComboBox*> m_neutralBranchACombos;
     QList<QComboBox*> m_neutralBranchBCombos;

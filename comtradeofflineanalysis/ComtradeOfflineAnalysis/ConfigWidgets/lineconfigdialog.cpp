@@ -84,33 +84,36 @@ void LineConfigDialog::setupUI()
     paramGroup->setStyleSheet(groupBoxStyle);
     QGridLayout *paramLayout = new QGridLayout(paramGroup);
     paramLayout->setSpacing(10);
-    paramLayout->setColumnStretch(1, 1);
-    paramLayout->setColumnStretch(3, 1);
     paramLayout->setContentsMargins(15, 10, 15, 10);
 
-    paramLayout->addWidget(new QLabel("一次额定电压:"), 0, 0);
+    // 一行显示所有额定参数
+    paramLayout->setSpacing(20);
+    paramLayout->addWidget(new QLabel("一次额定电压(kV):"), 0, 0);
     m_primaryVoltageSpin = new QDoubleSpinBox(this);
     m_primaryVoltageSpin->setRange(0, 1000);
     m_primaryVoltageSpin->setSuffix(" kV");
     m_primaryVoltageSpin->setValue(220.0);
     m_primaryVoltageSpin->setMinimumHeight(28);
+    m_primaryVoltageSpin->setMinimumWidth(120);
     paramLayout->addWidget(m_primaryVoltageSpin, 0, 1);
 
-    paramLayout->addWidget(new QLabel("一次额定电流:"), 1, 0);
+    paramLayout->addWidget(new QLabel("一次额定电流(A):"), 0, 2);
     m_primaryCurrentSpin = new QDoubleSpinBox(this);
     m_primaryCurrentSpin->setRange(0, 10000);
     m_primaryCurrentSpin->setSuffix(" A");
     m_primaryCurrentSpin->setValue(500.0);
     m_primaryCurrentSpin->setMinimumHeight(28);
-    paramLayout->addWidget(m_primaryCurrentSpin, 1, 1);
+    m_primaryCurrentSpin->setMinimumWidth(120);
+    paramLayout->addWidget(m_primaryCurrentSpin, 0, 3);
 
-    paramLayout->addWidget(new QLabel("二次额定电流:"), 0, 2);
+    paramLayout->addWidget(new QLabel("二次额定电流(A):"), 0, 4);
     m_secondaryCurrentSpin = new QDoubleSpinBox(this);
     m_secondaryCurrentSpin->setRange(0, 100);
     m_secondaryCurrentSpin->setSuffix(" A");
     m_secondaryCurrentSpin->setValue(5.0);
     m_secondaryCurrentSpin->setMinimumHeight(28);
-    paramLayout->addWidget(m_secondaryCurrentSpin, 0, 3);
+    m_secondaryCurrentSpin->setMinimumWidth(120);
+    paramLayout->addWidget(m_secondaryCurrentSpin, 0, 5);
     mainLayout->addWidget(paramGroup);
 
     // ---------- 电流分支配置 ----------

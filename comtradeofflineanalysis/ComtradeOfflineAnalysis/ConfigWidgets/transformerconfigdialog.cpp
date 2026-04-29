@@ -65,84 +65,85 @@ void TransformerConfigDialog::setupUI()
     basicLayout->setSpacing(10);
     basicLayout->setColumnStretch(1, 1);
     basicLayout->setColumnStretch(3, 1);
+    basicLayout->setColumnStretch(5, 1);
     basicLayout->setContentsMargins(15, 10, 15, 10);
     basicLayout->addWidget(new QLabel("名称:"), 0, 0);
     m_nameEdit = new QLineEdit;
     m_nameEdit->setMinimumHeight(28);
     basicLayout->addWidget(m_nameEdit, 0, 1);
-    basicLayout->addWidget(new QLabel("系统ID:"), 0, 2);
-    QLabel *systemIdLabel = new QLabel("自动生成");
-    basicLayout->addWidget(systemIdLabel, 0, 3);
-    basicLayout->addWidget(new QLabel("类别:"), 1, 0);
+    basicLayout->addWidget(new QLabel("类别:"), 0, 2);
     m_typeCombo = new QComboBox;
     m_typeCombo->setMinimumHeight(28);
     m_typeCombo->addItems({"主变", "厂用变", "励磁变"});
     connect(m_typeCombo, &QComboBox::currentTextChanged, this, &TransformerConfigDialog::onTypeChanged);
-    basicLayout->addWidget(m_typeCombo, 1, 1);
-    basicLayout->addWidget(new QLabel("绕组类型:"), 1, 2);
+    basicLayout->addWidget(m_typeCombo, 0, 3);
+    basicLayout->addWidget(new QLabel("绕组类型:"), 0, 4);
     m_windingCombo = new QComboBox;
     m_windingCombo->setMinimumHeight(28);
     m_windingCombo->addItems({"两卷变", "三卷变"});
     connect(m_windingCombo, &QComboBox::currentTextChanged, this, &TransformerConfigDialog::onWindingTypeChanged);
-    basicLayout->addWidget(m_windingCombo, 1, 3);
-    basicLayout->addWidget(new QLabel("额定容量(MVA):"), 2, 0);
+    basicLayout->addWidget(m_windingCombo, 0, 5);
+    basicLayout->addWidget(new QLabel("额定容量(MVA):"), 0, 6);
     m_ratedCapacitySpin = new QDoubleSpinBox;
     m_ratedCapacitySpin->setRange(0, 10000);
     m_ratedCapacitySpin->setSuffix(" MVA");
     m_ratedCapacitySpin->setMinimumHeight(28);
-    basicLayout->addWidget(m_ratedCapacitySpin, 2, 1);
+    basicLayout->addWidget(m_ratedCapacitySpin, 0, 7);
     mainLayout->addWidget(basicGroup);
 
     // ========== 高压侧 ==========
     QGroupBox *hvGroup = new QGroupBox("高压侧");
     hvGroup->setStyleSheet(groupBoxStyle);
     QGridLayout *hvLayout = new QGridLayout(hvGroup);
-    hvLayout->setSpacing(10);
-    hvLayout->setColumnStretch(1, 1);
-    hvLayout->setColumnStretch(3, 1);
+    hvLayout->setSpacing(6);
     hvLayout->setContentsMargins(15, 10, 15, 10);
 
-    // 第1行：额定参数
+    // 第1行：所有额定参数在一行
     hvLayout->addWidget(new QLabel("一次额定电压(kV):"), 0, 0);
     m_hvPrimaryVoltageSpin = new QDoubleSpinBox;
     m_hvPrimaryVoltageSpin->setRange(0, 1000);
     m_hvPrimaryVoltageSpin->setSuffix(" kV");
     m_hvPrimaryVoltageSpin->setMinimumHeight(28);
+    m_hvPrimaryVoltageSpin->setMinimumWidth(80);
     hvLayout->addWidget(m_hvPrimaryVoltageSpin, 0, 1);
+
     hvLayout->addWidget(new QLabel("一次额定电流(A):"), 0, 2);
     m_hvPrimaryCurrentSpin = new QDoubleSpinBox;
     m_hvPrimaryCurrentSpin->setRange(0, 10000);
     m_hvPrimaryCurrentSpin->setSuffix(" A");
     m_hvPrimaryCurrentSpin->setValue(1000);
     m_hvPrimaryCurrentSpin->setMinimumHeight(28);
+    m_hvPrimaryCurrentSpin->setMinimumWidth(80);
     hvLayout->addWidget(m_hvPrimaryCurrentSpin, 0, 3);
 
-    // 第2行：二次电流、分支数、接线方式
-    hvLayout->addWidget(new QLabel("二次额定电流(A):"), 1, 0);
+    hvLayout->addWidget(new QLabel("二次额定电流(A):"), 0, 4);
     m_hvSecondaryCurrentSpin = new QDoubleSpinBox;
     m_hvSecondaryCurrentSpin->setRange(0, 10000);
     m_hvSecondaryCurrentSpin->setSuffix(" A");
     m_hvSecondaryCurrentSpin->setValue(5);
     m_hvSecondaryCurrentSpin->setMinimumHeight(28);
-    hvLayout->addWidget(m_hvSecondaryCurrentSpin, 1, 1);
-    hvLayout->addWidget(new QLabel("电流分支数:"), 1, 2);
+    m_hvSecondaryCurrentSpin->setMinimumWidth(80);
+    hvLayout->addWidget(m_hvSecondaryCurrentSpin, 0, 5);
+
+    hvLayout->addWidget(new QLabel("电流分支数:"), 0, 6);
     m_hvBranchCountSpin = new QSpinBox;
     m_hvBranchCountSpin->setRange(1, 2);
     m_hvBranchCountSpin->setValue(1);
     m_hvBranchCountSpin->setMinimumHeight(28);
+    m_hvBranchCountSpin->setMinimumWidth(60);
     connect(m_hvBranchCountSpin, QOverload<int>::of(&QSpinBox::valueChanged),
             this, &TransformerConfigDialog::onHvBranchCountChanged);
-    hvLayout->addWidget(m_hvBranchCountSpin, 1, 3);
+    hvLayout->addWidget(m_hvBranchCountSpin, 0, 7);
 
-    // 第3行：接线方式
-    hvLayout->addWidget(new QLabel("接线方式:"), 2, 0);
+    hvLayout->addWidget(new QLabel("接线方式:"), 0, 8);
     m_hvConnectionCombo = new QComboBox;
     m_hvConnectionCombo->setMinimumHeight(28);
-    m_hvConnectionCombo->setMinimumWidth(100);
+    m_hvConnectionCombo->setMinimumWidth(60);
     m_hvConnectionCombo->addItems({"Y", "D"});
-    hvLayout->addWidget(m_hvConnectionCombo, 2, 1);
+    hvLayout->addWidget(m_hvConnectionCombo, 0, 9);
+    hvLayout->setColumnStretch(10, 1);
 
-    // 第4行：零序电流通道（嵌套Frame）
+    // 第2行：零序电流通道（嵌套Frame）
     QFrame *hvZeroSeqFrame = new QFrame;
     hvZeroSeqFrame->setObjectName("nestedFrame");
     hvZeroSeqFrame->setStyleSheet(nestedFrameStyle);
@@ -153,7 +154,7 @@ void TransformerConfigDialog::setupUI()
     hvZeroTitle->setStyleSheet(subTitleStyle);
     hvZeroLayout->addWidget(hvZeroTitle, 0, 0, 1, 6);
 
-    hvLayout->addWidget(hvZeroSeqFrame, 3, 0, 1, 4);
+    hvLayout->addWidget(hvZeroSeqFrame, 1, 0, 1, 10);
 
     // 零序电流标签和控件
     m_hvZeroSeqCurrentLabel = new QLabel("零序电流:");
@@ -177,7 +178,7 @@ void TransformerConfigDialog::setupUI()
     m_hvZeroSeqVoltageCombo->setMinimumWidth(comboMinWidth);
     hvZeroLayout->addWidget(m_hvZeroSeqVoltageCombo, 1, 5);
 
-    // 第5行：相电压通道（嵌套Frame）
+    // 第3行：相电压通道（嵌套Frame）
     QFrame *hvVoltageFrame = new QFrame;
     hvVoltageFrame->setObjectName("nestedFrame");
     hvVoltageFrame->setStyleSheet(nestedFrameStyle);
@@ -187,7 +188,7 @@ void TransformerConfigDialog::setupUI()
     QLabel *hvVoltageTitle = new QLabel("相电压通道");
     hvVoltageTitle->setStyleSheet(subTitleStyle);
     hvVoltageLayout->addWidget(hvVoltageTitle, 0, 0, 1, 6);
-    hvLayout->addWidget(hvVoltageFrame, 4, 0, 1, 4);
+    hvLayout->addWidget(hvVoltageFrame, 2, 0, 1, 10);
 
     hvVoltageLayout->addWidget(new QLabel("A相[Ua]:"), 1, 0);
     m_hvVoltageACombo = new QComboBox;
@@ -205,13 +206,13 @@ void TransformerConfigDialog::setupUI()
     m_hvVoltageCCombo->setMinimumWidth(comboMinWidth);
     hvVoltageLayout->addWidget(m_hvVoltageCCombo, 1, 5);
 
-    // 第6行：分支电流（嵌套Frame）
+    // 第4行：分支电流（嵌套Frame）
 //    hvLayout->addWidget(new QLabel("分支电流:"), 5, 0);
     m_hvBranchGroupWidget = new QWidget;
     m_hvBranchLayout = new QVBoxLayout(m_hvBranchGroupWidget);
     m_hvBranchLayout->setSpacing(8);
     m_hvBranchLayout->setContentsMargins(0, 4, 0, 0);
-    hvLayout->addWidget(m_hvBranchGroupWidget, 5, 0, 1, 4);
+    hvLayout->addWidget(m_hvBranchGroupWidget, 3, 0, 1, 10);
 
     mainLayout->addWidget(hvGroup);
 
@@ -227,51 +228,57 @@ void TransformerConfigDialog::setupUI()
         }
     )");
     QGridLayout *mvLayout = new QGridLayout(m_mvGroup);
-    mvLayout->setSpacing(10);
-    mvLayout->setColumnStretch(1, 1);
-    mvLayout->setColumnStretch(3, 1);
+    mvLayout->setSpacing(6);
     mvLayout->setContentsMargins(15, 10, 15, 10);
 
     QLabel *mvTitle = new QLabel("中压侧");
     mvTitle->setStyleSheet("font-weight: bold; font-size: 14px;");
-    mvLayout->addWidget(mvTitle, 0, 0, 1, 4);
+    mvLayout->addWidget(mvTitle, 0, 0, 1, 10);
 
+    // 第1行：所有额定参数在一行
     mvLayout->addWidget(new QLabel("一次额定电压(kV):"), 1, 0);
     m_mvPrimaryVoltageSpin = new QDoubleSpinBox;
     m_mvPrimaryVoltageSpin->setRange(0, 1000);
     m_mvPrimaryVoltageSpin->setSuffix(" kV");
     m_mvPrimaryVoltageSpin->setMinimumHeight(28);
+    m_mvPrimaryVoltageSpin->setMinimumWidth(80);
     mvLayout->addWidget(m_mvPrimaryVoltageSpin, 1, 1);
+
     mvLayout->addWidget(new QLabel("一次额定电流(A):"), 1, 2);
     m_mvPrimaryCurrentSpin = new QDoubleSpinBox;
     m_mvPrimaryCurrentSpin->setRange(0, 10000);
     m_mvPrimaryCurrentSpin->setSuffix(" A");
     m_mvPrimaryCurrentSpin->setValue(1000);
     m_mvPrimaryCurrentSpin->setMinimumHeight(28);
+    m_mvPrimaryCurrentSpin->setMinimumWidth(80);
     mvLayout->addWidget(m_mvPrimaryCurrentSpin, 1, 3);
 
-    mvLayout->addWidget(new QLabel("二次额定电流(A):"), 2, 0);
+    mvLayout->addWidget(new QLabel("二次额定电流(A):"), 1, 4);
     m_mvSecondaryCurrentSpin = new QDoubleSpinBox;
     m_mvSecondaryCurrentSpin->setRange(0, 10000);
     m_mvSecondaryCurrentSpin->setSuffix(" A");
     m_mvSecondaryCurrentSpin->setValue(5);
     m_mvSecondaryCurrentSpin->setMinimumHeight(28);
-    mvLayout->addWidget(m_mvSecondaryCurrentSpin, 2, 1);
-    mvLayout->addWidget(new QLabel("电流分支数:"), 2, 2);
+    m_mvSecondaryCurrentSpin->setMinimumWidth(80);
+    mvLayout->addWidget(m_mvSecondaryCurrentSpin, 1, 5);
+
+    mvLayout->addWidget(new QLabel("电流分支数:"), 1, 6);
     m_mvBranchCountSpin = new QSpinBox;
     m_mvBranchCountSpin->setRange(1, 2);
     m_mvBranchCountSpin->setValue(1);
     m_mvBranchCountSpin->setMinimumHeight(28);
+    m_mvBranchCountSpin->setMinimumWidth(60);
     connect(m_mvBranchCountSpin, QOverload<int>::of(&QSpinBox::valueChanged),
             this, &TransformerConfigDialog::onMvBranchCountChanged);
-    mvLayout->addWidget(m_mvBranchCountSpin, 2, 3);
+    mvLayout->addWidget(m_mvBranchCountSpin, 1, 7);
 
-    mvLayout->addWidget(new QLabel("接线方式:"), 3, 0);
+    mvLayout->addWidget(new QLabel("接线方式:"), 1, 8);
     m_mvConnectionCombo = new QComboBox;
     m_mvConnectionCombo->setMinimumHeight(28);
-    m_mvConnectionCombo->setMinimumWidth(100);
+    m_mvConnectionCombo->setMinimumWidth(60);
     m_mvConnectionCombo->addItems({"Y12", "Y6", "D1", "D5","D7","D11"});
-    mvLayout->addWidget(m_mvConnectionCombo, 3, 1);
+    mvLayout->addWidget(m_mvConnectionCombo, 1, 9);
+    mvLayout->setColumnStretch(10, 1);
 
     // 零序通道
     QFrame *mvZeroSeqFrame = new QFrame;
@@ -283,7 +290,7 @@ void TransformerConfigDialog::setupUI()
     QLabel *mvZeroTitle = new QLabel("零序通道");
     mvZeroTitle->setStyleSheet(subTitleStyle);
     mvZeroLayout->addWidget(mvZeroTitle, 0, 0, 1, 6);
-    mvLayout->addWidget(mvZeroSeqFrame, 4, 0, 1, 4);
+    mvLayout->addWidget(mvZeroSeqFrame, 2, 0, 1, 10);
 
     m_mvZeroSeqCurrentLabel = new QLabel("零序电流:");
     mvZeroLayout->addWidget(m_mvZeroSeqCurrentLabel, 1, 0);
@@ -316,7 +323,7 @@ void TransformerConfigDialog::setupUI()
     QLabel *mvVoltageTitle = new QLabel("相电压通道");
     mvVoltageTitle->setStyleSheet(subTitleStyle);
     mvVoltageLayout->addWidget(mvVoltageTitle, 0, 0, 1, 6);
-    mvLayout->addWidget(mvVoltageFrame, 5, 0, 1, 4);
+    mvLayout->addWidget(mvVoltageFrame, 3, 0, 1, 10);
 
     mvVoltageLayout->addWidget(new QLabel("A相[Ua]:"), 1, 0);
     m_mvVoltageACombo = new QComboBox;
@@ -339,7 +346,7 @@ void TransformerConfigDialog::setupUI()
     m_mvBranchLayout = new QVBoxLayout(m_mvBranchGroupWidget);
     m_mvBranchLayout->setSpacing(8);
     m_mvBranchLayout->setContentsMargins(0, 4, 0, 0);
-    mvLayout->addWidget(m_mvBranchGroupWidget, 6, 0, 1, 4);
+    mvLayout->addWidget(m_mvBranchGroupWidget, 4, 0, 1, 10);
 
     m_mvGroup->setVisible(false);
     mainLayout->addWidget(m_mvGroup);
@@ -348,47 +355,53 @@ void TransformerConfigDialog::setupUI()
     QGroupBox *lvGroup = new QGroupBox("低压侧");
     lvGroup->setStyleSheet(groupBoxStyle);
     QGridLayout *lvLayout = new QGridLayout(lvGroup);
-    lvLayout->setSpacing(10);
-    lvLayout->setColumnStretch(1, 1);
-    lvLayout->setColumnStretch(3, 1);
+    lvLayout->setSpacing(6);
     lvLayout->setContentsMargins(15, 10, 15, 10);
 
+    // 第1行：所有额定参数在一行
     lvLayout->addWidget(new QLabel("一次额定电压(kV):"), 0, 0);
     m_lvPrimaryVoltageSpin = new QDoubleSpinBox;
     m_lvPrimaryVoltageSpin->setRange(0, 1000);
     m_lvPrimaryVoltageSpin->setSuffix(" kV");
     m_lvPrimaryVoltageSpin->setMinimumHeight(28);
+    m_lvPrimaryVoltageSpin->setMinimumWidth(80);
     lvLayout->addWidget(m_lvPrimaryVoltageSpin, 0, 1);
+
     lvLayout->addWidget(new QLabel("一次额定电流(A):"), 0, 2);
     m_lvPrimaryCurrentSpin = new QDoubleSpinBox;
     m_lvPrimaryCurrentSpin->setRange(0, 10000);
     m_lvPrimaryCurrentSpin->setSuffix(" A");
     m_lvPrimaryCurrentSpin->setValue(1000);
     m_lvPrimaryCurrentSpin->setMinimumHeight(28);
+    m_lvPrimaryCurrentSpin->setMinimumWidth(80);
     lvLayout->addWidget(m_lvPrimaryCurrentSpin, 0, 3);
 
-    lvLayout->addWidget(new QLabel("二次额定电流(A):"), 1, 0);
+    lvLayout->addWidget(new QLabel("二次额定电流(A):"), 0, 4);
     m_lvSecondaryCurrentSpin = new QDoubleSpinBox;
     m_lvSecondaryCurrentSpin->setRange(0, 10000);
     m_lvSecondaryCurrentSpin->setSuffix(" A");
     m_lvSecondaryCurrentSpin->setValue(5);
     m_lvSecondaryCurrentSpin->setMinimumHeight(28);
-    lvLayout->addWidget(m_lvSecondaryCurrentSpin, 1, 1);
-    lvLayout->addWidget(new QLabel("电流分支数:"), 1, 2);
+    m_lvSecondaryCurrentSpin->setMinimumWidth(80);
+    lvLayout->addWidget(m_lvSecondaryCurrentSpin, 0, 5);
+
+    lvLayout->addWidget(new QLabel("电流分支数:"), 0, 6);
     m_lvBranchCountSpin = new QSpinBox;
     m_lvBranchCountSpin->setRange(1, 3);
     m_lvBranchCountSpin->setValue(1);
     m_lvBranchCountSpin->setMinimumHeight(28);
+    m_lvBranchCountSpin->setMinimumWidth(60);
     connect(m_lvBranchCountSpin, QOverload<int>::of(&QSpinBox::valueChanged),
             this, &TransformerConfigDialog::onLvBranchCountChanged);
-    lvLayout->addWidget(m_lvBranchCountSpin, 1, 3);
+    lvLayout->addWidget(m_lvBranchCountSpin, 0, 7);
 
-    lvLayout->addWidget(new QLabel("接线方式:"), 2, 0);
+    lvLayout->addWidget(new QLabel("接线方式:"), 0, 8);
     m_lvConnectionCombo = new QComboBox;
     m_lvConnectionCombo->setMinimumHeight(28);
-    m_lvConnectionCombo->setMinimumWidth(100);
+    m_lvConnectionCombo->setMinimumWidth(60);
     m_lvConnectionCombo->addItems({"Y12", "Y6", "D1", "D5","D7","D11"});
-    lvLayout->addWidget(m_lvConnectionCombo, 2, 1);
+    lvLayout->addWidget(m_lvConnectionCombo, 0, 9);
+    lvLayout->setColumnStretch(10, 1);
 
     // 零序通道
     QFrame *lvZeroSeqFrame = new QFrame;
@@ -400,7 +413,7 @@ void TransformerConfigDialog::setupUI()
     QLabel *lvZeroTitle = new QLabel("零序通道");
     lvZeroTitle->setStyleSheet(subTitleStyle);
     lvZeroLayout->addWidget(lvZeroTitle, 0, 0, 1, 6);
-    lvLayout->addWidget(lvZeroSeqFrame, 3, 0, 1, 4);
+    lvLayout->addWidget(lvZeroSeqFrame, 1, 0, 1, 10);
 
     m_lvZeroSeqCurrentLabel = new QLabel("零序电流:");
     lvZeroLayout->addWidget(m_lvZeroSeqCurrentLabel, 1, 0);
@@ -433,7 +446,7 @@ void TransformerConfigDialog::setupUI()
     QLabel *lvVoltageTitle = new QLabel("相电压通道");
     lvVoltageTitle->setStyleSheet(subTitleStyle);
     lvVoltageLayout->addWidget(lvVoltageTitle, 0, 0, 1, 6);
-    lvLayout->addWidget(lvVoltageFrame, 4, 0, 1, 4);
+    lvLayout->addWidget(lvVoltageFrame, 2, 0, 1, 10);
 
     lvVoltageLayout->addWidget(new QLabel("A相[Ua]:"), 1, 0);
     m_lvVoltageACombo = new QComboBox;
@@ -456,7 +469,7 @@ void TransformerConfigDialog::setupUI()
     m_lvBranchLayout = new QVBoxLayout(m_lvBranchGroupWidget);
     m_lvBranchLayout->setSpacing(8);
     m_lvBranchLayout->setContentsMargins(0, 4, 0, 0);
-    lvLayout->addWidget(m_lvBranchGroupWidget, 5, 0, 1, 4);
+    lvLayout->addWidget(m_lvBranchGroupWidget, 3, 0, 1, 10);
 
     mainLayout->addWidget(lvGroup);
 
