@@ -4653,17 +4653,21 @@ bool DatabaseManager::syncTransformerJudgmentConfigs(const QString &stationName,
     QString sql = R"(
         SELECT
             t.component_id,
-            t.hv_primary_voltage, t.hv_branch_count, t.hv_connection,
+            t.name,
+            t.transformer_type,
+            t.winding_type,
+            t.rated_capacity,
+            t.hv_primary_voltage, t.hv_primary_current, t.hv_secondary_current, t.hv_branch_count, t.hv_connection,
             t.hv_zero_seq_current_id, t.hv_gap_zero_seq_current_id, t.hv_zero_seq_voltage_id,
             t.hv_voltage_a_id, t.hv_voltage_b_id, t.hv_voltage_c_id,
             t.hv_branch1_direction, t.hv_branch1_channel_a_id, t.hv_branch1_channel_b_id, t.hv_branch1_channel_c_id,
             t.hv_branch2_direction, t.hv_branch2_channel_a_id, t.hv_branch2_channel_b_id, t.hv_branch2_channel_c_id,
-            t.mv_primary_voltage, t.mv_branch_count, t.mv_connection,
+            t.mv_primary_voltage, t.mv_primary_current, t.mv_secondary_current, t.mv_branch_count, t.mv_connection,
             t.mv_zero_seq_current_id, t.mv_gap_zero_seq_current_id, t.mv_zero_seq_voltage_id,
             t.mv_voltage_a_id, t.mv_voltage_b_id, t.mv_voltage_c_id,
             t.mv_branch1_direction, t.mv_branch1_channel_a_id, t.mv_branch1_channel_b_id, t.mv_branch1_channel_c_id,
             t.mv_branch2_direction, t.mv_branch2_channel_a_id, t.mv_branch2_channel_b_id, t.mv_branch2_channel_c_id,
-            t.lv_primary_voltage, t.lv_branch_count, t.lv_connection,
+            t.lv_primary_voltage, t.lv_primary_current, t.lv_secondary_current, t.lv_branch_count, t.lv_connection,
             t.lv_zero_seq_current_id, t.lv_gap_zero_seq_current_id, t.lv_zero_seq_voltage_id,
             t.lv_voltage_a_id, t.lv_voltage_b_id, t.lv_voltage_c_id,
             t.lv_branch1_direction, t.lv_branch1_channel_a_id, t.lv_branch1_channel_b_id, t.lv_branch1_channel_c_id,
@@ -4697,113 +4701,75 @@ bool DatabaseManager::syncTransformerJudgmentConfigs(const QString &stationName,
     };
 
     auto buildChannelFields = [&](const QSqlQuery &row) -> QString {
-        QJsonObject hvVoltage, hvCurrent, hvZero;
-        QJsonObject mvVoltage, mvCurrent, mvZero;
-        QJsonObject lvVoltage, lvCurrent, lvZero;
+        // ========== component_info ==========
+        QJsonObject componentInfo;
+        componentInfo["name"] = row.value("name").toString();
+        componentInfo["transformer_type"] = row.value("transformer_type").toString();
+        componentInfo["winding_type"] = row.value("winding_type").toString();
+        componentInfo["rated_capacity"] = row.value("rated_capacity").toDouble();
 
-        // 高压侧电压
-        int hvA = row.value("hv_voltage_a_id").toInt();
-        int hvB = row.value("hv_voltage_b_id").toInt();
-        int hvC = row.value("hv_voltage_c_id").toInt();
-        if (hvA > 0) hvVoltage["phase_A"] = hvA;
-        if (hvB > 0) hvVoltage["phase_B"] = hvB;
-        if (hvC > 0) hvVoltage["phase_C"] = hvC;
+        // ========== helper: 构建某一侧的 side 对象 ==========
+        auto buildSideObject = [&](const QString &prefix) -> QJsonObject {
+            QJsonObject side;
 
-        // 高压侧电流分支
-        int hvBranchCount = row.value("hv_branch_count").toInt();
-        for (int i = 1; i <= hvBranchCount; ++i) {
-            QJsonObject branch;
-            int dir = row.value(QString("hv_branch%1_direction").arg(i)).toInt();
-            int a = row.value(QString("hv_branch%1_channel_a_id").arg(i)).toInt();
-            int b = row.value(QString("hv_branch%1_channel_b_id").arg(i)).toInt();
-            int c = row.value(QString("hv_branch%1_channel_c_id").arg(i)).toInt();
-            branch["direction"] = dir;
-            if (a > 0) branch["phase_A"] = a;
-            if (b > 0) branch["phase_B"] = b;
-            if (c > 0) branch["phase_C"] = c;
-            hvCurrent[QString("branch%1").arg(i)] = branch;
-        }
+            // 基本额定参数
+            side["primary_voltage"] = row.value(prefix + "_primary_voltage").toDouble();
+            side["primary_current"] = row.value(prefix + "_primary_current").toDouble();
+            side["secondary_current"] = row.value(prefix + "_secondary_current").toDouble();
+            side["branch_count"] = row.value(prefix + "_branch_count").toInt();
+            side["connection"] = row.value(prefix + "_connection").toString();
 
-        // 高压侧零序
-        int hvZeroCurr = row.value("hv_zero_seq_current_id").toInt();
-        int hvGapCurr = row.value("hv_gap_zero_seq_current_id").toInt();
-        int hvZeroVolt = row.value("hv_zero_seq_voltage_id").toInt();
-        if (hvZeroCurr > 0) hvZero["zero_seq_current"] = hvZeroCurr;
-        if (hvGapCurr > 0) hvZero["gap_zero_seq_current"] = hvGapCurr;
-        if (hvZeroVolt > 0) hvZero["zero_seq_voltage"] = hvZeroVolt;
+            // 相电压通道
+            QJsonObject voltage;
+            int va = row.value(prefix + "_voltage_a_id").toInt();
+            int vb = row.value(prefix + "_voltage_b_id").toInt();
+            int vc = row.value(prefix + "_voltage_c_id").toInt();
+            if (va > 0) voltage["phase_A"] = va;
+            if (vb > 0) voltage["phase_B"] = vb;
+            if (vc > 0) voltage["phase_C"] = vc;
+            if (!voltage.isEmpty()) side["voltage"] = voltage;
 
-        // 中压侧电压
-        int mvA = row.value("mv_voltage_a_id").toInt();
-        int mvB = row.value("mv_voltage_b_id").toInt();
-        int mvC = row.value("mv_voltage_c_id").toInt();
-        if (mvA > 0) mvVoltage["phase_A"] = mvA;
-        if (mvB > 0) mvVoltage["phase_B"] = mvB;
-        if (mvC > 0) mvVoltage["phase_C"] = mvC;
+            // 电流分支
+            int branchCount = row.value(prefix + "_branch_count").toInt();
+            int maxBranches = (prefix == "lv") ? 3 : 2;
+            QJsonObject current;
+            for (int i = 1; i <= qMin(branchCount, maxBranches); ++i) {
+                QJsonObject branch;
+                branch["direction"] = row.value(QString("%1_branch%2_direction").arg(prefix).arg(i)).toInt();
+                int a = row.value(QString("%1_branch%2_channel_a_id").arg(prefix).arg(i)).toInt();
+                int b = row.value(QString("%1_branch%2_channel_b_id").arg(prefix).arg(i)).toInt();
+                int c = row.value(QString("%1_branch%2_channel_c_id").arg(prefix).arg(i)).toInt();
+                if (a > 0) branch["phase_A"] = a;
+                if (b > 0) branch["phase_B"] = b;
+                if (c > 0) branch["phase_C"] = c;
+                current[QString("branch%1").arg(i)] = branch;
+            }
+            if (!current.isEmpty()) side["current"] = current;
 
-        // 中压侧电流分支
-        int mvBranchCount = row.value("mv_branch_count").toInt();
-        for (int i = 1; i <= mvBranchCount; ++i) {
-            QJsonObject branch;
-            int dir = row.value(QString("mv_branch%1_direction").arg(i)).toInt();
-            int a = row.value(QString("mv_branch%1_channel_a_id").arg(i)).toInt();
-            int b = row.value(QString("mv_branch%1_channel_b_id").arg(i)).toInt();
-            int c = row.value(QString("mv_branch%1_channel_c_id").arg(i)).toInt();
-            branch["direction"] = dir;
-            if (a > 0) branch["phase_A"] = a;
-            if (b > 0) branch["phase_B"] = b;
-            if (c > 0) branch["phase_C"] = c;
-            mvCurrent[QString("branch%1").arg(i)] = branch;
-        }
+            // 零序通道
+            QJsonObject zeroSeq;
+            int zc = row.value(prefix + "_zero_seq_current_id").toInt();
+            int gzc = row.value(prefix + "_gap_zero_seq_current_id").toInt();
+            int zv = row.value(prefix + "_zero_seq_voltage_id").toInt();
+            if (zc > 0) zeroSeq["zero_seq_current"] = zc;
+            if (gzc > 0) zeroSeq["gap_zero_seq_current"] = gzc;
+            if (zv > 0) zeroSeq["zero_seq_voltage"] = zv;
+            if (!zeroSeq.isEmpty()) side["zero_seq"] = zeroSeq;
 
-        // 中压侧零序
-        int mvZeroCurr = row.value("mv_zero_seq_current_id").toInt();
-        int mvGapCurr = row.value("mv_gap_zero_seq_current_id").toInt();
-        int mvZeroVolt = row.value("mv_zero_seq_voltage_id").toInt();
-        if (mvZeroCurr > 0) mvZero["zero_seq_current"] = mvZeroCurr;
-        if (mvGapCurr > 0) mvZero["gap_zero_seq_current"] = mvGapCurr;
-        if (mvZeroVolt > 0) mvZero["zero_seq_voltage"] = mvZeroVolt;
+            return side;
+        };
 
-        // 低压侧电压
-        int lvA = row.value("lv_voltage_a_id").toInt();
-        int lvB = row.value("lv_voltage_b_id").toInt();
-        int lvC = row.value("lv_voltage_c_id").toInt();
-        if (lvA > 0) lvVoltage["phase_A"] = lvA;
-        if (lvB > 0) lvVoltage["phase_B"] = lvB;
-        if (lvC > 0) lvVoltage["phase_C"] = lvC;
+        // ========== 构建三侧对象 ==========
+        QJsonObject hvSide = buildSideObject("hv");
+        QJsonObject mvSide = buildSideObject("mv");
+        QJsonObject lvSide = buildSideObject("lv");
 
-        // 低压侧电流分支
-        int lvBranchCount = row.value("lv_branch_count").toInt();
-        for (int i = 1; i <= lvBranchCount; ++i) {
-            QJsonObject branch;
-            int dir = row.value(QString("lv_branch%1_direction").arg(i)).toInt();
-            int a = row.value(QString("lv_branch%1_channel_a_id").arg(i)).toInt();
-            int b = row.value(QString("lv_branch%1_channel_b_id").arg(i)).toInt();
-            int c = row.value(QString("lv_branch%1_channel_c_id").arg(i)).toInt();
-            branch["direction"] = dir;
-            if (a > 0) branch["phase_A"] = a;
-            if (b > 0) branch["phase_B"] = b;
-            if (c > 0) branch["phase_C"] = c;
-            lvCurrent[QString("branch%1").arg(i)] = branch;
-        }
-
-        // 低压侧零序
-        int lvZeroCurr = row.value("lv_zero_seq_current_id").toInt();
-        int lvGapCurr = row.value("lv_gap_zero_seq_current_id").toInt();
-        int lvZeroVolt = row.value("lv_zero_seq_voltage_id").toInt();
-        if (lvZeroCurr > 0) lvZero["zero_seq_current"] = lvZeroCurr;
-        if (lvGapCurr > 0) lvZero["gap_zero_seq_current"] = lvGapCurr;
-        if (lvZeroVolt > 0) lvZero["zero_seq_voltage"] = lvZeroVolt;
-
+        // ========== 组装根对象 ==========
         QJsonObject root;
-        if (!hvVoltage.isEmpty()) root["hv_voltage"] = hvVoltage;
-        if (!hvCurrent.isEmpty()) root["hv_current"] = hvCurrent;
-        if (!hvZero.isEmpty()) root["hv_zero"] = hvZero;
-        if (!mvVoltage.isEmpty()) root["mv_voltage"] = mvVoltage;
-        if (!mvCurrent.isEmpty()) root["mv_current"] = mvCurrent;
-        if (!mvZero.isEmpty()) root["mv_zero"] = mvZero;
-        if (!lvVoltage.isEmpty()) root["lv_voltage"] = lvVoltage;
-        if (!lvCurrent.isEmpty()) root["lv_current"] = lvCurrent;
-        if (!lvZero.isEmpty()) root["lv_zero"] = lvZero;
+        root["component_info"] = componentInfo;
+        root["hv_side"] = hvSide;
+        root["mv_side"] = mvSide;
+        root["lv_side"] = lvSide;
 
         return QJsonDocument(root).toJson(QJsonDocument::Compact);
     };
