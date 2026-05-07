@@ -22,6 +22,7 @@ RecordManagerDialog::RecordManagerDialog(QWidget *parent)
 void RecordManagerDialog::setupUI()
 {
     setWindowTitle("录波管理");
+    setWindowIcon(QIcon(":/res/Icon/ASet.ico"));
     resize(900, 600);
 
     m_tabWidget = new QTabWidget(this);

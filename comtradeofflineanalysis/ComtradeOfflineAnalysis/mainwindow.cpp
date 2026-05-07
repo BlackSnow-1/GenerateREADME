@@ -163,6 +163,14 @@ void MainWindow::SetMenu()
     ui->menuFile_F->addAction(pAction);
     connect(pAction, SIGNAL(triggered()), this, SLOT(slotOpenFile()));
 
+    // 添加录波管理菜单项
+    QAction *recordAction = new QAction(QIcon(QPixmap(":res/Icon/ASet.ico")), tr("录波管理"), this);
+    connect(recordAction, &QAction::triggered, this, [this]() {
+        RecordManagerDialog dlg(this);
+        dlg.exec();
+    });
+    ui->menuFile_F->addAction(recordAction);
+
     ui->menuFile_F->addSeparator();
 
     for(int i = 0; i < m_LastOpenList.size(); i++)
@@ -204,15 +212,6 @@ void MainWindow::SetMenu()
     connect(pESC, SIGNAL(triggered()), this, SLOT(slotESC()));
     ui->menuFile_F->addAction(pSet);
     ui->menuFile_F->addAction(pESC);
-
-    // 添加录波管理菜单项
-        QAction *recordAction = new QAction(QIcon(":/res/Icon/Record.ico"), tr("录波管理"), this);
-        connect(recordAction, &QAction::triggered, this, [this]() {
-            RecordManagerDialog dlg(this);
-            dlg.exec();
-        });
-        ui->menuFile_F->addSeparator();   // 可选，添加分隔线
-        ui->menuFile_F->addAction(recordAction);
 }
 
 void MainWindow::slotOpenLast()
