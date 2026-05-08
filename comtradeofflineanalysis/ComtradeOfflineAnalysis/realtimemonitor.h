@@ -58,6 +58,7 @@ private slots:
     void onDeselectAll();
     void onPauseResume();
     void onTimeWindowChanged(int index);
+    void onSampleRateChanged(int index);
     void onAutoScaleY();
     void onToggleLegend();
     void onOpenRecordingFileRequested(const QString &cfgPath);
@@ -80,6 +81,7 @@ private:
     QAction *m_autoScaleAction;
 //    QAction *m_legendAction;
     QComboBox *m_timeWindowCombo;
+    QComboBox *m_sampleRateCombo;
 
     // WebSocket
     WebSocketManager *m_ws;
@@ -89,8 +91,6 @@ private:
         int id;
         QString name;
         QString unit;
-        double scale;
-        double offset;
         bool isDigital;
     };
     QList<ChannelInfo> m_channels;
@@ -110,6 +110,12 @@ private:
     bool m_autoScaleY;
     bool m_legendVisible;
 
+    // 协议相关
+    int m_seq;                    // 消息序号
+    int m_sampleRate;             // 采样率（点/秒）
+    QString m_serverId;           // 服务端ID
+    qint64 m_baseTimeNs;          // 基准时间（用于X轴显示）
+
     // 数据速率统计
     int m_pointsReceived;
     QTimer *m_rateTimer;
@@ -127,9 +133,11 @@ private:
     void rebuildSubplots();
     void clearAllSubplots();
     void updateAllXAxes();
+    void processHandshakeAck(const QJsonObject &obj);
     void processChannelList(const QJsonObject &obj);
-    void processWaveData(const QJsonObject &obj);
+    void processSample(const QJsonObject &obj);
     void sendCommand(const QJsonObject &cmd);
+    qint64 getCurrentTimeNs();
     QColor getChannelColor(int channelId) const;
     void updateConnectionStatus(bool connected);
     void updateDataRate();

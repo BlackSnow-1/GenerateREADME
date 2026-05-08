@@ -21,6 +21,9 @@ RealTimeMonitor::RealTimeMonitor(QWidget *parent)
     , m_pointsReceived(0)
     , m_plotTimer(nullptr)
     , m_rateTimer(nullptr)
+    , m_seq(0)
+    , m_sampleRate(64)
+    , m_baseTimeNs(0)
 {
     setupUI();
     connect(this, &RealTimeMonitor::openRecordingFileRequested,
@@ -132,11 +135,20 @@ void RealTimeMonitor::setupToolBar()
 
     m_toolBar->addWidget(new QLabel("时间窗口: "));
     m_timeWindowCombo = new QComboBox(this);
-    m_timeWindowCombo->addItems({"5 秒", "10 秒", "30 秒"});
-    m_timeWindowCombo->setCurrentIndex(1);
+    m_timeWindowCombo->addItems({"0.5 秒", "1 秒", "2 秒", "5 秒", "10 秒", "30 秒", "60 秒"});
+    m_timeWindowCombo->setCurrentIndex(4); // 默认10秒
     connect(m_timeWindowCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &RealTimeMonitor::onTimeWindowChanged);
     m_toolBar->addWidget(m_timeWindowCombo);
+    m_toolBar->addSeparator();
+
+    m_toolBar->addWidget(new QLabel("采样率: "));
+    m_sampleRateCombo = new QComboBox(this);
+    m_sampleRateCombo->addItems({"64 Hz", "128 Hz", "256 Hz", "512 Hz", "1024 Hz"});
+    m_sampleRateCombo->setCurrentIndex(0);
+    connect(m_sampleRateCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, &RealTimeMonitor::onSampleRateChanged);
+    m_toolBar->addWidget(m_sampleRateCombo);
     m_toolBar->addSeparator();
 
     m_autoScaleAction = m_toolBar->addAction("📈 自适应Y轴");
@@ -189,25 +201,51 @@ void RealTimeMonitor::clearAllSubplots()
 
 void RealTimeMonitor::start()
 {
-    m_ws = new WebSocketManager("ws://172.17.76.155:9002", this);
+    qDebug() << "RealTimeMonitor::start() called";
+    QString url = "ws://172.17.76.155:9003";
+    qDebug() << "Creating WebSocketManager with URL:" << url;
+    m_ws = new WebSocketManager(url, this);
+    qDebug() << "Connecting signals...";
     connect(m_ws, &WebSocketManager::connected, this, &RealTimeMonitor::onConnected);
     connect(m_ws, &WebSocketManager::disconnected, this, &RealTimeMonitor::onDisconnected);
     connect(m_ws, &WebSocketManager::textMessageReceived, this, &RealTimeMonitor::onDataReceived);
+    qDebug() << "Calling connectToServer()...";
     m_ws->connectToServer();
+    qDebug() << "connectToServer() returned";
 }
 
 void RealTimeMonitor::onConnected()
 {
     qDebug() << "RealTimeMonitor: WebSocket connected";
     m_isConnected = true;
+    m_seq = 0;
     updateConnectionStatus(true);
-    requestChannelList();
+
+    // 延迟 200ms 发送握手请求，确保 WebSocket 完全就绪
+    QTimer::singleShot(200, this, [this]() {
+        if (!m_isConnected) {
+            qDebug() << "RealTimeMonitor: Connection lost, skipping handshake";
+            return;
+        }
+        // 发送握手请求
+        QJsonObject handshake;
+        handshake["type"] = "handshake";
+        handshake["timestamp_ns"] = getCurrentTimeNs();
+        handshake["seq"] = ++m_seq;
+        handshake["client_id"] = "ComtradeOfflineAnalysis";
+        handshake["protocol_ver"] = 1;
+        QString msg = QJsonDocument(handshake).toJson(QJsonDocument::Compact);
+        qDebug() << "RealTimeMonitor: Sending handshake:" << msg;
+        sendCommand(handshake);
+    });
 }
 
 void RealTimeMonitor::onDisconnected()
 {
     qDebug() << "RealTimeMonitor: WebSocket disconnected";
     m_isConnected = false;
+    m_seq = 0;
+    m_serverId.clear();
     updateConnectionStatus(false);
     clearAllData();
     clearAllSubplots();
@@ -220,20 +258,30 @@ void RealTimeMonitor::onDataReceived(const QString &message)
     if (!doc.isObject()) return;
     QJsonObject obj = doc.object();
     QString type = obj.value("type").toString();
-    if (type == "channel_list") {
+
+    if (type == "sample") {
+        processSample(obj);
+    } else if (type == "handshake_ack") {
+        processHandshakeAck(obj);
+    } else if (type == "channel_list") {
         processChannelList(obj);
-    } else if (type == "wave") {
-        processWaveData(obj);
-    }
-    else if (type == "recording_complete") {
-        QString recordingId = obj.value("recording_id").toString();
-        QString filePath = obj.value("file_path").toString();
-        emit recordingComplete(recordingId, filePath);
     }
 }
 
-void RealTimeMonitor::processChannelList(const QJsonObject &obj)
+void RealTimeMonitor::processHandshakeAck(const QJsonObject &obj)
 {
+    QString status = obj.value("status").toString();
+    if (status != "ok") {
+        QString message = obj.value("message").toString("未知错误");
+        qWarning() << "握手失败:" << message;
+        return;
+    }
+
+    m_serverId = obj.value("server_id").toString();
+    int protocolVer = obj.value("protocol_ver").toInt();
+    qDebug() << "握手成功 - server_id:" << m_serverId << "protocol_ver:" << protocolVer;
+
+    // 处理通道列表
     QJsonArray channels = obj.value("channels").toArray();
     m_channels.clear();
     m_channelIdToIndex.clear();
@@ -243,8 +291,6 @@ void RealTimeMonitor::processChannelList(const QJsonObject &obj)
         info.id = ch.value("id").toInt();
         info.name = ch.value("name").toString();
         info.unit = ch.value("unit").toString();
-        info.scale = ch.value("scale").toDouble(1.0);
-        info.offset = ch.value("offset").toDouble(0.0);
         if (ch.contains("type")) {
             QString typeStr = ch.value("type").toString();
             info.isDigital = (typeStr == "digital" || typeStr == "Digital");
@@ -254,6 +300,11 @@ void RealTimeMonitor::processChannelList(const QJsonObject &obj)
         m_channels.append(info);
         m_channelIdToIndex[info.id] = i;
     }
+
+    // 重置基准时间
+    m_baseTimeNs = 0;
+
+    // 更新通道列表UI
     m_channelList->clear();
     for (const auto &ch : m_channels) {
         QString text = QString("%1 - %2").arg(ch.id).arg(ch.name);
@@ -264,6 +315,8 @@ void RealTimeMonitor::processChannelList(const QJsonObject &obj)
         item->setData(Qt::UserRole, ch.id);
         m_channelList->addItem(item);
     }
+
+    // 自动订阅所有通道
     QSet<int> allIds;
     for (const auto &ch : m_channels) allIds.insert(ch.id);
     subscribeChannels(allIds);
@@ -329,9 +382,23 @@ void RealTimeMonitor::onSelectAll()
 
 void RealTimeMonitor::onDeselectAll()
 {
+    // 反选：反转每个通道的选中状态，先断开信号避免多次触发
+    disconnect(m_channelList, &QListWidget::itemChanged, this, &RealTimeMonitor::onChannelCheckStateChanged);
     for (int i = 0; i < m_channelList->count(); ++i) {
-        m_channelList->item(i)->setCheckState(Qt::Unchecked);
+        QListWidgetItem *it = m_channelList->item(i);
+        it->setCheckState(it->checkState() == Qt::Checked ? Qt::Unchecked : Qt::Checked);
     }
+    connect(m_channelList, &QListWidget::itemChanged, this, &RealTimeMonitor::onChannelCheckStateChanged);
+
+    // 最后调用一次订阅
+    QSet<int> selectedIds;
+    for (int i = 0; i < m_channelList->count(); ++i) {
+        QListWidgetItem *it = m_channelList->item(i);
+        if (it->checkState() == Qt::Checked) {
+            selectedIds.insert(it->data(Qt::UserRole).toInt());
+        }
+    }
+    subscribeChannels(selectedIds);
 }
 
 void RealTimeMonitor::onPauseResume()
@@ -343,12 +410,29 @@ void RealTimeMonitor::onPauseResume()
 void RealTimeMonitor::onTimeWindowChanged(int index)
 {
     switch (index) {
-        case 0: m_timeWindowSeconds = 5; break;
-        case 1: m_timeWindowSeconds = 10; break;
-        case 2: m_timeWindowSeconds = 30; break;
+        case 0: m_timeWindowSeconds = 0.5; break;  // 0.5秒
+        case 1: m_timeWindowSeconds = 1; break;     // 1秒
+        case 2: m_timeWindowSeconds = 2; break;     // 2秒
+        case 3: m_timeWindowSeconds = 5; break;     // 5秒
+        case 4: m_timeWindowSeconds = 10; break;    // 10秒
+        case 5: m_timeWindowSeconds = 30; break;    // 30秒
+        case 6: m_timeWindowSeconds = 60; break;   // 60秒
         default: m_timeWindowSeconds = 10;
     }
     updateAllXAxes();
+}
+
+void RealTimeMonitor::onSampleRateChanged(int index)
+{
+    static const int rates[] = {64, 128, 256, 512, 1024};
+    if (index >= 0 && index < 5) {
+        m_sampleRate = rates[index];
+        qDebug() << "采样率切换为:" << m_sampleRate << "Hz";
+        // 重新订阅以应用新采样率
+        if (!m_subscribedChannels.isEmpty()) {
+            subscribeChannels(m_subscribedChannels);
+        }
+    }
 }
 
 void RealTimeMonitor::onAutoScaleY()
@@ -362,36 +446,16 @@ void RealTimeMonitor::onToggleLegend()
 //    m_legendAction->setText(m_legendVisible ? "📊 隐藏图例" : "📊 显示图例");
 }
 
-void RealTimeMonitor::processWaveData(const QJsonObject &obj)
-{
-    int channelId = obj.value("channel_id").toInt();
-    double startTime = obj.value("start_time").toDouble();
-    double interval = obj.value("sample_interval").toDouble();
-    QJsonArray dataArray = obj.value("data").toArray();
-    if (dataArray.isEmpty()) return;
-    m_pointsReceived += dataArray.size();
-    if (!m_subscribedChannels.contains(channelId)) return;
-
-    QMutexLocker locker(&m_bufferMutex);
-    auto &queue = m_dataBuffer[channelId];
-    for (int i = 0; i < dataArray.size(); ++i) {
-        double value = dataArray[i].toDouble();
-        double time = startTime + i * interval;
-        queue.enqueue(QPointF(time, value));
-        if (time > m_maxTime) m_maxTime = time;
-    }
-    int maxPoints = 30 * 64;
-    if (queue.size() > maxPoints) {
-        while (queue.size() > maxPoints) queue.dequeue();
-    }
-}
-
 void RealTimeMonitor::updatePlots()
 {
     if (!m_isConnected || m_paused) return;
-    if (m_subscribedChannels.isEmpty()) return;
+    if (m_subscribedChannels.isEmpty()) {
+        qDebug() << "[updatePlots] no subscribed channels, return";
+        return;
+    }
 
     bool dataUpdated = false;
+    int totalDequeued = 0;
     {
         QMutexLocker locker(&m_bufferMutex);
         for (int channelId : m_subscribedChannels) {
@@ -400,23 +464,29 @@ void RealTimeMonitor::updatePlots()
             if (queue.isEmpty()) continue;
 
             QVector<double> times, values;
+            int deqCount = 0;
             while (!queue.isEmpty()) {
                 QPointF p = queue.dequeue();
                 times.append(p.x());
                 values.append(p.y());
+                deqCount++;
             }
+            totalDequeued += deqCount;
             QCPGraph *graph = m_channelGraphs.value(channelId);
+            qDebug() << "[updatePlots] channelId:" << channelId << "dequeued:" << deqCount << "graph exists:" << (graph != nullptr);
             if (graph && !times.isEmpty()) {
                 graph->addData(times, values);
-                // ========== 删除超出时间窗口的旧数据 ==========
-                double keepTime = m_maxTime - m_timeWindowSeconds - 10.0; // 保留窗口+5秒余量
-                if (keepTime > 0) {
+                // 删除超出缓冲区大小的旧数据（保留足够余量）
+                double keepTime = m_maxTime - qMax(3.0, m_timeWindowSeconds * 2.0);
+                if (keepTime > 0.01) {  // 只在有足够数据时才删除
                     graph->data()->removeBefore(keepTime);
                 }
                 dataUpdated = true;
             }
         }
     }
+
+    qDebug() << "[updatePlots] total dequeued:" << totalDequeued << "dataUpdated:" << dataUpdated << "maxTime:" << m_maxTime;
 
     if (dataUpdated) {
         updateAllXAxes();
@@ -445,8 +515,23 @@ void RealTimeMonitor::updatePlots()
 void RealTimeMonitor::updateAllXAxes()
 {
     if (m_maxTime <= 0) return;
-    double xMin = m_maxTime - m_timeWindowSeconds;
-    double xMax = m_maxTime;
+    double xMin, xMax;
+
+    // 始终让最新数据在右边缘，波形从右向左滚动
+    xMax = m_maxTime;
+    xMin = m_maxTime - m_timeWindowSeconds;
+
+    // 防止 xMin 为负
+    if (xMin < 0) {
+        xMin = 0;
+        xMax = m_timeWindowSeconds;
+    }
+
+    // 确保范围有效
+    if (xMax - xMin < 0.001) {
+        xMax = xMin + 0.001;
+    }
+
     for (auto it = m_channelAxisRects.begin(); it != m_channelAxisRects.end(); ++it) {
         QCPAxisRect *rect = it.value();
         if (rect) rect->axis(QCPAxis::atBottom)->setRange(xMin, xMax);
@@ -542,13 +627,20 @@ void RealTimeMonitor::subscribeChannels(const QSet<int> &channelIds)
 {
     if (!m_isConnected) return;
     m_subscribedChannels = channelIds;
+    qDebug() << "[subscribeChannels] setting subscribed channels to:" << channelIds;
     clearAllData();
     rebuildSubplots();
+
+    // 发送新格式订阅消息
     QJsonObject cmd;
-    cmd["cmd"] = "subscribe";
+    cmd["type"] = "subscribe";
+    cmd["timestamp_ns"] = getCurrentTimeNs();
+    cmd["seq"] = ++m_seq;
+    cmd["sample_rate"] = m_sampleRate;
     QJsonArray arr;
     for (int id : channelIds) arr.append(id);
     cmd["channels"] = arr;
+    qDebug() << "[subscribeChannels] sending:" << QJsonDocument(cmd).toJson(QJsonDocument::Compact);
     sendCommand(cmd);
     updateChannelCount();
 }
@@ -558,6 +650,7 @@ void RealTimeMonitor::clearAllData()
     QMutexLocker locker(&m_bufferMutex);
     for (auto &queue : m_dataBuffer) queue.clear();
     m_maxTime = 0;
+    m_baseTimeNs = 0;  // 重置基准时间
     for (auto graph : m_channelGraphs) {
             if (graph) graph->data()->clear();
     }
@@ -597,6 +690,88 @@ void RealTimeMonitor::updateChannelCount()
 void RealTimeMonitor::mouseMoveEvent(QMouseEvent *event)
 {
     QWidget::mouseMoveEvent(event);
+}
+
+// 兼容旧协议的 channel_list 消息（简化版，不再解析 scale/offset）
+void RealTimeMonitor::processChannelList(const QJsonObject &obj)
+{
+    QJsonArray channels = obj.value("channels").toArray();
+    m_channels.clear();
+    m_channelIdToIndex.clear();
+    for (int i = 0; i < channels.size(); ++i) {
+        QJsonObject ch = channels[i].toObject();
+        ChannelInfo info;
+        info.id = ch.value("id").toInt();
+        info.name = ch.value("name").toString();
+        info.unit = ch.value("unit").toString();
+        if (ch.contains("type")) {
+            QString typeStr = ch.value("type").toString();
+            info.isDigital = (typeStr == "digital" || typeStr == "Digital");
+        } else {
+            info.isDigital = (guessDigitalFromName(info.name) == 1);
+        }
+        m_channels.append(info);
+        m_channelIdToIndex[info.id] = i;
+    }
+    // 重置基准时间
+    m_baseTimeNs = 0;
+    m_channelList->clear();
+    for (const auto &ch : m_channels) {
+        QString text = QString("%1 - %2").arg(ch.id).arg(ch.name);
+        if (!ch.unit.isEmpty()) text += QString(" (%1)").arg(ch.unit);
+        QListWidgetItem *item = new QListWidgetItem(text);
+        item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
+        item->setCheckState(Qt::Checked);
+        item->setData(Qt::UserRole, ch.id);
+        m_channelList->addItem(item);
+    }
+    QSet<int> allIds;
+    for (const auto &ch : m_channels) allIds.insert(ch.id);
+    subscribeChannels(allIds);
+}
+
+// 处理新协议的 sample 消息
+// 数据格式：{ channel_id, samples: [{v: 值, t: 纳秒时间戳}, ...] }
+void RealTimeMonitor::processSample(const QJsonObject &obj)
+{
+    int channelId = obj.value("channel_id").toInt();
+    QJsonArray samples = obj.value("samples").toArray();
+    qDebug() << "[processSample] channelId:" << channelId << "samples count:" << samples.size();
+    qDebug() << "[processSample] subscribed channels:" << m_subscribedChannels;
+    if (samples.isEmpty()) return;
+
+    m_pointsReceived += samples.size();
+    if (!m_subscribedChannels.contains(channelId)) {
+        qDebug() << "[processSample] channelId" << channelId << "not in subscribed, ignored";
+        return;
+    }
+
+    // 每个数据点使用自己的时间戳（纳秒转秒）
+    QMutexLocker locker(&m_bufferMutex);
+    auto &queue = m_dataBuffer[channelId];
+    int addedCount = 0;
+    for (int i = 0; i < samples.size(); ++i) {
+        QJsonObject sample = samples[i].toObject();
+        qint64 tNs = sample.value("t").toVariant().toLongLong();
+        double value = sample.value("v").toDouble();
+        double timeSec = tNs / 1000000000.0;
+        queue.enqueue(QPointF(timeSec, value));
+        addedCount++;
+        if (timeSec > m_maxTime) m_maxTime = timeSec;
+    }
+    qDebug() << "[processSample] added" << addedCount << "points, queue size:" << queue.size() << "maxTime:" << m_maxTime;
+
+    // 缓冲区大小：保证至少能存储 3 秒的数据，防止小窗口时数据被过快丢弃
+    int maxPoints = m_sampleRate * qMax(3.0, m_timeWindowSeconds * 2.0);
+    if (maxPoints < 256) maxPoints = 256;  // 最小256点
+    if (queue.size() > maxPoints) {
+        while (queue.size() > maxPoints) queue.dequeue();
+    }
+}
+
+qint64 RealTimeMonitor::getCurrentTimeNs()
+{
+    return QDateTime::currentDateTime().toMSecsSinceEpoch() * 1000000;
 }
 
 int RealTimeMonitor::guessDigitalFromName(const QString &name) const

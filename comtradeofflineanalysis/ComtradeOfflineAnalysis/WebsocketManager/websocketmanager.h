@@ -14,6 +14,7 @@ public:
     void connectToServer();
     void sendMessage(const QString &message);
     void disconnectFromServer();
+    void stopReconnect();
 
 signals:
     void connected();
@@ -31,6 +32,9 @@ private:
     QWebSocket m_webSocket;
     QString m_url;
     QTimer m_reconnectTimer;
+    int m_reconnectAttempts = 0;
+    static constexpr int MAX_RECONNECT_ATTEMPTS = 0;  // 0表示无限重连
+    int m_reconnectIntervalMs = 3000;       // 初始重连间隔
 };
 
 #endif // WEBSOCKETMANAGER_H
