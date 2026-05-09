@@ -304,6 +304,33 @@ void RealTimeMonitor::processHandshakeAck(const QJsonObject &obj)
     // 重置基准时间
     m_baseTimeNs = 0;
 
+    // 统计通道类型
+    int analogCount = 0, digitalCount = 0;
+    QList<int> analogIds, digitalIds;
+    for (const auto &ch : m_channels) {
+        if (ch.isDigital) {
+            digitalIds.append(ch.id);
+            digitalCount++;
+        } else {
+            analogIds.append(ch.id);
+            analogCount++;
+        }
+    }
+
+    // 性能限制常量
+    const int MAX_DEFAULT_ANALOG = 12;
+    const int MAX_DEFAULT_DIGITAL = 8;
+    const int MAX_TOTAL_WARNING = 20;
+
+    // 默认选中前 N 个模拟量和开关量
+    QSet<int> defaultSelectedIds;
+    for (int i = 0; i < qMin(analogCount, MAX_DEFAULT_ANALOG); ++i) {
+        defaultSelectedIds.insert(analogIds[i]);
+    }
+    for (int i = 0; i < qMin(digitalCount, MAX_DEFAULT_DIGITAL); ++i) {
+        defaultSelectedIds.insert(digitalIds[i]);
+    }
+
     // 更新通道列表UI
     m_channelList->clear();
     for (const auto &ch : m_channels) {
@@ -311,15 +338,27 @@ void RealTimeMonitor::processHandshakeAck(const QJsonObject &obj)
         if (!ch.unit.isEmpty()) text += QString(" (%1)").arg(ch.unit);
         QListWidgetItem *item = new QListWidgetItem(text);
         item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
-        item->setCheckState(Qt::Checked);
+        // 根据默认选中策略设置勾选状态
+        item->setCheckState(defaultSelectedIds.contains(ch.id) ? Qt::Checked : Qt::Unchecked);
         item->setData(Qt::UserRole, ch.id);
         m_channelList->addItem(item);
     }
 
-    // 自动订阅所有通道
-    QSet<int> allIds;
-    for (const auto &ch : m_channels) allIds.insert(ch.id);
-    subscribeChannels(allIds);
+    // 如果通道总数超过警告阈值，显示提示
+    if (m_channels.size() > MAX_TOTAL_WARNING) {
+        QMessageBox::information(this, tr("通道数量提示"),
+            tr("服务端共有 %1 个通道。\n"
+               "默认选中 %2 个通道（模拟量前 %3 个，开关量前 %4 个）。\n\n"
+               "如需查看更多通道，请手动勾选。\n"
+               "注意：选择过多通道可能影响显示性能。")
+                .arg(m_channels.size())
+                .arg(defaultSelectedIds.size())
+                .arg(qMin(analogCount, MAX_DEFAULT_ANALOG))
+                .arg(qMin(digitalCount, MAX_DEFAULT_DIGITAL)));
+    }
+
+    // 只订阅默认选中的通道
+    subscribeChannels(defaultSelectedIds);
 }
 
 void RealTimeMonitor::onChannelCheckStateChanged(QListWidgetItem *item)
@@ -352,12 +391,13 @@ void RealTimeMonitor::onChannelCheckStateChanged(QListWidgetItem *item)
         if (info.isDigital) digitalCount++;
         else analogCount++;
     }
-    if (checked && (analogCount > 12 || digitalCount > 8)) {
-        QMessageBox::warning(this, "限制",
-                             QString("最多同时显示12个模拟量通道和8个开关量通道。\n当前模拟量: %1/%2, 开关量: %3/%4")
-                             .arg(analogCount).arg(12).arg(digitalCount).arg(8));
-        item->setCheckState(Qt::Unchecked);
-        return;
+
+    // 软限制：只显示警告，不阻止用户选择
+    const int MAX_WARNING_THRESHOLD = 20;
+    if (checked && (analogCount + digitalCount) > MAX_WARNING_THRESHOLD) {
+        QMessageBox::information(this, "性能提示",
+                             QString("已选择 %1 个通道。\n选择过多通道可能影响显示性能。")
+                             .arg(analogCount + digitalCount));
     }
 
     QSet<int> selectedIds;
@@ -378,20 +418,30 @@ void RealTimeMonitor::onSelectAll()
         return;
     }
 
-    int totalAnalog = 0, totalDigital = 0;
-    for (const auto &ch : m_channels) {
-        if (ch.isDigital) totalDigital++;
-        else totalAnalog++;
-    }
-    if (totalAnalog > 12 || totalDigital > 8) {
-        QMessageBox::warning(this, "限制",
-                             QString("无法全选：模拟量通道共%1个（最多12），开关量通道共%2个（最多8）。请手动选择。")
-                             .arg(totalAnalog).arg(totalDigital));
-        return;
-    }
+    // 全选：勾选所有通道（不做限制）
+    disconnect(m_channelList, &QListWidget::itemChanged, this, &RealTimeMonitor::onChannelCheckStateChanged);
     for (int i = 0; i < m_channelList->count(); ++i) {
         m_channelList->item(i)->setCheckState(Qt::Checked);
     }
+    connect(m_channelList, &QListWidget::itemChanged, this, &RealTimeMonitor::onChannelCheckStateChanged);
+
+    // 统计并提示
+    int totalCount = m_channelList->count();
+    if (totalCount > 20) {
+        QMessageBox::information(this, "性能提示",
+                             QString("已全选 %1 个通道。\n选择过多通道可能影响显示性能。")
+                             .arg(totalCount));
+    }
+
+    // 订阅所有通道
+    QSet<int> selectedIds;
+    for (int i = 0; i < m_channelList->count(); ++i) {
+        QListWidgetItem *it = m_channelList->item(i);
+        if (it->checkState() == Qt::Checked) {
+            selectedIds.insert(it->data(Qt::UserRole).toInt());
+        }
+    }
+    subscribeChannels(selectedIds);
 }
 
 void RealTimeMonitor::onDeselectAll()
@@ -567,15 +617,40 @@ void RealTimeMonitor::updateAllXAxes()
         xMax = xMin + 1.0;
     }
 
+    // 创建专业时间刻度生成器，根据时间窗口自动调整格式和刻度间隔
+    QSharedPointer<ProfessionalTimeTicker> ticker(new ProfessionalTimeTicker);
+    ticker->setTimeWindowSeconds(m_timeWindowSeconds);
+    ticker->setTickCount(5);  // 5个刻度
+    ticker->setTickStepStrategy(QCPAxisTicker::tssReadability);
+
+    // 根据时间窗口设置合适的刻度间隔（秒）
+    double tickStepSec;
+    if (m_timeWindowSeconds <= 0.5) {
+        tickStepSec = 0.1;      // 0.5秒窗口：每0.1秒
+    } else if (m_timeWindowSeconds <= 1.0) {
+        tickStepSec = 0.2;      // 1秒窗口：每0.2秒
+    } else if (m_timeWindowSeconds <= 2.0) {
+        tickStepSec = 0.5;      // 2秒窗口：每0.5秒
+    } else if (m_timeWindowSeconds <= 5.0) {
+        tickStepSec = 1.0;      // 5秒窗口：每1秒
+    } else if (m_timeWindowSeconds <= 10.0) {
+        tickStepSec = 2.0;       // 10秒窗口：每2秒
+    } else if (m_timeWindowSeconds <= 30.0) {
+        tickStepSec = 6.0;       // 30秒窗口：每6秒
+    } else if (m_timeWindowSeconds <= 60.0) {
+        tickStepSec = 12.0;      // 60秒窗口：每12秒
+    } else if (m_timeWindowSeconds <= 300.0) {
+        tickStepSec = 60.0;      // 5分钟窗口：每60秒
+    } else {
+        tickStepSec = 120.0;     // 10分钟以上：每120秒
+    }
+    ticker->setTickStepSeconds(tickStepSec);
+
     for (auto it = m_channelAxisRects.begin(); it != m_channelAxisRects.end(); ++it) {
         QCPAxisRect *rect = it.value();
         if (rect) {
             QCPAxis *xAxis = rect->axis(QCPAxis::atBottom);
             xAxis->setRange(xMin, xMax);
-            // 确保使用9位纳秒格式
-            QSharedPointer<NanoSecondTicker> ticker(new NanoSecondTicker);
-            ticker->setTickCount(5);
-            ticker->setTickStepStrategy(QCPAxisTicker::tssReadability);
             xAxis->setTicker(ticker);
         }
     }
@@ -609,13 +684,17 @@ void RealTimeMonitor::rebuildSubplots()
         plot->installEventFilter(this);  // 安装事件过滤器，用于滚轮滚动
         connect(plot, &QCustomPlot::plottableClick, this, &RealTimeMonitor::onPlottableClick);
 
-        // X轴：显示刻度数字，9位纳秒格式"000000000"
+        // X轴：显示专业时间格式（根据时间窗口自动调整）
         plot->xAxis->setLabel("");
         plot->xAxis->setTickLabels(true);
-        // 使用自定义刻度生成器显示9位纳秒整数
-        QSharedPointer<NanoSecondTicker> ticker(new NanoSecondTicker);
+        // 使用专业时间刻度生成器
+        QSharedPointer<ProfessionalTimeTicker> ticker(new ProfessionalTimeTicker);
+        ticker->setTimeWindowSeconds(m_timeWindowSeconds);
         ticker->setTickCount(5);
         ticker->setTickStepStrategy(QCPAxisTicker::tssReadability);
+        // 根据时间窗口设置刻度间隔
+        double tickStepSec = getTickStepForWindow(m_timeWindowSeconds);
+        ticker->setTickStepSeconds(tickStepSec);
         plot->xAxis->setTicker(ticker);
         QFont tickFont = plot->xAxis->tickLabelFont();
         tickFont.setPointSize(8);
@@ -642,7 +721,9 @@ void RealTimeMonitor::rebuildSubplots()
             plot->yAxis->setRange(-100, 100);
             graph->setLineStyle(QCPGraph::lsLine);
             graph->setScatterStyle(QCPScatterStyle::ssNone);
-            graph->setPen(QPen(getChannelColor(channelId), 1));
+            // 根据采样率设置专业线宽：64/128Hz用2px，256/512Hz用1.5px，1024Hz用1px
+            double lineWidth = getProfessionalLineWidth(m_sampleRate);
+            graph->setPen(QPen(getChannelColor(channelId), lineWidth));
         }
         graph->setName(info.name);
 
@@ -843,18 +924,65 @@ void RealTimeMonitor::processChannelList(const QJsonObject &obj)
     // 重置基准时间
     m_baseTimeNs = 0;
     m_channelList->clear();
+
+    // 统计通道类型
+    int analogCount = 0;
+    int digitalCount = 0;
+    QList<int> analogIds;  // 模拟量ID列表
+    QList<int> digitalIds;  // 开关量ID列表
+    for (const auto &ch : m_channels) {
+        if (ch.isDigital) {
+            digitalIds.append(ch.id);
+            digitalCount++;
+        } else {
+            analogIds.append(ch.id);
+            analogCount++;
+        }
+    }
+
+    // 性能限制常量
+    const int MAX_DEFAULT_ANALOG = 12;   // 默认选中最大模拟量数
+    const int MAX_DEFAULT_DIGITAL = 8;  // 默认选中最大开关量数
+    const int MAX_TOTAL_WARNING = 20;    // 超过此数量提示警告
+
+    QSet<int> defaultSelectedIds;  // 默认选中的通道
+    // 默认选中前 N 个模拟量和开关量
+    for (int i = 0; i < qMin(analogCount, MAX_DEFAULT_ANALOG); ++i) {
+        defaultSelectedIds.insert(analogIds[i]);
+    }
+    for (int i = 0; i < qMin(digitalCount, MAX_DEFAULT_DIGITAL); ++i) {
+        defaultSelectedIds.insert(digitalIds[i]);
+    }
+
+    // 创建通道列表项
     for (const auto &ch : m_channels) {
         QString text = QString("%1 - %2").arg(ch.id).arg(ch.name);
         if (!ch.unit.isEmpty()) text += QString(" (%1)").arg(ch.unit);
         QListWidgetItem *item = new QListWidgetItem(text);
         item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
-        item->setCheckState(Qt::Checked);
+        // 根据默认选中策略设置勾选状态
+        item->setCheckState(defaultSelectedIds.contains(ch.id) ? Qt::Checked : Qt::Unchecked);
         item->setData(Qt::UserRole, ch.id);
         m_channelList->addItem(item);
     }
-    QSet<int> allIds;
-    for (const auto &ch : m_channels) allIds.insert(ch.id);
-    subscribeChannels(allIds);
+
+    // 如果通道总数超过警告阈值，显示提示
+    if (m_channels.size() > MAX_TOTAL_WARNING) {
+        // 获取当前选中的通道数
+        int selectedCount = defaultSelectedIds.size();
+        QMessageBox::information(this, tr("通道数量提示"),
+            tr("服务端共有 %1 个通道。\n"
+               "默认选中 %2 个通道（模拟量前 %3 个，开关量前 %4 个）。\n\n"
+               "如需查看更多通道，请手动勾选。\n"
+               "注意：选择过多通道可能影响显示性能。")
+                .arg(m_channels.size())
+                .arg(selectedCount)
+                .arg(qMin(analogCount, MAX_DEFAULT_ANALOG))
+                .arg(qMin(digitalCount, MAX_DEFAULT_DIGITAL)));
+    }
+
+    // 只订阅默认选中的通道
+    subscribeChannels(defaultSelectedIds);
 }
 
 // 处理新协议的 sample 消息
@@ -922,6 +1050,30 @@ int RealTimeMonitor::guessDigitalFromName(const QString &name) const
         return 1;
     }
     return 0;
+}
+
+// 根据时间窗口获取刻度间隔（秒）
+double RealTimeMonitor::getTickStepForWindow(double timeWindowSec)
+{
+    if (timeWindowSec <= 0.5) {
+        return 0.1;      // 0.5秒窗口：每0.1秒
+    } else if (timeWindowSec <= 1.0) {
+        return 0.2;      // 1秒窗口：每0.2秒
+    } else if (timeWindowSec <= 2.0) {
+        return 0.5;      // 2秒窗口：每0.5秒
+    } else if (timeWindowSec <= 5.0) {
+        return 1.0;      // 5秒窗口：每1秒
+    } else if (timeWindowSec <= 10.0) {
+        return 2.0;       // 10秒窗口：每2秒
+    } else if (timeWindowSec <= 30.0) {
+        return 6.0;       // 30秒窗口：每6秒
+    } else if (timeWindowSec <= 60.0) {
+        return 12.0;      // 60秒窗口：每12秒
+    } else if (timeWindowSec <= 300.0) {
+        return 60.0;      // 5分钟窗口：每60秒
+    } else {
+        return 120.0;     // 10分钟以上：每120秒
+    }
 }
 // ========== 调试管理接口实现 ==========
 QList<RealTimeMonitor::ChannelInfoSimple> RealTimeMonitor::getChannelList() const

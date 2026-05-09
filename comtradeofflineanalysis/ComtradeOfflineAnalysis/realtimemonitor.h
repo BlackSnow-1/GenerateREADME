@@ -21,19 +21,90 @@
 #include "WebsocketManager/qcustomplot.h"
 #include "WebsocketManager/debugmanagerdialog.h"
 
-// 自定义刻度生成器：显示9位纳秒整数，前导0
-class NanoSecondTicker : public QCPAxisTicker
+// 专业时间刻度生成器：根据时间窗口动态调整显示格式
+// - 0-5秒：显示 ss.mmm（秒.毫秒）
+// - 5秒-1分钟：显示 mm:ss（分:秒）
+// - 1-10分钟：显示 HH:mm:ss（时:分:秒）
+// - 10分钟以上：显示 HH:mm
+class ProfessionalTimeTicker : public QCPAxisTicker
 {
 public:
+    void setTimeWindowSeconds(double seconds) { m_timeWindowSec = seconds; }
+
     QString getTickLabel(double tick, const QLocale &locale, QChar formatChar, int precision) override
     {
         Q_UNUSED(locale);
         Q_UNUSED(formatChar);
         Q_UNUSED(precision);
-        // 格式化为9位整数，前导0
-        return QString("%1").arg(static_cast<qint64>(tick), 9, 10, QChar('0'));
+
+        // tick 是纳秒，转换为秒
+        double seconds = tick / 1e9;
+
+        // 根据时间窗口选择格式
+        if (m_timeWindowSec <= 5.0) {
+            // 5秒内：ss.mmm 格式（显示到毫秒）
+            int s = static_cast<int>(seconds);
+            int ms = static_cast<int>((seconds - s) * 1000);
+            return QString("%1.%2")
+                .arg(s, 2, 10, QChar('0'))
+                .arg(ms, 3, 10, QChar('0'));
+        } else if (m_timeWindowSec <= 60.0) {
+            // 1分钟内：mm:ss 格式
+            int totalSec = static_cast<int>(seconds);
+            int min = totalSec / 60;
+            int sec = totalSec % 60;
+            return QString("%1:%2")
+                .arg(min, 2, 10, QChar('0'))
+                .arg(sec, 2, 10, QChar('0'));
+        } else if (m_timeWindowSec <= 600.0) {
+            // 10分钟内：HH:mm:ss 格式
+            int totalSec = static_cast<int>(seconds);
+            int hour = totalSec / 3600;
+            int min = (totalSec % 3600) / 60;
+            int sec = totalSec % 60;
+            return QString("%1:%2:%3")
+                .arg(hour, 2, 10, QChar('0'))
+                .arg(min, 2, 10, QChar('0'))
+                .arg(sec, 2, 10, QChar('0'));
+        } else {
+            // 10分钟以上：HH:mm 格式
+            int totalSec = static_cast<int>(seconds);
+            int hour = totalSec / 3600;
+            int min = (totalSec % 3600) / 60;
+            return QString("%1:%2")
+                .arg(hour, 2, 10, QChar('0'))
+                .arg(min, 2, 10, QChar('0'));
+        }
     }
+
+    // 设置刻度间隔（秒），用于控制刻度密度
+    void setTickStepSeconds(double stepSec) { m_tickStepSec = stepSec; }
+
+protected:
+    // 重写此方法来控制刻度生成
+    double getTickStep(const QCPRange &range) override
+    {
+        // 如果设置了固定步长，使用固定步长
+        if (m_tickStepSec > 0) {
+            return m_tickStepSec * 1e9;  // 转换为纳秒
+        }
+        // 否则使用默认计算
+        return QCPAxisTicker::getTickStep(range);
+    }
+
+private:
+    double m_timeWindowSec = 10.0;  // 默认10秒
+    double m_tickStepSec = 0;       // 刻度间隔（秒），0表示使用自动计算
 };
+
+// 根据采样率返回专业的线宽
+// 64Hz: 2px, 128Hz: 2px, 256Hz: 1.5px, 512Hz: 1.5px, 1024Hz: 1px
+inline double getProfessionalLineWidth(int sampleRate)
+{
+    if (sampleRate <= 128) return 2.0;
+    else if (sampleRate <= 256) return 1.5;
+    else return 1.0;
+}
 class RealTimeMonitor : public QWidget
 {
     Q_OBJECT
@@ -159,6 +230,8 @@ private:
     void updateDataRate();
     void updateChannelCount();
     int guessDigitalFromName(const QString &name) const;
+    // 根据时间窗口获取刻度间隔（秒）
+    static double getTickStepForWindow(double timeWindowSec);
 };
 
 #endif // REALTIMEMONITOR_H
