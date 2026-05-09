@@ -325,6 +325,14 @@ void RealTimeMonitor::processHandshakeAck(const QJsonObject &obj)
 void RealTimeMonitor::onChannelCheckStateChanged(QListWidgetItem *item)
 {
     if (!item) return;
+
+    // 在全局暂停模式下，跳过订阅更新，保持当前状态不变
+    if (m_paused) {
+        // 恢复复选框到之前的状态（实际不需要，因为用户已经看到变化了）
+        qDebug() << "[onChannelCheckStateChanged] paused mode, ignoring channel toggle";
+        return;
+    }
+
     int channelId = item->data(Qt::UserRole).toInt();
     bool checked = (item->checkState() == Qt::Checked);
 
@@ -364,6 +372,12 @@ void RealTimeMonitor::onChannelCheckStateChanged(QListWidgetItem *item)
 
 void RealTimeMonitor::onSelectAll()
 {
+    // 在全局暂停模式下，跳过全选操作
+    if (m_paused) {
+        qDebug() << "[onSelectAll] paused mode, ignoring select all";
+        return;
+    }
+
     int totalAnalog = 0, totalDigital = 0;
     for (const auto &ch : m_channels) {
         if (ch.isDigital) totalDigital++;
@@ -382,6 +396,12 @@ void RealTimeMonitor::onSelectAll()
 
 void RealTimeMonitor::onDeselectAll()
 {
+    // 在全局暂停模式下，跳过反选操作
+    if (m_paused) {
+        qDebug() << "[onDeselectAll] paused mode, ignoring deselect all";
+        return;
+    }
+
     // 反选：反转每个通道的选中状态，先断开信号避免多次触发
     disconnect(m_channelList, &QListWidget::itemChanged, this, &RealTimeMonitor::onChannelCheckStateChanged);
     for (int i = 0; i < m_channelList->count(); ++i) {
@@ -405,6 +425,9 @@ void RealTimeMonitor::onPauseResume()
 {
     m_paused = m_pauseAction->isChecked();
     m_pauseAction->setText(m_paused ? "▶ 恢复" : "⏸ 暂停");
+    if (!m_paused) {
+        m_pausedChannels.clear();
+    }
 }
 
 void RealTimeMonitor::onTimeWindowChanged(int index)
@@ -459,6 +482,10 @@ void RealTimeMonitor::updatePlots()
     {
         QMutexLocker locker(&m_bufferMutex);
         for (int channelId : m_subscribedChannels) {
+            if (m_pausedChannels.contains(channelId)) {
+                continue;
+            }
+
             if (!m_dataBuffer.contains(channelId)) continue;
             auto &queue = m_dataBuffer[channelId];
             if (queue.isEmpty()) continue;
@@ -477,7 +504,8 @@ void RealTimeMonitor::updatePlots()
             if (graph && !times.isEmpty()) {
                 graph->addData(times, values);
                 // 删除超出缓冲区大小的旧数据（保留足够余量）
-                double keepTime = m_maxTime - qMax(3.0, m_timeWindowSeconds * 2.0);
+                // 时间窗口转换：秒 -> 纳秒
+                double keepTime = m_maxTime - qMax(3.0 * 1e9, m_timeWindowSeconds * 2.0 * 1e9);
                 if (keepTime > 0.01) {  // 只在有足够数据时才删除
                     graph->data()->removeBefore(keepTime);
                 }
@@ -517,31 +545,47 @@ void RealTimeMonitor::updateAllXAxes()
     if (m_maxTime <= 0) return;
     double xMin, xMax;
 
+    // 时间窗口转换：秒 -> 纳秒
+    double timeWindowNs = m_timeWindowSeconds * 1e9;
+
     // 始终让最新数据在右边缘，波形从右向左滚动
     xMax = m_maxTime;
-    xMin = m_maxTime - m_timeWindowSeconds;
+    xMin = m_maxTime - timeWindowNs;
 
     // 防止 xMin 为负
     if (xMin < 0) {
         xMin = 0;
-        xMax = m_timeWindowSeconds;
+        xMax = timeWindowNs;
     }
 
-    // 确保范围有效
-    if (xMax - xMin < 0.001) {
-        xMax = xMin + 0.001;
+    // 确保范围有效（至少1纳秒）
+    if (xMax - xMin < 1.0) {
+        xMax = xMin + 1.0;
     }
 
     for (auto it = m_channelAxisRects.begin(); it != m_channelAxisRects.end(); ++it) {
         QCPAxisRect *rect = it.value();
-        if (rect) rect->axis(QCPAxis::atBottom)->setRange(xMin, xMax);
+        if (rect) {
+            QCPAxis *xAxis = rect->axis(QCPAxis::atBottom);
+            xAxis->setRange(xMin, xMax);
+            // 确保使用9位纳秒格式
+            QSharedPointer<NanoSecondTicker> ticker(new NanoSecondTicker);
+            ticker->setTickCount(5);
+            ticker->setTickStepStrategy(QCPAxisTicker::tssReadability);
+            xAxis->setTicker(ticker);
+        }
     }
 }
 
 void RealTimeMonitor::rebuildSubplots()
 {
-    clearAllSubplots();
     if (m_subscribedChannels.isEmpty()) return;
+
+    // 保存已有的数据缓冲（避免 clearAllData 丢失数据）
+    QMap<int, QQueue<QPointF>> savedBuffers = m_dataBuffer;
+    double savedMaxTime = m_maxTime;
+
+    clearAllSubplots();
 
     QList<int> sortedChannels = m_subscribedChannels.toList();
     std::sort(sortedChannels.begin(), sortedChannels.end());
@@ -553,16 +597,22 @@ void RealTimeMonitor::rebuildSubplots()
 
         QCustomPlot *plot = new QCustomPlot(m_scrollWidget);
         plot->setOpenGl(true);
-        plot->setInteractions(QCP::iNone);
+        plot->setInteractions(QCP::iSelectPlottables);
         plot->setBackground(QBrush(Qt::white));
         plot->setMinimumHeight(desiredHeight);
         plot->setMaximumHeight(desiredHeight);
         plot->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         plot->installEventFilter(this);  // 安装事件过滤器，用于滚轮滚动
+        connect(plot, &QCustomPlot::plottableClick, this, &RealTimeMonitor::onPlottableClick);
 
-        // X轴：显示刻度数字，不显示轴标签文字
+        // X轴：显示刻度数字，9位纳秒格式"000000000"
         plot->xAxis->setLabel("");
         plot->xAxis->setTickLabels(true);
+        // 使用自定义刻度生成器显示9位纳秒整数
+        QSharedPointer<NanoSecondTicker> ticker(new NanoSecondTicker);
+        ticker->setTickCount(5);
+        ticker->setTickStepStrategy(QCPAxisTicker::tssReadability);
+        plot->xAxis->setTicker(ticker);
         QFont tickFont = plot->xAxis->tickLabelFont();
         tickFont.setPointSize(8);
         plot->xAxis->setTickLabelFont(tickFont);
@@ -583,11 +633,32 @@ void RealTimeMonitor::rebuildSubplots()
             color.setHsv(color.hue(), 255, 220);
             graph->setPen(QPen(color, 2));
         } else {
+            // 模拟通道：默认设置较宽的 Y 轴范围，数据到达后 autoScale 会自动调整
+            // 避免因默认 [0,1] 范围太小导致大数值数据完全不可见
+            plot->yAxis->setRange(-100, 100);
             graph->setLineStyle(QCPGraph::lsLine);
             graph->setScatterStyle(QCPScatterStyle::ssNone);
             graph->setPen(QPen(getChannelColor(channelId), 1));
         }
         graph->setName(info.name);
+
+        // 如果之前已有缓冲数据，立即加载到图形
+        // 注意：使用 addData 而不是 setData，避免 updatePlots 再次 dequeue 重复数据
+        if (savedBuffers.contains(channelId)) {
+            const QQueue<QPointF> &oldQueue = savedBuffers[channelId];
+            if (!oldQueue.isEmpty()) {
+                QVector<double> times, values;
+                times.reserve(oldQueue.size());
+                values.reserve(oldQueue.size());
+                for (const QPointF &p : oldQueue) {
+                    times.append(p.x());
+                    values.append(p.y());
+                }
+                graph->addData(times, values);
+                qDebug() << "[rebuildSubplots] restored" << oldQueue.size()
+                         << "points for channel" << channelId;
+            }
+        }
 
         m_channelPlots[channelId] = plot;
         m_channelGraphs[channelId] = graph;
@@ -596,9 +667,26 @@ void RealTimeMonitor::rebuildSubplots()
         m_scrollLayout->addWidget(plot);
     }
 
+    // 恢复缓冲数据（只保留还在订阅的通道）
+    for (auto it = savedBuffers.begin(); it != savedBuffers.end(); ++it) {
+        if (m_subscribedChannels.contains(it.key())) {
+            m_dataBuffer[it.key()] = it.value();
+        }
+    }
+
     int totalHeight = sortedChannels.size() * 100 + (sortedChannels.size() - 1) * 5;
     m_scrollWidget->setMinimumHeight(totalHeight);
+
+    // 恢复 maxTime 和 baseTimeNs（避免 X 轴范围被重置）
+    m_maxTime = savedMaxTime;
     updateAllXAxes();
+
+    // 清空已恢复到图形的队列数据，避免 updatePlots 再次 dequeue 导致重复
+    for (int channelId : m_subscribedChannels) {
+        if (m_dataBuffer.contains(channelId)) {
+            m_dataBuffer[channelId].clear();
+        }
+    }
 }
 
 bool RealTimeMonitor::eventFilter(QObject *obj, QEvent *event)
@@ -626,6 +714,15 @@ void RealTimeMonitor::requestChannelList()
 void RealTimeMonitor::subscribeChannels(const QSet<int> &channelIds)
 {
     if (!m_isConnected) return;
+
+    // 如果在全局暂停模式下，只更新订阅列表，不清空数据和重建子图
+    if (m_paused) {
+        m_subscribedChannels = channelIds;
+        qDebug() << "[subscribeChannels] paused mode, only update subscription list:" << channelIds;
+        updateChannelCount();
+        return;
+    }
+
     m_subscribedChannels = channelIds;
     qDebug() << "[subscribeChannels] setting subscribed channels to:" << channelIds;
     clearAllData();
@@ -692,6 +789,35 @@ void RealTimeMonitor::mouseMoveEvent(QMouseEvent *event)
     QWidget::mouseMoveEvent(event);
 }
 
+void RealTimeMonitor::onPlottableClick(QCPAbstractPlottable *plottable, int dataIndex, QMouseEvent *event)
+{
+    // 暂停状态下禁用所有鼠标点击响应
+    if (m_paused) {
+        return;
+    }
+
+    QCPGraph *graph = qobject_cast<QCPGraph *>(plottable);
+    if (!graph) return;
+
+    int clickedChannelId = -1;
+    for (auto it = m_channelGraphs.begin(); it != m_channelGraphs.end(); ++it) {
+        if (it.value() == graph) {
+            clickedChannelId = it.key();
+            break;
+        }
+    }
+
+    if (clickedChannelId == -1) return;
+
+    if (m_pausedChannels.contains(clickedChannelId)) {
+        m_pausedChannels.remove(clickedChannelId);
+        qDebug() << "[onPlottableClick] channel" << clickedChannelId << "resumed";
+    } else {
+        m_pausedChannels.insert(clickedChannelId);
+        qDebug() << "[onPlottableClick] channel" << clickedChannelId << "paused";
+    }
+}
+
 // 兼容旧协议的 channel_list 消息（简化版，不再解析 scale/offset）
 void RealTimeMonitor::processChannelList(const QJsonObject &obj)
 {
@@ -746,18 +872,37 @@ void RealTimeMonitor::processSample(const QJsonObject &obj)
         return;
     }
 
-    // 每个数据点使用自己的时间戳（纳秒转秒）
+    // 每个数据点使用相对纳秒的整数（用于绘图和显示格式"000000000"）
     QMutexLocker locker(&m_bufferMutex);
+
+    // 如果图形还不存在但有订阅通道，先强制创建子图
+    if (!m_channelGraphs.contains(channelId)) {
+        qDebug() << "[processSample] graph not exists for channelId" << channelId
+                 << ", triggering rebuildSubplots";
+        locker.unlock();
+        QTimer::singleShot(0, this, [this]() {
+            rebuildSubplots();
+        });
+        return;
+    }
+
     auto &queue = m_dataBuffer[channelId];
     int addedCount = 0;
     for (int i = 0; i < samples.size(); ++i) {
         QJsonObject sample = samples[i].toObject();
         qint64 tNs = sample.value("t").toVariant().toLongLong();
         double value = sample.value("v").toDouble();
-        double timeSec = tNs / 1000000000.0;
-        queue.enqueue(QPointF(timeSec, value));
+
+        // 记录第一个数据点的时间作为基准
+        if (m_baseTimeNs == 0) {
+            m_baseTimeNs = tNs;
+        }
+
+        // 相对纳秒（整数，用于绘图）
+        double timeNs = (tNs - m_baseTimeNs);
+        queue.enqueue(QPointF(timeNs, value));
         addedCount++;
-        if (timeSec > m_maxTime) m_maxTime = timeSec;
+        if (timeNs > m_maxTime) m_maxTime = timeNs;
     }
     qDebug() << "[processSample] added" << addedCount << "points, queue size:" << queue.size() << "maxTime:" << m_maxTime;
 

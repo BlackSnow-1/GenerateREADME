@@ -20,6 +20,20 @@
 #include "WebsocketManager/websocketmanager.h"
 #include "WebsocketManager/qcustomplot.h"
 #include "WebsocketManager/debugmanagerdialog.h"
+
+// 自定义刻度生成器：显示9位纳秒整数，前导0
+class NanoSecondTicker : public QCPAxisTicker
+{
+public:
+    QString getTickLabel(double tick, const QLocale &locale, QChar formatChar, int precision) override
+    {
+        Q_UNUSED(locale);
+        Q_UNUSED(formatChar);
+        Q_UNUSED(precision);
+        // 格式化为9位整数，前导0
+        return QString("%1").arg(static_cast<qint64>(tick), 9, 10, QChar('0'));
+    }
+};
 class RealTimeMonitor : public QWidget
 {
     Q_OBJECT
@@ -62,6 +76,7 @@ private slots:
     void onAutoScaleY();
     void onToggleLegend();
     void onOpenRecordingFileRequested(const QString &cfgPath);
+    void onPlottableClick(QCPAbstractPlottable *plottable, int dataIndex, QMouseEvent *event);
 
 private:
     // UI 组件
@@ -98,6 +113,7 @@ private:
     QMap<int, QCPGraph*> m_channelGraphs;        // id -> 曲线对象
     QMap<int, QQueue<QPointF>> m_dataBuffer;     // id -> 数据点队列
     QSet<int> m_subscribedChannels;              // 当前订阅的通道ID
+    QSet<int> m_pausedChannels;                   // 单个通道暂停刷新的通道ID集合
 
     // 子图管理（独立 QCustomPlot）
     QMap<int, QCustomPlot*> m_channelPlots;      // id -> 独立的 QCustomPlot 控件
