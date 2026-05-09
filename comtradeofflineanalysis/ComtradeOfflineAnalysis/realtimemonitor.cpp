@@ -428,6 +428,14 @@ void RealTimeMonitor::onPauseResume()
     if (!m_paused) {
         m_pausedChannels.clear();
     }
+
+    // 暂停时禁用图形交互，防止点击触发选中效果
+    QCP::Interactions interactions = m_paused ? QCP::iNone : QCP::iSelectPlottables;
+    for (auto it = m_channelPlots.begin(); it != m_channelPlots.end(); ++it) {
+        if (it.value()) {
+            it.value()->setInteractions(interactions);
+        }
+    }
 }
 
 void RealTimeMonitor::onTimeWindowChanged(int index)
@@ -473,7 +481,6 @@ void RealTimeMonitor::updatePlots()
 {
     if (!m_isConnected || m_paused) return;
     if (m_subscribedChannels.isEmpty()) {
-        qDebug() << "[updatePlots] no subscribed channels, return";
         return;
     }
 
@@ -500,7 +507,6 @@ void RealTimeMonitor::updatePlots()
             }
             totalDequeued += deqCount;
             QCPGraph *graph = m_channelGraphs.value(channelId);
-            qDebug() << "[updatePlots] channelId:" << channelId << "dequeued:" << deqCount << "graph exists:" << (graph != nullptr);
             if (graph && !times.isEmpty()) {
                 graph->addData(times, values);
                 // 删除超出缓冲区大小的旧数据（保留足够余量）
@@ -513,8 +519,6 @@ void RealTimeMonitor::updatePlots()
             }
         }
     }
-
-    qDebug() << "[updatePlots] total dequeued:" << totalDequeued << "dataUpdated:" << dataUpdated << "maxTime:" << m_maxTime;
 
     if (dataUpdated) {
         updateAllXAxes();
@@ -596,8 +600,8 @@ void RealTimeMonitor::rebuildSubplots()
         int desiredHeight = 100;  // 统一高度
 
         QCustomPlot *plot = new QCustomPlot(m_scrollWidget);
-        plot->setOpenGl(true);
-        plot->setInteractions(QCP::iSelectPlottables);
+        plot->setOpenGl(false);  // 禁用 OpenGL，避免窗口调整时上下文丢失
+        plot->setInteractions(m_paused ? QCP::iNone : QCP::iSelectPlottables);
         plot->setBackground(QBrush(Qt::white));
         plot->setMinimumHeight(desiredHeight);
         plot->setMaximumHeight(desiredHeight);
@@ -718,13 +722,11 @@ void RealTimeMonitor::subscribeChannels(const QSet<int> &channelIds)
     // 如果在全局暂停模式下，只更新订阅列表，不清空数据和重建子图
     if (m_paused) {
         m_subscribedChannels = channelIds;
-        qDebug() << "[subscribeChannels] paused mode, only update subscription list:" << channelIds;
         updateChannelCount();
         return;
     }
 
     m_subscribedChannels = channelIds;
-    qDebug() << "[subscribeChannels] setting subscribed channels to:" << channelIds;
     clearAllData();
     rebuildSubplots();
 
@@ -737,7 +739,6 @@ void RealTimeMonitor::subscribeChannels(const QSet<int> &channelIds)
     QJsonArray arr;
     for (int id : channelIds) arr.append(id);
     cmd["channels"] = arr;
-    qDebug() << "[subscribeChannels] sending:" << QJsonDocument(cmd).toJson(QJsonDocument::Compact);
     sendCommand(cmd);
     updateChannelCount();
 }
@@ -862,13 +863,10 @@ void RealTimeMonitor::processSample(const QJsonObject &obj)
 {
     int channelId = obj.value("channel_id").toInt();
     QJsonArray samples = obj.value("samples").toArray();
-    qDebug() << "[processSample] channelId:" << channelId << "samples count:" << samples.size();
-    qDebug() << "[processSample] subscribed channels:" << m_subscribedChannels;
     if (samples.isEmpty()) return;
 
     m_pointsReceived += samples.size();
     if (!m_subscribedChannels.contains(channelId)) {
-        qDebug() << "[processSample] channelId" << channelId << "not in subscribed, ignored";
         return;
     }
 
@@ -877,8 +875,6 @@ void RealTimeMonitor::processSample(const QJsonObject &obj)
 
     // 如果图形还不存在但有订阅通道，先强制创建子图
     if (!m_channelGraphs.contains(channelId)) {
-        qDebug() << "[processSample] graph not exists for channelId" << channelId
-                 << ", triggering rebuildSubplots";
         locker.unlock();
         QTimer::singleShot(0, this, [this]() {
             rebuildSubplots();
@@ -904,7 +900,6 @@ void RealTimeMonitor::processSample(const QJsonObject &obj)
         addedCount++;
         if (timeNs > m_maxTime) m_maxTime = timeNs;
     }
-    qDebug() << "[processSample] added" << addedCount << "points, queue size:" << queue.size() << "maxTime:" << m_maxTime;
 
     // 缓冲区大小：保证至少能存储 3 秒的数据，防止小窗口时数据被过快丢弃
     int maxPoints = m_sampleRate * qMax(3.0, m_timeWindowSeconds * 2.0);
