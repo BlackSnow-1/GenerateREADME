@@ -4,6 +4,9 @@
 #include "generatorconfigdialog.h"
 #include "excitervconfigdialog.h"
 #include "transformerconfigdialog.h"
+#include <QIcon>
+#include <QPixmap>
+#include <QPainter>
 PrimaryComponentWidget::PrimaryComponentWidget(QWidget *parent)
     : QWidget(parent)
 {
@@ -26,6 +29,11 @@ void PrimaryComponentWidget::setupUI()
     m_tableView->setSelectionMode(QAbstractItemView::SingleSelection);
     m_tableView->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_tableView->setContextMenuPolicy(Qt::CustomContextMenu);
+
+    // 表头样式 - 文字加粗
+    m_tableView->horizontalHeader()->setStyleSheet(
+        "QHeaderView::section { font-weight: bold; padding: 4px; }"
+    );
     connect(m_tableView, &QTableView::customContextMenuRequested,
             this, &PrimaryComponentWidget::onCustomContextMenu);
 
@@ -67,12 +75,39 @@ void PrimaryComponentWidget::loadComponents()
 void PrimaryComponentWidget::onCustomContextMenu(const QPoint &pos)
 {
     QMenu menu;
-    QAction *addBus = menu.addAction("添加母线");
-    QAction *addLine = menu.addAction("添加线路");
-    QAction *addTransformerTwo = menu.addAction("添加变压器");
-//    QAction *addTransformerThree = menu.addAction("添加变压器（三卷变）");
-    QAction *addGenerator = menu.addAction("添加发电机");
-    QAction *addExciter = menu.addAction("添加励磁机");
+    
+    // 创建简单图标
+    QPixmap busPix(24, 24); busPix.fill(Qt::transparent);
+    QPainter busP(&busPix); busP.setRenderHint(QPainter::Antialiasing);
+    busP.setPen(QPen(QColor("#2196F3"), 3)); busP.drawLine(4, 12, 20, 12); busP.drawLine(6, 6, 6, 18); busP.drawLine(18, 6, 18, 18);
+    
+    QPixmap linePix(24, 24); linePix.fill(Qt::transparent);
+    QPainter lineP(&linePix); lineP.setRenderHint(QPainter::Antialiasing);
+    lineP.setPen(QPen(QColor("#4CAF50"), 2));
+    lineP.drawLine(2, 12, 7, 6); lineP.drawLine(7, 6, 12, 18); lineP.drawLine(12, 18, 17, 6); lineP.drawLine(17, 6, 22, 12);
+    
+    QPixmap transPix(24, 24); transPix.fill(Qt::transparent);
+    QPainter transP(&transPix); transP.setRenderHint(QPainter::Antialiasing);
+    transP.setPen(QPen(QColor("#FF9800"), 2));
+    transP.drawRect(7, 5, 10, 14); transP.drawLine(4, 10, 7, 10); transP.drawLine(17, 10, 20, 10); transP.drawLine(4, 14, 7, 14); transP.drawLine(17, 14, 20, 14);
+    
+    QPixmap genPix(24, 24); genPix.fill(Qt::transparent);
+    QPainter genP(&genPix); genP.setRenderHint(QPainter::Antialiasing);
+    genP.setPen(QPen(QColor("#9C27B0"), 2));
+    genP.drawEllipse(6, 6, 12, 12); genP.drawLine(18, 12, 22, 12);
+    
+    QPixmap excPix(24, 24); excPix.fill(Qt::transparent);
+    QPainter excP(&excPix); excP.setRenderHint(QPainter::Antialiasing);
+    excP.setPen(QPen(QColor("#E91E63"), 2));
+    excP.drawEllipse(6, 6, 12, 12); excP.drawEllipse(10, 10, 4, 4);
+    excP.drawLine(12, 6, 12, 3); excP.drawLine(12, 18, 12, 21); excP.drawLine(6, 12, 3, 12); excP.drawLine(18, 12, 21, 12);
+    
+    QAction *addBus = menu.addAction(QIcon(busPix), "添加母线");
+    QAction *addLine = menu.addAction(QIcon(linePix), "添加线路");
+    QAction *addTransformerTwo = menu.addAction(QIcon(transPix), "添加变压器");
+    QAction *addGenerator = menu.addAction(QIcon(genPix), "添加发电机");
+    QAction *addExciter = menu.addAction(QIcon(excPix), "添加励磁机");
+    
     QAction *selectedAction = menu.exec(m_tableView->viewport()->mapToGlobal(pos));
     if (selectedAction == addBus) {
         onAddBus();
@@ -80,9 +115,7 @@ void PrimaryComponentWidget::onCustomContextMenu(const QPoint &pos)
         onAddLine();
     } else if (selectedAction == addTransformerTwo) {
         onAddTransformerTwoWinding();
-    } /*else if (selectedAction == addTransformerThree) {
-        onAddTransformerThreeWinding();}*/
-     else if (selectedAction == addGenerator) {
+    } else if (selectedAction == addGenerator) {
         onAddGenerator();
     } else if (selectedAction == addExciter) {
         onAddExciter();

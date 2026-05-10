@@ -1,3 +1,4 @@
+#include "../Database/databasemanager.h"
 #include "digitalmoduleconfigwidget.h"
 #include <QFormLayout>
 #include <QLineEdit>
@@ -10,6 +11,7 @@
 #include <QGroupBox>
 #include <QGridLayout>
 #include <QRegularExpression>
+#include <QSet>
 
 DigitalModuleConfigWidget::DigitalModuleConfigWidget(QWidget *parent)
     : QWidget(parent)
@@ -57,7 +59,7 @@ void DigitalModuleConfigWidget::setupUI()
     // 设置列宽 - 保证所有列的文字都能完整显示
     m_tableView->setColumnWidth(0, 70);   // 全局ID
     m_tableView->setColumnWidth(1, 110);   // 设备内通道号
-    m_tableView->setColumnWidth(2, 120);   // 通道名称
+    m_tableView->setColumnWidth(2, 240);   // 通道名称
     m_tableView->setColumnWidth(3, 80);    // 通道类型
     m_tableView->setColumnWidth(4, 50);    // 相别
     m_tableView->setColumnWidth(5, 150);   // Kafka Topic通道名称
@@ -337,16 +339,61 @@ void DigitalModuleConfigWidget::onDeleteClicked()
     int id = m_model->item(row, 0)->text().toInt();
     QString channelName = m_model->item(row, 2)->text();
 
-    int result = QMessageBox::question(this, "确认删除",
-        QString("确定要删除通道 '%1' 吗？").arg(channelName),
-        QMessageBox::Yes | QMessageBox::No);
+    // 先检查是否有开关量判据引用该通道
+    QList<ChannelReference> references = DatabaseManager::instance()->getDigitalModuleChannelReferences(id);
 
-    if (result == QMessageBox::Yes) {
-        if (DatabaseManager::instance()->deleteDigitalModuleChannelConfig(id)) {
-            QMessageBox::information(this, "提示", "删除成功！");
+    if (!references.isEmpty()) {
+        // 构建引用详情字符串
+        QStringList refDetails;
+        QSet<int> uniqueRecordIds;
+        for (const auto& ref : references) {
+            if (!uniqueRecordIds.contains(ref.recordId)) {
+                uniqueRecordIds.insert(ref.recordId);
+                refDetails << QString("• %1 - %2").arg(ref.channelName).arg(ref.judgmentType);
+            }
+        }
+
+        QString message = QString("该通道 '%1' 正被以下判据配置使用：\n\n%2\n\n"
+                               "删除后将同时删除相关判据配置！\n是否继续？")
+                       .arg(channelName)
+                       .arg(refDetails.join("\n"));
+
+        int result = QMessageBox::question(this, "确认删除",
+            message,
+            QMessageBox::Yes | QMessageBox::No);
+
+        if (result == QMessageBox::No) {
+            return;
+        }
+
+        // 收集所有需要删除的判据配置ID
+        QList<int> channelConfigIds;
+        for (const auto& ref : references) {
+            if (!channelConfigIds.contains(ref.recordId)) {
+                channelConfigIds.append(ref.recordId);
+            }
+        }
+
+        // 使用新的删除方法，同时删除通道和关联的判据配置
+        if (DatabaseManager::instance()->deleteDigitalModuleChannelWithReferences(id, channelConfigIds)) {
+            QMessageBox::information(this, "提示", "删除成功！相关判据配置已一并删除。");
             loadConfigs();
         } else {
             QMessageBox::warning(this, "警告", "删除失败！");
+        }
+    } else {
+        // 没有引用，直接删除
+        int result = QMessageBox::question(this, "确认删除",
+            QString("确定要删除通道 '%1' 吗？").arg(channelName),
+            QMessageBox::Yes | QMessageBox::No);
+
+        if (result == QMessageBox::Yes) {
+            if (DatabaseManager::instance()->deleteDigitalModuleChannelConfig(id)) {
+                QMessageBox::information(this, "提示", "删除成功！");
+                loadConfigs();
+            } else {
+                QMessageBox::warning(this, "警告", "删除失败！");
+            }
         }
     }
 }

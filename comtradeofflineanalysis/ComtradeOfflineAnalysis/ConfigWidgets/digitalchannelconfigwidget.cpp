@@ -93,10 +93,16 @@ void DigitalChannelConfigWidget::setupUI()
     m_tableView->setSelectionMode(QAbstractItemView::SingleSelection);
     m_tableView->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
 
-    m_tableView->horizontalHeader()->setStretchLastSection(true);
+    // 表头样式 - 文字加粗
+    m_tableView->horizontalHeader()->setStyleSheet(
+        "QHeaderView::section { font-weight: bold; padding: 4px; }"
+    );
+
+    // 列宽调整 - 移除stretchLastSection防止最后一列自动拉伸
+    m_tableView->horizontalHeader()->setStretchLastSection(false);
     m_tableView->setColumnWidth(0, 60);   // 全局ID
     m_tableView->setColumnWidth(1, 100);  // 设备内通道号
-    m_tableView->setColumnWidth(2, 150);  // 通道名称
+    m_tableView->setColumnWidth(2, 240);  // 通道名称
     m_tableView->setColumnWidth(3, 100);  // 是否投入
     m_tableView->setColumnWidth(4, 100);  // 触发方式
 

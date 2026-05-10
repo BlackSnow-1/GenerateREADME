@@ -40,6 +40,16 @@ struct DigitalChannelConfig {
     bool operator==(const DigitalChannelConfig& other) const;
 };
 
+// 通道引用信息结构体
+struct ChannelReference {
+    QString tableName;      // 引用的表名
+    QString channelName;    // 通道名称
+    QString judgmentType;   // 判据类型
+    QString stationName;    // 站点名称
+    QString recDevId;      // 录波设备ID
+    int recordId;           // 记录ID
+};
+
 // 电压模拟量通道配置结构体
 struct VoltageAnalogChannelConfig {
     int id = 0;
@@ -137,16 +147,19 @@ public:
     CurrentModuleChannelConfig loadCurrentModuleChannelConfig(int id);
     QList<CurrentModuleChannelConfig> getAllCurrentModuleChannelConfigs();
     QList<CurrentModuleChannelConfig> getCurrentModuleChannelConfigsByTopic(const QString& topicName);
+    QList<ChannelReference> getCurrentModuleChannelReferences(int channelId);
+    bool deleteCurrentModuleChannelWithReferences(int channelId, const QList<int>& analogConfigIds = QList<int>());
 
     // 电压模块通道配置相关
     bool createVoltageModuleChannelConfigTable();
     bool saveVoltageModuleChannelConfig(const VoltageModuleChannelConfig& config);
     bool updateVoltageModuleChannelConfig(const VoltageModuleChannelConfig& config);
     bool deleteVoltageModuleChannelConfig(int id);
-    void resetAutoIncrement(const QString& tableName);
     VoltageModuleChannelConfig loadVoltageModuleChannelConfig(int id);
     QList<VoltageModuleChannelConfig> getAllVoltageModuleChannelConfigs();
     QList<VoltageModuleChannelConfig> getVoltageModuleChannelConfigsByTopic(const QString& topicName);
+    QList<ChannelReference> getVoltageModuleChannelReferences(int channelId);
+    bool deleteVoltageModuleChannelWithReferences(int channelId, const QList<int>& analogConfigIds = QList<int>());
 
     // 开关量模块通道配置相关
     bool createDigitalModuleChannelConfigTable();
@@ -156,6 +169,8 @@ public:
     DigitalModuleChannelConfig loadDigitalModuleChannelConfig(int id);
     QList<DigitalModuleChannelConfig> getAllDigitalModuleChannelConfigs();
     QList<DigitalModuleChannelConfig> getDigitalModuleChannelConfigsByTopic(const QString& topicName);
+    QList<ChannelReference> getDigitalModuleChannelReferences(int channelId);
+    bool deleteDigitalModuleChannelWithReferences(int channelId, const QList<int>& channelConfigIds = QList<int>());
 
     // 电压模拟量通道配置相关
     bool createVoltageAnalogChannelConfigTable();
@@ -278,6 +293,9 @@ public:
     QList<QVariantMap> getAllTransformerProtections();
 
     bool syncTransformerJudgmentConfigs(const QString &stationName = "", const QString &recDevId = "");
+
+    // 重置表的auto_increment值
+    bool resetAutoIncrement(const QString& tableName);
 
 private:
     explicit DatabaseManager(QObject *parent = nullptr);

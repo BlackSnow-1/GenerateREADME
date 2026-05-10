@@ -36,20 +36,37 @@ void CurrentAnalogConfigWidget::setupUI()
     m_tableView->setSelectionMode(QAbstractItemView::SingleSelection);
     m_tableView->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
 
-    // 列宽调整
-    m_tableView->horizontalHeader()->setStretchLastSection(true);
-    m_tableView->setColumnWidth(0, 60);   // 全局ID
-    m_tableView->setColumnWidth(1, 100);  // 设备内通道号
-    m_tableView->setColumnWidth(2, 120);  // 通道名称
-    m_tableView->setColumnWidth(3, 80);   // 相别
-    m_tableView->setColumnWidth(4, 80);   // 高越限值
-    m_tableView->setColumnWidth(5, 70);   // 高越限投入
-    m_tableView->setColumnWidth(6, 80);   // 低越限值
-    m_tableView->setColumnWidth(7, 70);   // 低越限投入
-    m_tableView->setColumnWidth(8, 80);   // 突变量
-    m_tableView->setColumnWidth(9, 70);   // 突变量投入
-    m_tableView->setColumnWidth(10, 80);  // 电流变差
-    m_tableView->setColumnWidth(11, 70);  // 电流变差投入
+    // 表头样式 - 文字加粗
+    m_tableView->horizontalHeader()->setStyleSheet(
+        "QHeaderView::section { font-weight: bold; padding: 4px; }"
+    );
+
+    // 列宽调整 - 优化列宽使所有表头文字完整显示
+    m_tableView->horizontalHeader()->setStretchLastSection(false);
+    // 全局ID - 60
+    m_tableView->setColumnWidth(0, 60);
+    // 设备内通道号 - 100
+    m_tableView->setColumnWidth(1, 100);
+    // 通道名称 - 120
+    m_tableView->setColumnWidth(2, 240);
+    // 相别 - 50
+    m_tableView->setColumnWidth(3, 50);
+    // 高越限值(A) - 85
+    m_tableView->setColumnWidth(4, 85);
+    // 高越限投入 - 85
+    m_tableView->setColumnWidth(5, 85);
+    // 低越限值(A) - 85
+    m_tableView->setColumnWidth(6, 85);
+    // 低越限投入 - 85
+    m_tableView->setColumnWidth(7, 85);
+    // 突变量(A) - 80
+    m_tableView->setColumnWidth(8, 80);
+    // 突变量投入 - 85
+    m_tableView->setColumnWidth(9, 85);
+    // 电流变差(A) - 90
+    m_tableView->setColumnWidth(10, 90);
+    // 电流变差投入 - 95
+    m_tableView->setColumnWidth(11, 95);
 
     // 按钮组
     QWidget *buttonWidget = new QWidget(this);

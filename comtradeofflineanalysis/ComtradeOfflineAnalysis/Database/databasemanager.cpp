@@ -712,13 +712,6 @@ bool DatabaseManager::deleteVoltageModuleChannelConfig(int id) {
     return query.exec();
 }
 
-void DatabaseManager::resetAutoIncrement(const QString& tableName) {
-    QSqlQuery query(m_database);
-    query.prepare("DELETE FROM sqlite_sequence WHERE name = ?");
-    query.addBindValue(tableName);
-    query.exec();
-}
-
 VoltageModuleChannelConfig DatabaseManager::loadVoltageModuleChannelConfig(int id) {
     VoltageModuleChannelConfig config;
 
@@ -4879,4 +4872,163 @@ bool DatabaseManager::syncTransformerJudgmentConfigs(const QString &stationName,
 
     qDebug() << "Transformer judgment configs synchronized successfully";
     return true;
+}
+
+bool DatabaseManager::resetAutoIncrement(const QString& tableName) {
+    QSqlQuery query(m_database);
+    QString sql = QString("DELETE FROM %1").arg(tableName);
+    if (!query.exec(sql)) {
+        qDebug() << "Failed to clear table:" << tableName << query.lastError().text();
+        return false;
+    }
+
+    // SQLite: 重置auto_increment
+    QString resetSql = QString("DELETE FROM sqlite_sequence WHERE name = '%1'").arg(tableName);
+    if (!query.exec(resetSql)) {
+        qDebug() << "Failed to reset auto_increment for:" << tableName << query.lastError().text();
+        return false;
+    }
+
+    return true;
+}
+
+// 获取电流模块通道的所有引用
+QList<ChannelReference> DatabaseManager::getCurrentModuleChannelReferences(int channelId) {
+    QList<ChannelReference> references;
+
+    QSqlQuery query(m_database);
+    query.prepare("SELECT t.table_name, t.judgment_field, t.station_name, t.rec_dev_id, t.id "
+                  "FROM JudgmentTypeDefinitionTable t "
+                  "WHERE t.channel_fields LIKE ? OR t.channel_fields LIKE ? OR t.channel_fields LIKE ?");
+    QString pattern1 = QString("%1%").arg(channelId);
+    QString pattern2 = QString("%1,%").arg(channelId);
+    QString pattern3 = QString("%,%1,%").arg(channelId);
+    query.addBindValue(pattern1);
+    query.addBindValue(pattern2);
+    query.addBindValue(pattern3);
+
+    if (query.exec()) {
+        while (query.next()) {
+            ChannelReference ref;
+            ref.tableName = query.value(0).toString();
+            ref.channelName = query.value(1).toString();
+            ref.stationName = query.value(2).toString();
+            ref.recDevId = query.value(3).toString();
+            ref.recordId = query.value(4).toInt();
+            references.append(ref);
+        }
+    }
+
+    return references;
+}
+
+// 删除电流模块通道及其关联的模拟量配置
+bool DatabaseManager::deleteCurrentModuleChannelWithReferences(int channelId, const QList<int>& analogConfigIds) {
+    QSqlQuery query(m_database);
+
+    // 删除关联的电流模拟量配置
+    for (int analogId : analogConfigIds) {
+        query.prepare("DELETE FROM CurrentAnalogChannelConfigTable WHERE id = ?");
+        query.addBindValue(analogId);
+        query.exec();
+    }
+
+    // 删除模块通道本身
+    query.prepare("DELETE FROM CurrentModuleChannelConfigTable WHERE id = ?");
+    query.addBindValue(channelId);
+    return query.exec();
+}
+
+// 获取电压模块通道的所有引用
+QList<ChannelReference> DatabaseManager::getVoltageModuleChannelReferences(int channelId) {
+    QList<ChannelReference> references;
+
+    QSqlQuery query(m_database);
+    query.prepare("SELECT t.table_name, t.judgment_field, t.station_name, t.rec_dev_id, t.id "
+                  "FROM JudgmentTypeDefinitionTable t "
+                  "WHERE t.channel_fields LIKE ? OR t.channel_fields LIKE ? OR t.channel_fields LIKE ?");
+    QString pattern1 = QString("%1%").arg(channelId);
+    QString pattern2 = QString("%1,%").arg(channelId);
+    QString pattern3 = QString("%,%1,%").arg(channelId);
+    query.addBindValue(pattern1);
+    query.addBindValue(pattern2);
+    query.addBindValue(pattern3);
+
+    if (query.exec()) {
+        while (query.next()) {
+            ChannelReference ref;
+            ref.tableName = query.value(0).toString();
+            ref.channelName = query.value(1).toString();
+            ref.stationName = query.value(2).toString();
+            ref.recDevId = query.value(3).toString();
+            ref.recordId = query.value(4).toInt();
+            references.append(ref);
+        }
+    }
+
+    return references;
+}
+
+// 删除电压模块通道及其关联的模拟量配置
+bool DatabaseManager::deleteVoltageModuleChannelWithReferences(int channelId, const QList<int>& analogConfigIds) {
+    QSqlQuery query(m_database);
+
+    // 删除关联的电压模拟量配置
+    for (int analogId : analogConfigIds) {
+        query.prepare("DELETE FROM VoltageAnalogChannelConfigTable WHERE id = ?");
+        query.addBindValue(analogId);
+        query.exec();
+    }
+
+    // 删除模块通道本身
+    query.prepare("DELETE FROM VoltageModuleChannelConfigTable WHERE id = ?");
+    query.addBindValue(channelId);
+    return query.exec();
+}
+
+// 获取开关量模块通道的所有引用
+QList<ChannelReference> DatabaseManager::getDigitalModuleChannelReferences(int channelId) {
+    QList<ChannelReference> references;
+
+    QSqlQuery query(m_database);
+    query.prepare("SELECT t.table_name, t.judgment_field, t.station_name, t.rec_dev_id, t.id "
+                  "FROM JudgmentTypeDefinitionTable t "
+                  "WHERE t.channel_fields LIKE ? OR t.channel_fields LIKE ? OR t.channel_fields LIKE ?");
+    QString pattern1 = QString("%1%").arg(channelId);
+    QString pattern2 = QString("%1,%").arg(channelId);
+    QString pattern3 = QString("%,%1,%").arg(channelId);
+    query.addBindValue(pattern1);
+    query.addBindValue(pattern2);
+    query.addBindValue(pattern3);
+
+    if (query.exec()) {
+        while (query.next()) {
+            ChannelReference ref;
+            ref.tableName = query.value(0).toString();
+            ref.channelName = query.value(1).toString();
+            ref.stationName = query.value(2).toString();
+            ref.recDevId = query.value(3).toString();
+            ref.recordId = query.value(4).toInt();
+            references.append(ref);
+        }
+    }
+
+    return references;
+}
+
+// 删除开关量模块通道及其关联的配置
+bool DatabaseManager::deleteDigitalModuleChannelWithReferences(int channelId, const QList<int>& channelConfigIds) {
+    QSqlQuery query(m_database);
+
+    // 删除关联的开关量配置
+    for (int configId : channelConfigIds) {
+        query.prepare("DELETE FROM DigitalChannelConfigTable WHERE id = ?");
+        query.addBindValue(configId);
+        query.exec();
+    }
+
+    // 删除模块通道本身
+    query.prepare("DELETE FROM DigitalModuleChannelConfigTable WHERE id = ?");
+    query.addBindValue(channelId);
+    return query.exec();
 }

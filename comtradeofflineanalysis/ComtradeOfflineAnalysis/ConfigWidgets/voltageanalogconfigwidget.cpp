@@ -40,26 +40,51 @@ void VoltageAnalogConfigWidget::setupUI()
     m_tableView->setSelectionMode(QAbstractItemView::SingleSelection);
     m_tableView->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
 
-    // 列宽调整（索引变化）
-    m_tableView->horizontalHeader()->setStretchLastSection(true);
-    m_tableView->setColumnWidth(0, 60);   // 全局ID
-    m_tableView->setColumnWidth(1, 100);  // 设备内通道号
-    m_tableView->setColumnWidth(2, 120);  // 通道名称
-    m_tableView->setColumnWidth(3, 80);   // 相别
-    m_tableView->setColumnWidth(4, 80);   // 高越限值
-    m_tableView->setColumnWidth(5, 70);   // 高越限投入
-    m_tableView->setColumnWidth(6, 80);   // 低越限值
-    m_tableView->setColumnWidth(7, 70);   // 低越限投入
-    m_tableView->setColumnWidth(8, 80);   // 突变量
-    m_tableView->setColumnWidth(9, 70);   // 突变量投入
-    m_tableView->setColumnWidth(10, 80);  // 2次谐波
-    m_tableView->setColumnWidth(11, 70);  // 2次谐波投入
-    m_tableView->setColumnWidth(12, 80);  // 3次谐波
-    m_tableView->setColumnWidth(13, 70);  // 3次谐波投入
-    m_tableView->setColumnWidth(14, 80);  // 5次谐波
-    m_tableView->setColumnWidth(15, 70);  // 5次谐波投入
-    m_tableView->setColumnWidth(16, 80);  // 7次谐波
-    m_tableView->setColumnWidth(17, 70);  // 7次谐波投入
+    // 表头样式 - 文字加粗
+    m_tableView->horizontalHeader()->setStyleSheet(
+        "QHeaderView::section { font-weight: bold; padding: 4px; }"
+    );
+
+    // 列宽调整 - 优化列宽使所有表头文字完整显示
+    // 注意：移除setStretchLastSection，使用Interactive模式精确控制每列宽度
+    m_tableView->horizontalHeader()->setStretchLastSection(false);
+    
+    // 全局ID - 60
+    m_tableView->setColumnWidth(0, 60);
+    // 设备内通道号 - 100
+    m_tableView->setColumnWidth(1, 100);
+    // 通道名称 - 120
+    m_tableView->setColumnWidth(2, 240);
+    // 相别 - 50
+    m_tableView->setColumnWidth(3, 50);
+    // 高越限值(V) - 85
+    m_tableView->setColumnWidth(4, 85);
+    // 高越限投入 - 85
+    m_tableView->setColumnWidth(5, 85);
+    // 低越限值(V) - 85
+    m_tableView->setColumnWidth(6, 85);
+    // 低越限投入 - 85
+    m_tableView->setColumnWidth(7, 85);
+    // 突变量(V) - 80
+    m_tableView->setColumnWidth(8, 80);
+    // 突变量投入 - 85
+    m_tableView->setColumnWidth(9, 85);
+    // 2次谐波(%) - 85
+    m_tableView->setColumnWidth(10, 85);
+    // 2次谐波投入 - 90
+    m_tableView->setColumnWidth(11, 90);
+    // 3次谐波(%) - 85
+    m_tableView->setColumnWidth(12, 85);
+    // 3次谐波投入 - 90
+    m_tableView->setColumnWidth(13, 90);
+    // 5次谐波(%) - 85
+    m_tableView->setColumnWidth(14, 85);
+    // 5次谐波投入 - 90
+    m_tableView->setColumnWidth(15, 90);
+    // 7次谐波(%) - 85
+    m_tableView->setColumnWidth(16, 85);
+    // 7次谐波投入 - 90
+    m_tableView->setColumnWidth(17, 90);
 
     // 按钮组
     QWidget *buttonWidget = new QWidget(this);
