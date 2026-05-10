@@ -71,7 +71,6 @@ void DigitalModuleConfigWidget::setupUI()
     buttonLayout->setContentsMargins(0, 0, 0, 0);
 
     m_addButton = new QPushButton("添加", this);
-    m_batchAddButton = new QPushButton("批量增加", this);
     m_editButton = new QPushButton("编辑", this);
     m_deleteButton = new QPushButton("删除", this);
     m_refreshButton = new QPushButton("刷新", this);
@@ -80,7 +79,6 @@ void DigitalModuleConfigWidget::setupUI()
 
     buttonLayout->addStretch();
     buttonLayout->addWidget(m_addButton);
-    buttonLayout->addWidget(m_batchAddButton);
     buttonLayout->addWidget(m_editButton);
     buttonLayout->addWidget(m_deleteButton);
     buttonLayout->addWidget(m_refreshButton);
@@ -88,7 +86,6 @@ void DigitalModuleConfigWidget::setupUI()
     buttonLayout->addWidget(m_importButton);
 
     connect(m_addButton, &QPushButton::clicked, this, &DigitalModuleConfigWidget::onAddClicked);
-    connect(m_batchAddButton, &QPushButton::clicked, this, &DigitalModuleConfigWidget::onBatchAddClicked);
     connect(m_editButton, &QPushButton::clicked, this, &DigitalModuleConfigWidget::onEditClicked);
     connect(m_deleteButton, &QPushButton::clicked, this, &DigitalModuleConfigWidget::onDeleteClicked);
     connect(m_refreshButton, &QPushButton::clicked, this, &DigitalModuleConfigWidget::onRefreshClicked);
@@ -124,192 +121,6 @@ void DigitalModuleConfigWidget::loadConfigs()
 void DigitalModuleConfigWidget::onAddClicked()
 {
     showEditDialog();
-}
-
-void DigitalModuleConfigWidget::onBatchAddClicked()
-{
-    showBatchAddDialog();
-}
-
-void DigitalModuleConfigWidget::showBatchAddDialog()
-{
-    QDialog dialog(this);
-    dialog.setWindowTitle("批量增加开关量通道配置");
-    dialog.setMinimumWidth(500);
-    dialog.setAttribute(Qt::WA_InputMethodEnabled, true);
-
-    QVBoxLayout *mainLayout = new QVBoxLayout(&dialog);
-
-    // 第一行：公共参数
-    QGroupBox *commonGroup = new QGroupBox("公共参数", &dialog);
-    QFormLayout *commonLayout = new QFormLayout(commonGroup);
-
-    QLineEdit *topicNameEdit = new QLineEdit(&dialog);
-    topicNameEdit->setPlaceholderText("例如: Ssu001");
-    commonLayout->addRow("Kafka Topic名称:", topicNameEdit);
-
-    QSpinBox *startChannelSpin = new QSpinBox(&dialog);
-    startChannelSpin->setRange(1, 999);
-    startChannelSpin->setValue(1);
-    startChannelSpin->setPrefix("起始通道号: ");
-    commonLayout->addRow("", startChannelSpin);
-
-    QSpinBox *countSpin = new QSpinBox(&dialog);
-    countSpin->setRange(1, 100);
-    countSpin->setValue(10);
-    countSpin->setPrefix("增加数量: ");
-    commonLayout->addRow("", countSpin);
-
-    mainLayout->addWidget(commonGroup);
-
-    // 第二部分：相别设置（开关量相别可选）
-    QGroupBox *phaseGroup = new QGroupBox("相别配置（勾选要添加的相别，可不选）", &dialog);
-    QGridLayout *phaseLayout = new QGridLayout(phaseGroup);
-
-    QMap<QString, QCheckBox*> phaseCheckboxes;
-    QStringList phases = {"", "A", "B", "C", "N"};
-    for (int i = 0; i < phases.size(); ++i) {
-        QCheckBox *checkBox = new QCheckBox(phases[i].isEmpty() ? "(无)" : phases[i], &dialog);
-        if (phases[i].isEmpty()) {
-            checkBox->setChecked(true);  // 默认勾选"无"
-        }
-        phaseCheckboxes[phases[i]] = checkBox;
-        phaseLayout->addWidget(checkBox);
-    }
-
-    mainLayout->addWidget(phaseGroup);
-
-    // 第三部分：通道名称模板
-    QGroupBox *nameGroup = new QGroupBox("通道名称模板", &dialog);
-    QFormLayout *nameLayout = new QFormLayout(nameGroup);
-
-    QLineEdit *nameTemplateEdit = new QLineEdit(&dialog);
-    nameTemplateEdit->setPlaceholderText("例如: %1%2断路器状态 (%1=设备号,%2=相别或空)");
-    nameLayout->addRow("名称格式:", nameTemplateEdit);
-
-    QSpinBox *deviceNumSpin = new QSpinBox(&dialog);
-    deviceNumSpin->setRange(1, 999);
-    deviceNumSpin->setValue(1);
-    deviceNumSpin->setPrefix("设备编号: ");
-    nameLayout->addRow("", deviceNumSpin);
-
-    mainLayout->addWidget(nameGroup);
-
-    // 按钮
-    QDialogButtonBox *buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
-    mainLayout->addWidget(buttonBox);
-
-    connect(buttonBox, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
-    connect(buttonBox, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-
-    if (dialog.exec() != QDialog::Accepted) {
-        return;
-    }
-
-    // 获取公共参数
-    QString topicName = topicNameEdit->text().trimmed();
-    int startChannel = startChannelSpin->value();
-    int addCount = countSpin->value();
-    int deviceNum = deviceNumSpin->value();
-    QString nameTemplate = nameTemplateEdit->text().trimmed();
-
-    if (topicName.isEmpty()) {
-        QMessageBox::warning(this, "警告", "Kafka Topic名称不能为空！");
-        return;
-    }
-
-    // 收集选中的相别
-    QStringList selectedPhases;
-    for (auto it = phaseCheckboxes.begin(); it != phaseCheckboxes.end(); ++it) {
-        if (it.value()->isChecked()) {
-            selectedPhases.append(it.key());
-        }
-    }
-
-    if (selectedPhases.isEmpty()) {
-        QMessageBox::warning(this, "警告", "请至少选择一个相别！");
-        return;
-    }
-
-    // 生成配置列表
-    QList<DigitalModuleChannelConfig> configs;
-    int channelNumber = startChannel;
-    int deviceChannel = 0;
-
-    for (int i = 0; i < addCount; ++i) {
-        for (const QString& phase : selectedPhases) {
-            DigitalModuleChannelConfig config;
-            config.channelType = "开关量";
-
-            // 通道名称：优先使用模板，否则使用默认格式
-            QString phaseStr = phase.isEmpty() ? "" : phase;
-            if (!nameTemplate.isEmpty()) {
-                config.channelName = nameTemplate.arg(deviceNum).arg(phaseStr);
-            } else {
-                if (phase.isEmpty()) {
-                    config.channelName = QString("%1#设备开关量%2").arg(deviceNum).arg(i + 1);
-                } else {
-                    config.channelName = QString("%1#%2相断路器状态").arg(deviceNum).arg(phase);
-                }
-            }
-
-            config.phase = phase;
-            config.kafkaTopicName = topicName;
-            config.kafkaChannelNumber = channelNumber;
-            config.deviceChannelNumber = deviceChannel++;
-
-            configs.append(config);
-            channelNumber++;
-        }
-    }
-
-    // 验证配置
-    QString errorMsg;
-    if (!validateBatchConfigs(configs, errorMsg)) {
-        QMessageBox::warning(this, "警告", errorMsg);
-        return;
-    }
-
-    // 保存配置
-    int successCount = 0;
-    int failCount = 0;
-    for (const auto& config : configs) {
-        if (DatabaseManager::instance()->saveDigitalModuleChannelConfig(config)) {
-            successCount++;
-        } else {
-            failCount++;
-        }
-    }
-
-    if (failCount == 0) {
-        QMessageBox::information(this, "提示", QString("批量添加成功！共添加 %1 条记录。").arg(successCount));
-    } else {
-        QMessageBox::warning(this, "提示", QString("批量添加完成！成功 %1 条，失败 %2 条（可能存在重复配置）。").arg(successCount).arg(failCount));
-    }
-
-    loadConfigs();
-}
-
-bool DigitalModuleConfigWidget::validateBatchConfigs(const QList<DigitalModuleChannelConfig>& configs, QString& errorMsg)
-{
-    if (configs.isEmpty()) {
-        errorMsg = "没有要添加的配置记录！";
-        return false;
-    }
-
-    // 检查同一批次内是否有重复的Kafka Topic + 通道号组合
-    QSet<QString> seenCombos;
-    for (const auto& config : configs) {
-        QString combo = config.kafkaTopicName + "_" + QString::number(config.kafkaChannelNumber);
-        if (seenCombos.contains(combo)) {
-            errorMsg = QString("同一批次中存在重复的 Kafka Topic (%1) 和通道号 (%2) 组合！")
-                          .arg(config.kafkaTopicName).arg(config.kafkaChannelNumber);
-            return false;
-        }
-        seenCombos.insert(combo);
-    }
-
-    return true;
 }
 
 void DigitalModuleConfigWidget::onEditClicked()

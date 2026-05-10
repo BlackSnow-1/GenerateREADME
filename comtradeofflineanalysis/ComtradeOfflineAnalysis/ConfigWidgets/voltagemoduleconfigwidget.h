@@ -27,7 +27,6 @@ public:
 
 private slots:
     void onAddClicked();
-    void onBatchAddClicked();
     void onEditClicked();
     void onDeleteClicked();
     void onRefreshClicked();
@@ -39,9 +38,7 @@ private:
     void setupUI();
     void loadConfigs();
     void showEditDialog(const VoltageModuleChannelConfig& config = VoltageModuleChannelConfig());
-    void showBatchAddDialog();
     bool validateConfig(const VoltageModuleChannelConfig& config);
-    bool validateBatchConfigs(const QList<VoltageModuleChannelConfig>& configs, QString& errorMsg);
     bool exportToCSV(const QString& filePath);
     bool importFromCSV(const QString& filePath, QString& errorMsg);
     bool validateImportData(const QList<QStringList>& data, QString& errorMsg);
@@ -52,7 +49,6 @@ private:
     QTableView *m_tableView = nullptr;
     QStandardItemModel *m_model = nullptr;
     QPushButton *m_addButton = nullptr;
-    QPushButton *m_batchAddButton = nullptr;
     QPushButton *m_editButton = nullptr;
     QPushButton *m_deleteButton = nullptr;
     QPushButton *m_refreshButton = nullptr;
