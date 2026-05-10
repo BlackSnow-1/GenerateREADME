@@ -496,18 +496,6 @@ bool DatabaseManager::createCurrentModuleChannelConfigTable() {
 bool DatabaseManager::saveCurrentModuleChannelConfig(const CurrentModuleChannelConfig& config) {
     QSqlQuery query(m_database);
 
-    // 检查是否已存在相同的topic和channel_number组合
-    query.prepare("SELECT id FROM CurrentModuleChannelConfigTable "
-                  "WHERE kafka_topic_name = ? AND kafka_channel_number = ? AND id != ?");
-    query.addBindValue(config.kafkaTopicName);
-    query.addBindValue(config.kafkaChannelNumber);
-    query.addBindValue(config.id);
-
-    if (query.exec() && query.next()) {
-        qDebug() << "Duplicate kafka_topic_name and kafka_channel_number combination found";
-        return false;
-    }
-
     if (config.id <= 0) {
         // 新增
         query.prepare("INSERT INTO CurrentModuleChannelConfigTable "
@@ -677,18 +665,6 @@ bool DatabaseManager::createVoltageModuleChannelConfigTable() {
 bool DatabaseManager::saveVoltageModuleChannelConfig(const VoltageModuleChannelConfig& config) {
     QSqlQuery query(m_database);
 
-    // 检查是否已存在相同的topic和channel_number组合
-    query.prepare("SELECT id FROM VoltageModuleChannelConfigTable "
-                  "WHERE kafka_topic_name = ? AND kafka_channel_number = ? AND id != ?");
-    query.addBindValue(config.kafkaTopicName);
-    query.addBindValue(config.kafkaChannelNumber);
-    query.addBindValue(config.id);
-
-    if (query.exec() && query.next()) {
-        qDebug() << "Duplicate kafka_topic_name and kafka_channel_number combination found for voltage module";
-        return false;
-    }
-
     if (config.id <= 0) {
         // 新增
         query.prepare("INSERT INTO VoltageModuleChannelConfigTable "
@@ -734,6 +710,13 @@ bool DatabaseManager::deleteVoltageModuleChannelConfig(int id) {
     query.prepare("DELETE FROM VoltageModuleChannelConfigTable WHERE id = ?");
     query.addBindValue(id);
     return query.exec();
+}
+
+void DatabaseManager::resetAutoIncrement(const QString& tableName) {
+    QSqlQuery query(m_database);
+    query.prepare("DELETE FROM sqlite_sequence WHERE name = ?");
+    query.addBindValue(tableName);
+    query.exec();
 }
 
 VoltageModuleChannelConfig DatabaseManager::loadVoltageModuleChannelConfig(int id) {
@@ -850,18 +833,6 @@ bool DatabaseManager::createDigitalModuleChannelConfigTable() {
 
 bool DatabaseManager::saveDigitalModuleChannelConfig(const DigitalModuleChannelConfig& config) {
     QSqlQuery query(m_database);
-
-    // 检查是否已存在相同的topic和channel_number组合
-    query.prepare("SELECT id FROM DigitalModuleChannelConfigTable "
-                  "WHERE kafka_topic_name = ? AND kafka_channel_number = ? AND id != ?");
-    query.addBindValue(config.kafkaTopicName);
-    query.addBindValue(config.kafkaChannelNumber);
-    query.addBindValue(config.id);
-
-    if (query.exec() && query.next()) {
-        qDebug() << "Duplicate kafka_topic_name and kafka_channel_number combination found for digital module";
-        return false;
-    }
 
     if (config.id <= 0) {
         // 新增

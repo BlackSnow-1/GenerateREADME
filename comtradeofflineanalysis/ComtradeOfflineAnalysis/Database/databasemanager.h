@@ -143,6 +143,7 @@ public:
     bool saveVoltageModuleChannelConfig(const VoltageModuleChannelConfig& config);
     bool updateVoltageModuleChannelConfig(const VoltageModuleChannelConfig& config);
     bool deleteVoltageModuleChannelConfig(int id);
+    void resetAutoIncrement(const QString& tableName);
     VoltageModuleChannelConfig loadVoltageModuleChannelConfig(int id);
     QList<VoltageModuleChannelConfig> getAllVoltageModuleChannelConfigs();
     QList<VoltageModuleChannelConfig> getVoltageModuleChannelConfigsByTopic(const QString& topicName);

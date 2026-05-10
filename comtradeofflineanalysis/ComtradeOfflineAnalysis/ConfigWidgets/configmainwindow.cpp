@@ -23,6 +23,9 @@ void NetworkConfigWidget::setupUI()
     // 创建标签页控件
     m_tabWidget = new QTabWidget(this);
     m_tabWidget->setTabPosition(QTabWidget::North);
+    // 移除子Tab的特殊样式，与主Tab页保持一致
+    m_tabWidget->setDocumentMode(true);
+    m_tabWidget->setStyleSheet("");
 
     // ========== 第一个标签页：Kafka服务器配置 ==========
     QWidget *kafkaServerTab = new QWidget();

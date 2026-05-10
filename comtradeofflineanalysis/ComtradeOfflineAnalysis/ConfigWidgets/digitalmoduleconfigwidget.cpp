@@ -5,6 +5,11 @@
 #include <QSpinBox>
 #include <QDialogButtonBox>
 #include <QDebug>
+#include <QLabel>
+#include <QCheckBox>
+#include <QGroupBox>
+#include <QGridLayout>
+#include <QRegularExpression>
 
 DigitalModuleConfigWidget::DigitalModuleConfigWidget(QWidget *parent)
     : QWidget(parent)
@@ -22,7 +27,7 @@ void DigitalModuleConfigWidget::setupUI()
     m_tableView = new QTableView(this);
     m_model = new QStandardItemModel(this);
 
-    // 表头增加“设备内通道号”列
+    // 表头增加"设备内通道号"列
     QStringList headers;
     headers << "全局ID" << "设备内通道号" << "通道名称" << "通道类型" << "相别"
             << "Kafka Topic通道名称" << "Kafka Topic通道号";
@@ -32,35 +37,61 @@ void DigitalModuleConfigWidget::setupUI()
     m_tableView->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_tableView->setSelectionMode(QAbstractItemView::SingleSelection);
     m_tableView->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_tableView->setAlternatingRowColors(true);
 
-    m_tableView->horizontalHeader()->setStretchLastSection(true);
-    m_tableView->setColumnWidth(0, 70);
-    m_tableView->setColumnWidth(1, 100);
-    m_tableView->setColumnWidth(2, 150);
-    m_tableView->setColumnWidth(3, 80);
-    m_tableView->setColumnWidth(4, 60);
-    m_tableView->setColumnWidth(5, 150);
-    m_tableView->setColumnWidth(6, 120);
+    // 表头样式 - 文字加粗，与电压电流模块保持一致
+    m_tableView->horizontalHeader()->setStyleSheet(
+        "QHeaderView::section { font-weight: bold; padding: 4px; }"
+    );
 
+    // 列宽优化 - Interactive模式允许手动调节
+    m_tableView->horizontalHeader()->setStretchLastSection(false);
+    m_tableView->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Interactive);  // 全局ID - 可拖动
+    m_tableView->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Interactive);  // 设备内通道号 - 可拖动
+    m_tableView->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Interactive);  // 通道名称 - 可拖动
+    m_tableView->horizontalHeader()->setSectionResizeMode(3, QHeaderView::Interactive);  // 通道类型 - 可拖动
+    m_tableView->horizontalHeader()->setSectionResizeMode(4, QHeaderView::Interactive);  // 相别 - 可拖动
+    m_tableView->horizontalHeader()->setSectionResizeMode(5, QHeaderView::Interactive);  // Kafka Topic名称 - 可拖动
+    m_tableView->horizontalHeader()->setSectionResizeMode(6, QHeaderView::Interactive);  // Kafka Topic通道号 - 可拖动
+
+    // 设置列宽 - 保证所有列的文字都能完整显示
+    m_tableView->setColumnWidth(0, 70);   // 全局ID
+    m_tableView->setColumnWidth(1, 110);   // 设备内通道号
+    m_tableView->setColumnWidth(2, 120);   // 通道名称
+    m_tableView->setColumnWidth(3, 80);    // 通道类型
+    m_tableView->setColumnWidth(4, 50);    // 相别
+    m_tableView->setColumnWidth(5, 150);   // Kafka Topic通道名称
+    m_tableView->setColumnWidth(6, 130);   // Kafka Topic通道号
+
+    // 按钮组
     QWidget *buttonWidget = new QWidget(this);
     QHBoxLayout *buttonLayout = new QHBoxLayout(buttonWidget);
     buttonLayout->setContentsMargins(0, 0, 0, 0);
 
     m_addButton = new QPushButton("添加", this);
+    m_batchAddButton = new QPushButton("批量增加", this);
     m_editButton = new QPushButton("编辑", this);
     m_deleteButton = new QPushButton("删除", this);
     m_refreshButton = new QPushButton("刷新", this);
+    m_exportButton = new QPushButton("导出", this);
+    m_importButton = new QPushButton("导入", this);
 
     buttonLayout->addStretch();
     buttonLayout->addWidget(m_addButton);
+    buttonLayout->addWidget(m_batchAddButton);
     buttonLayout->addWidget(m_editButton);
     buttonLayout->addWidget(m_deleteButton);
     buttonLayout->addWidget(m_refreshButton);
+    buttonLayout->addWidget(m_exportButton);
+    buttonLayout->addWidget(m_importButton);
 
     connect(m_addButton, &QPushButton::clicked, this, &DigitalModuleConfigWidget::onAddClicked);
+    connect(m_batchAddButton, &QPushButton::clicked, this, &DigitalModuleConfigWidget::onBatchAddClicked);
     connect(m_editButton, &QPushButton::clicked, this, &DigitalModuleConfigWidget::onEditClicked);
     connect(m_deleteButton, &QPushButton::clicked, this, &DigitalModuleConfigWidget::onDeleteClicked);
     connect(m_refreshButton, &QPushButton::clicked, this, &DigitalModuleConfigWidget::onRefreshClicked);
+    connect(m_exportButton, &QPushButton::clicked, this, &DigitalModuleConfigWidget::onExportClicked);
+    connect(m_importButton, &QPushButton::clicked, this, &DigitalModuleConfigWidget::onImportClicked);
     connect(m_tableView, &QTableView::doubleClicked, this, &DigitalModuleConfigWidget::onTableDoubleClicked);
 
     mainLayout->addWidget(m_tableView);
@@ -77,7 +108,7 @@ void DigitalModuleConfigWidget::loadConfigs()
         QList<QStandardItem*> rowItems;
 
         rowItems << new QStandardItem(QString::number(config.id));
-        rowItems << new QStandardItem(QString::number(config.deviceChannelNumber));  // 新增
+        rowItems << new QStandardItem(QString::number(config.deviceChannelNumber));
         rowItems << new QStandardItem(config.channelName);
         rowItems << new QStandardItem(config.channelType);
         rowItems << new QStandardItem(config.phase);
@@ -91,6 +122,192 @@ void DigitalModuleConfigWidget::loadConfigs()
 void DigitalModuleConfigWidget::onAddClicked()
 {
     showEditDialog();
+}
+
+void DigitalModuleConfigWidget::onBatchAddClicked()
+{
+    showBatchAddDialog();
+}
+
+void DigitalModuleConfigWidget::showBatchAddDialog()
+{
+    QDialog dialog(this);
+    dialog.setWindowTitle("批量增加开关量通道配置");
+    dialog.setMinimumWidth(500);
+    dialog.setAttribute(Qt::WA_InputMethodEnabled, true);
+
+    QVBoxLayout *mainLayout = new QVBoxLayout(&dialog);
+
+    // 第一行：公共参数
+    QGroupBox *commonGroup = new QGroupBox("公共参数", &dialog);
+    QFormLayout *commonLayout = new QFormLayout(commonGroup);
+
+    QLineEdit *topicNameEdit = new QLineEdit(&dialog);
+    topicNameEdit->setPlaceholderText("例如: Ssu001");
+    commonLayout->addRow("Kafka Topic名称:", topicNameEdit);
+
+    QSpinBox *startChannelSpin = new QSpinBox(&dialog);
+    startChannelSpin->setRange(1, 999);
+    startChannelSpin->setValue(1);
+    startChannelSpin->setPrefix("起始通道号: ");
+    commonLayout->addRow("", startChannelSpin);
+
+    QSpinBox *countSpin = new QSpinBox(&dialog);
+    countSpin->setRange(1, 100);
+    countSpin->setValue(10);
+    countSpin->setPrefix("增加数量: ");
+    commonLayout->addRow("", countSpin);
+
+    mainLayout->addWidget(commonGroup);
+
+    // 第二部分：相别设置（开关量相别可选）
+    QGroupBox *phaseGroup = new QGroupBox("相别配置（勾选要添加的相别，可不选）", &dialog);
+    QGridLayout *phaseLayout = new QGridLayout(phaseGroup);
+
+    QMap<QString, QCheckBox*> phaseCheckboxes;
+    QStringList phases = {"", "A", "B", "C", "N"};
+    for (int i = 0; i < phases.size(); ++i) {
+        QCheckBox *checkBox = new QCheckBox(phases[i].isEmpty() ? "(无)" : phases[i], &dialog);
+        if (phases[i].isEmpty()) {
+            checkBox->setChecked(true);  // 默认勾选"无"
+        }
+        phaseCheckboxes[phases[i]] = checkBox;
+        phaseLayout->addWidget(checkBox);
+    }
+
+    mainLayout->addWidget(phaseGroup);
+
+    // 第三部分：通道名称模板
+    QGroupBox *nameGroup = new QGroupBox("通道名称模板", &dialog);
+    QFormLayout *nameLayout = new QFormLayout(nameGroup);
+
+    QLineEdit *nameTemplateEdit = new QLineEdit(&dialog);
+    nameTemplateEdit->setPlaceholderText("例如: %1%2断路器状态 (%1=设备号,%2=相别或空)");
+    nameLayout->addRow("名称格式:", nameTemplateEdit);
+
+    QSpinBox *deviceNumSpin = new QSpinBox(&dialog);
+    deviceNumSpin->setRange(1, 999);
+    deviceNumSpin->setValue(1);
+    deviceNumSpin->setPrefix("设备编号: ");
+    nameLayout->addRow("", deviceNumSpin);
+
+    mainLayout->addWidget(nameGroup);
+
+    // 按钮
+    QDialogButtonBox *buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    mainLayout->addWidget(buttonBox);
+
+    connect(buttonBox, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttonBox, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+
+    // 获取公共参数
+    QString topicName = topicNameEdit->text().trimmed();
+    int startChannel = startChannelSpin->value();
+    int addCount = countSpin->value();
+    int deviceNum = deviceNumSpin->value();
+    QString nameTemplate = nameTemplateEdit->text().trimmed();
+
+    if (topicName.isEmpty()) {
+        QMessageBox::warning(this, "警告", "Kafka Topic名称不能为空！");
+        return;
+    }
+
+    // 收集选中的相别
+    QStringList selectedPhases;
+    for (auto it = phaseCheckboxes.begin(); it != phaseCheckboxes.end(); ++it) {
+        if (it.value()->isChecked()) {
+            selectedPhases.append(it.key());
+        }
+    }
+
+    if (selectedPhases.isEmpty()) {
+        QMessageBox::warning(this, "警告", "请至少选择一个相别！");
+        return;
+    }
+
+    // 生成配置列表
+    QList<DigitalModuleChannelConfig> configs;
+    int channelNumber = startChannel;
+    int deviceChannel = 0;
+
+    for (int i = 0; i < addCount; ++i) {
+        for (const QString& phase : selectedPhases) {
+            DigitalModuleChannelConfig config;
+            config.channelType = "开关量";
+
+            // 通道名称：优先使用模板，否则使用默认格式
+            QString phaseStr = phase.isEmpty() ? "" : phase;
+            if (!nameTemplate.isEmpty()) {
+                config.channelName = nameTemplate.arg(deviceNum).arg(phaseStr);
+            } else {
+                if (phase.isEmpty()) {
+                    config.channelName = QString("%1#设备开关量%2").arg(deviceNum).arg(i + 1);
+                } else {
+                    config.channelName = QString("%1#%2相断路器状态").arg(deviceNum).arg(phase);
+                }
+            }
+
+            config.phase = phase;
+            config.kafkaTopicName = topicName;
+            config.kafkaChannelNumber = channelNumber;
+            config.deviceChannelNumber = deviceChannel++;
+
+            configs.append(config);
+            channelNumber++;
+        }
+    }
+
+    // 验证配置
+    QString errorMsg;
+    if (!validateBatchConfigs(configs, errorMsg)) {
+        QMessageBox::warning(this, "警告", errorMsg);
+        return;
+    }
+
+    // 保存配置
+    int successCount = 0;
+    int failCount = 0;
+    for (const auto& config : configs) {
+        if (DatabaseManager::instance()->saveDigitalModuleChannelConfig(config)) {
+            successCount++;
+        } else {
+            failCount++;
+        }
+    }
+
+    if (failCount == 0) {
+        QMessageBox::information(this, "提示", QString("批量添加成功！共添加 %1 条记录。").arg(successCount));
+    } else {
+        QMessageBox::warning(this, "提示", QString("批量添加完成！成功 %1 条，失败 %2 条（可能存在重复配置）。").arg(successCount).arg(failCount));
+    }
+
+    loadConfigs();
+}
+
+bool DigitalModuleConfigWidget::validateBatchConfigs(const QList<DigitalModuleChannelConfig>& configs, QString& errorMsg)
+{
+    if (configs.isEmpty()) {
+        errorMsg = "没有要添加的配置记录！";
+        return false;
+    }
+
+    // 检查同一批次内是否有重复的Kafka Topic + 通道号组合
+    QSet<QString> seenCombos;
+    for (const auto& config : configs) {
+        QString combo = config.kafkaTopicName + "_" + QString::number(config.kafkaChannelNumber);
+        if (seenCombos.contains(combo)) {
+            errorMsg = QString("同一批次中存在重复的 Kafka Topic (%1) 和通道号 (%2) 组合！")
+                          .arg(config.kafkaTopicName).arg(config.kafkaChannelNumber);
+            return false;
+        }
+        seenCombos.insert(combo);
+    }
+
+    return true;
 }
 
 void DigitalModuleConfigWidget::onEditClicked()
@@ -149,10 +366,10 @@ void DigitalModuleConfigWidget::showEditDialog(const DigitalModuleChannelConfig&
     QDialog dialog(this);
     dialog.setWindowTitle(config.id <= 0 ? "添加开关量通道配置" : "编辑开关量通道配置");
     dialog.setMinimumWidth(400);
+    dialog.setAttribute(Qt::WA_InputMethodEnabled, true);
 
     QFormLayout *formLayout = new QFormLayout(&dialog);
 
-    // 设备内通道号输入框
     QSpinBox *deviceChannelSpin = new QSpinBox(&dialog);
     deviceChannelSpin->setRange(0, 9999);
     deviceChannelSpin->setValue(config.deviceChannelNumber);
@@ -187,7 +404,7 @@ void DigitalModuleConfigWidget::showEditDialog(const DigitalModuleChannelConfig&
 
     if (dialog.exec() == QDialog::Accepted) {
         DigitalModuleChannelConfig newConfig = config;
-        newConfig.deviceChannelNumber = deviceChannelSpin->value();  // 新增
+        newConfig.deviceChannelNumber = deviceChannelSpin->value();
         newConfig.channelName = channelNameEdit->text().trimmed();
         newConfig.phase = phaseComboBox->currentText();
         newConfig.kafkaTopicName = topicNameEdit->text().trimmed();
@@ -225,4 +442,284 @@ bool DigitalModuleConfigWidget::validateConfig(const DigitalModuleChannelConfig&
     }
 
     return true;
+}
+
+void DigitalModuleConfigWidget::onExportClicked()
+{
+    QString filePath = QFileDialog::getSaveFileName(
+        this,
+        "导出开关量模块通道配置",
+        QCoreApplication::applicationDirPath() + "/digital_module_config.csv",
+        "CSV Files (*.csv);;All Files (*)"
+    );
+
+    if (filePath.isEmpty()) {
+        return;
+    }
+
+    if (exportToCSV(filePath)) {
+        QMessageBox::information(this, "提示", QString("导出成功！\n文件保存至: %1").arg(filePath));
+    } else {
+        QMessageBox::warning(this, "错误", "导出失败！");
+    }
+}
+
+bool DigitalModuleConfigWidget::exportToCSV(const QString& filePath)
+{
+    QFile file(filePath);
+    if (!file.open(QIODevice::WriteOnly)) {
+        return false;
+    }
+
+    // 写入UTF-8 BOM
+    file.write("\xEF\xBB\xBF");
+
+    // 直接使用UTF-8字节写入
+    QByteArray utf8Data;
+
+    // 表头
+    utf8Data.append("设备内通道号,通道名称,相别,Kafka Topic名称,Kafka Topic通道号\n");
+
+    // 数据行
+    QList<DigitalModuleChannelConfig> configs = DatabaseManager::instance()->getAllDigitalModuleChannelConfigs();
+    for (const auto& config : configs) {
+        QString line = QString("%1,%2,%3,%4,%5\n")
+               .arg(config.deviceChannelNumber)
+               .arg(escapeCSV(config.channelName))
+               .arg(config.phase)
+               .arg(escapeCSV(config.kafkaTopicName))
+               .arg(config.kafkaChannelNumber);
+        utf8Data.append(line.toUtf8());
+    }
+
+    file.write(utf8Data);
+    file.close();
+    return true;
+}
+
+void DigitalModuleConfigWidget::onImportClicked()
+{
+    QString filePath = QFileDialog::getOpenFileName(
+        this,
+        "导入开关量模块通道配置",
+        QCoreApplication::applicationDirPath(),
+        "CSV Files (*.csv);;All Files (*)"
+    );
+
+    if (filePath.isEmpty()) {
+        return;
+    }
+
+    QString errorMsg;
+    if (!importFromCSV(filePath, errorMsg)) {
+        QMessageBox::warning(this, "导入失败", errorMsg);
+        return;
+    }
+
+    loadConfigs();
+    QMessageBox::information(this, "提示", "导入成功！");
+}
+
+bool DigitalModuleConfigWidget::importFromCSV(const QString& filePath, QString& errorMsg)
+{
+    QFile file(filePath);
+    if (!file.open(QIODevice::ReadOnly)) {
+        errorMsg = "无法打开文件！";
+        return false;
+    }
+
+    QByteArray rawData = file.readAll();
+    file.close();
+
+    // 检测BOM并移除
+    QByteArray data = rawData;
+    if (data.startsWith("\xEF\xBB\xBF")) {
+        data = data.mid(3);
+    } else if (data.startsWith("\xFF\xFE") || data.startsWith("\xFE\xFF")) {
+        errorMsg = "文件编码不正确，请确保文件为UTF-8编码！";
+        return false;
+    }
+
+    // 转换为QString
+    QString content = QString::fromUtf8(data);
+    QStringList lines = content.split('\n');
+
+    if (lines.isEmpty()) {
+        errorMsg = "文件中没有数据！";
+        return false;
+    }
+
+    // 解析表头
+    QString firstLine = lines.first().trimmed();
+
+    // 查找数据开始的行
+    int dataStartRow = 0;
+
+    // 检查第一行是否是表头
+    if (firstLine.contains("通道") || firstLine.contains("设备内") || firstLine.contains("Topic")) {
+        dataStartRow = 1;
+
+        // 验证表头包含必需字段
+        if (!firstLine.contains("设备内通道号") && !firstLine.contains("通道号")) {
+            errorMsg = "CSV文件格式不正确！\n缺少'设备内通道号'列。\n当前表头：" + firstLine;
+            return false;
+        }
+    }
+
+    // 解析数据行
+    QList<QStringList> allRows;
+    for (int i = dataStartRow; i < lines.size(); ++i) {
+        QString line = lines[i].trimmed();
+        if (line.isEmpty()) {
+            continue;
+        }
+
+        QStringList fields = parseCSVLine(line);
+        if (fields.size() < 5) {
+            errorMsg = QString("第%1行：字段数量不足，期望5个字段，实际%2个\n行内容：%3")
+                          .arg(i + 1).arg(fields.size()).arg(line.left(100));
+            return false;
+        }
+        allRows.append(fields);
+    }
+
+    if (allRows.isEmpty()) {
+        errorMsg = "文件中没有有效数据行！";
+        return false;
+    }
+
+    // 验证导入数据
+    if (!validateImportData(allRows, errorMsg)) {
+        return false;
+    }
+
+    // 先删除所有现有配置（替换模式），并重置AUTOINCREMENT计数器
+    QList<DigitalModuleChannelConfig> existingConfigs = DatabaseManager::instance()->getAllDigitalModuleChannelConfigs();
+    for (const auto& cfg : existingConfigs) {
+        DatabaseManager::instance()->deleteDigitalModuleChannelConfig(cfg.id);
+    }
+    
+    // 重置AUTOINCREMENT计数器
+    DatabaseManager::instance()->resetAutoIncrement("DigitalModuleChannelConfigTable");
+
+    // 导入新配置
+    int successCount = 0;
+    int failCount = 0;
+    QSet<QString> usedChannelNames;
+    for (const auto& fields : allRows) {
+        DigitalModuleChannelConfig config;
+        config.deviceChannelNumber = fields[0].toInt();
+        config.channelName = fields[1];
+        config.phase = fields[2];
+        config.kafkaTopicName = fields[3];
+        config.kafkaChannelNumber = fields[4].toInt();
+        config.channelType = "开关量";
+
+        QString baseName = config.channelName;
+        int suffix = 1;
+        while (usedChannelNames.contains(config.channelName)) {
+            config.channelName = QString("%1_%2").arg(baseName).arg(suffix++);
+        }
+        usedChannelNames.insert(config.channelName);
+
+        if (DatabaseManager::instance()->saveDigitalModuleChannelConfig(config)) {
+            successCount++;
+        } else {
+            failCount++;
+        }
+    }
+
+    if (failCount > 0) {
+        errorMsg = QString("导入完成！成功 %1 条，失败 %2 条").arg(successCount).arg(failCount);
+        return false;
+    }
+
+    return true;
+}
+
+bool DigitalModuleConfigWidget::validateImportData(const QList<QStringList>& data, QString& errorMsg)
+{
+    for (int i = 0; i < data.size(); ++i) {
+        const QStringList& fields = data[i];
+        int rowNum = i + 2;
+
+        // 验证设备内通道号
+        bool ok;
+        fields[0].toInt(&ok);
+        if (!ok || fields[0].toInt() < 0) {
+            errorMsg = QString("第%1行：设备内通道号 '%2' 格式不正确，应为非负整数").arg(rowNum).arg(fields[0]);
+            return false;
+        }
+
+        // 验证通道名称
+        if (fields[1].trimmed().isEmpty()) {
+            errorMsg = QString("第%1行：通道名称不能为空").arg(rowNum);
+            return false;
+        }
+
+        // 验证Kafka Topic名称
+        if (fields[3].trimmed().isEmpty()) {
+            errorMsg = QString("第%1行：Kafka Topic名称不能为空").arg(rowNum);
+            return false;
+        }
+
+        // 验证Kafka Topic通道号
+        fields[4].toInt(&ok);
+        if (!ok || fields[4].toInt() < 0) {
+            errorMsg = QString("第%1行：Kafka Topic通道号 '%2' 格式不正确，应为非负整数").arg(rowNum).arg(fields[4]);
+            return false;
+        }
+
+        // 检查同一批次内重复
+        for (int j = i + 1; j < data.size(); ++j) {
+            if (fields[3] == data[j][3] && fields[4] == data[j][4]) {
+                errorMsg = QString("第%1行与第%2行：Kafka Topic '%3' + 通道号 %4 重复")
+                              .arg(rowNum).arg(j + 2).arg(fields[3]).arg(fields[4]);
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+QString DigitalModuleConfigWidget::escapeCSV(const QString& value)
+{
+    QString val = value;
+    if (val.contains(",") || val.contains("\"") || val.contains("\n")) {
+        return "\"" + val.replace("\"", "\"\"") + "\"";
+    }
+    return val;
+}
+
+QStringList DigitalModuleConfigWidget::parseCSVLine(const QString& line)
+{
+    QStringList result;
+    QString current;
+    bool inQuotes = false;
+
+    for (int i = 0; i < line.length(); ++i) {
+        QChar c = line[i];
+
+        if (c == '"') {
+            if (inQuotes) {
+                if (i + 1 < line.length() && line[i + 1] == '"') {
+                    current += '"';
+                    i++;
+                } else {
+                    inQuotes = false;
+                }
+            } else {
+                inQuotes = true;
+            }
+        } else if (c == ',' && !inQuotes) {
+            result.append(current);
+            current.clear();
+        } else {
+            current += c;
+        }
+    }
+    result.append(current);
+
+    return result;
 }
