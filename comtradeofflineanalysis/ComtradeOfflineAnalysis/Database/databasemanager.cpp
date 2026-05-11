@@ -4250,10 +4250,24 @@ bool DatabaseManager::createTransformerConfigTable()
 
     addColumnIfNotExists("hv_primary_current REAL DEFAULT 1000");
     addColumnIfNotExists("hv_secondary_current REAL DEFAULT 5");
+    addColumnIfNotExists("hv_branch1_primary_current REAL DEFAULT 1000");
+    addColumnIfNotExists("hv_branch1_secondary_current REAL DEFAULT 5");
+    addColumnIfNotExists("hv_branch2_primary_current REAL DEFAULT 1000");
+    addColumnIfNotExists("hv_branch2_secondary_current REAL DEFAULT 5");
     addColumnIfNotExists("mv_primary_current REAL DEFAULT 1000");
     addColumnIfNotExists("mv_secondary_current REAL DEFAULT 5");
+    addColumnIfNotExists("mv_branch1_primary_current REAL DEFAULT 1000");
+    addColumnIfNotExists("mv_branch1_secondary_current REAL DEFAULT 5");
+    addColumnIfNotExists("mv_branch2_primary_current REAL DEFAULT 1000");
+    addColumnIfNotExists("mv_branch2_secondary_current REAL DEFAULT 5");
     addColumnIfNotExists("lv_primary_current REAL DEFAULT 1000");
     addColumnIfNotExists("lv_secondary_current REAL DEFAULT 5");
+    addColumnIfNotExists("lv_branch1_primary_current REAL DEFAULT 1000");
+    addColumnIfNotExists("lv_branch1_secondary_current REAL DEFAULT 5");
+    addColumnIfNotExists("lv_branch2_primary_current REAL DEFAULT 1000");
+    addColumnIfNotExists("lv_branch2_secondary_current REAL DEFAULT 5");
+    addColumnIfNotExists("lv_branch3_primary_current REAL DEFAULT 1000");
+    addColumnIfNotExists("lv_branch3_secondary_current REAL DEFAULT 5");
 
     return true;
 }
@@ -4357,7 +4371,21 @@ bool DatabaseManager::saveTransformerConfig(const QVariantMap& config)
                 lv_branch3_direction = :lv_branch3_direction,
                 lv_branch3_channel_a_id = :lv_branch3_channel_a_id,
                 lv_branch3_channel_b_id = :lv_branch3_channel_b_id,
-                lv_branch3_channel_c_id = :lv_branch3_channel_c_id
+                lv_branch3_channel_c_id = :lv_branch3_channel_c_id,
+                hv_branch1_primary_current = :hv_branch1_primary_current,
+                hv_branch1_secondary_current = :hv_branch1_secondary_current,
+                hv_branch2_primary_current = :hv_branch2_primary_current,
+                hv_branch2_secondary_current = :hv_branch2_secondary_current,
+                mv_branch1_primary_current = :mv_branch1_primary_current,
+                mv_branch1_secondary_current = :mv_branch1_secondary_current,
+                mv_branch2_primary_current = :mv_branch2_primary_current,
+                mv_branch2_secondary_current = :mv_branch2_secondary_current,
+                lv_branch1_primary_current = :lv_branch1_primary_current,
+                lv_branch1_secondary_current = :lv_branch1_secondary_current,
+                lv_branch2_primary_current = :lv_branch2_primary_current,
+                lv_branch2_secondary_current = :lv_branch2_secondary_current,
+                lv_branch3_primary_current = :lv_branch3_primary_current,
+                lv_branch3_secondary_current = :lv_branch3_secondary_current
             WHERE id = :id
         )");
         query.bindValue(":id", config["id"]);
@@ -4381,7 +4409,14 @@ bool DatabaseManager::saveTransformerConfig(const QVariantMap& config)
                 lv_voltage_a_id, lv_voltage_b_id, lv_voltage_c_id,
                 lv_branch1_direction, lv_branch1_channel_a_id, lv_branch1_channel_b_id, lv_branch1_channel_c_id,
                 lv_branch2_direction, lv_branch2_channel_a_id, lv_branch2_channel_b_id, lv_branch2_channel_c_id,
-                lv_branch3_direction, lv_branch3_channel_a_id, lv_branch3_channel_b_id, lv_branch3_channel_c_id
+                lv_branch3_direction, lv_branch3_channel_a_id, lv_branch3_channel_b_id, lv_branch3_channel_c_id,
+                hv_branch1_primary_current, hv_branch1_secondary_current,
+                hv_branch2_primary_current, hv_branch2_secondary_current,
+                mv_branch1_primary_current, mv_branch1_secondary_current,
+                mv_branch2_primary_current, mv_branch2_secondary_current,
+                lv_branch1_primary_current, lv_branch1_secondary_current,
+                lv_branch2_primary_current, lv_branch2_secondary_current,
+                lv_branch3_primary_current, lv_branch3_secondary_current
             ) VALUES (
                 :component_id, :name, :transformer_type, :winding_type, :rated_capacity,
                 :hv_primary_voltage, :hv_primary_current, :hv_secondary_current, :hv_branch_count, :hv_connection,
@@ -4399,7 +4434,14 @@ bool DatabaseManager::saveTransformerConfig(const QVariantMap& config)
                 :lv_voltage_a_id, :lv_voltage_b_id, :lv_voltage_c_id,
                 :lv_branch1_direction, :lv_branch1_channel_a_id, :lv_branch1_channel_b_id, :lv_branch1_channel_c_id,
                 :lv_branch2_direction, :lv_branch2_channel_a_id, :lv_branch2_channel_b_id, :lv_branch2_channel_c_id,
-                :lv_branch3_direction, :lv_branch3_channel_a_id, :lv_branch3_channel_b_id, :lv_branch3_channel_c_id
+                :lv_branch3_direction, :lv_branch3_channel_a_id, :lv_branch3_channel_b_id, :lv_branch3_channel_c_id,
+                :hv_branch1_primary_current, :hv_branch1_secondary_current,
+                :hv_branch2_primary_current, :hv_branch2_secondary_current,
+                :mv_branch1_primary_current, :mv_branch1_secondary_current,
+                :mv_branch2_primary_current, :mv_branch2_secondary_current,
+                :lv_branch1_primary_current, :lv_branch1_secondary_current,
+                :lv_branch2_primary_current, :lv_branch2_secondary_current,
+                :lv_branch3_primary_current, :lv_branch3_secondary_current
             )
         )");
         query.bindValue(":component_id", config["component_id"]);
@@ -4429,6 +4471,10 @@ bool DatabaseManager::saveTransformerConfig(const QVariantMap& config)
     bindInt(":hv_branch2_channel_a_id", config["hv_branch2_channel_a_id"].toInt());
     bindInt(":hv_branch2_channel_b_id", config["hv_branch2_channel_b_id"].toInt());
     bindInt(":hv_branch2_channel_c_id", config["hv_branch2_channel_c_id"].toInt());
+    query.bindValue(":hv_branch1_primary_current", config["hv_branch1_primary_current"]);
+    query.bindValue(":hv_branch1_secondary_current", config["hv_branch1_secondary_current"]);
+    query.bindValue(":hv_branch2_primary_current", config["hv_branch2_primary_current"]);
+    query.bindValue(":hv_branch2_secondary_current", config["hv_branch2_secondary_current"]);
 
     // 中压侧
     query.bindValue(":mv_primary_voltage", config["mv_primary_voltage"]);
@@ -4450,6 +4496,10 @@ bool DatabaseManager::saveTransformerConfig(const QVariantMap& config)
     bindInt(":mv_branch2_channel_a_id", config["mv_branch2_channel_a_id"].toInt());
     bindInt(":mv_branch2_channel_b_id", config["mv_branch2_channel_b_id"].toInt());
     bindInt(":mv_branch2_channel_c_id", config["mv_branch2_channel_c_id"].toInt());
+    query.bindValue(":mv_branch1_primary_current", config["mv_branch1_primary_current"]);
+    query.bindValue(":mv_branch1_secondary_current", config["mv_branch1_secondary_current"]);
+    query.bindValue(":mv_branch2_primary_current", config["mv_branch2_primary_current"]);
+    query.bindValue(":mv_branch2_secondary_current", config["mv_branch2_secondary_current"]);
 
     // 低压侧
     query.bindValue(":lv_primary_voltage", config["lv_primary_voltage"]);
@@ -4475,6 +4525,12 @@ bool DatabaseManager::saveTransformerConfig(const QVariantMap& config)
     bindInt(":lv_branch3_channel_a_id", config["lv_branch3_channel_a_id"].toInt());
     bindInt(":lv_branch3_channel_b_id", config["lv_branch3_channel_b_id"].toInt());
     bindInt(":lv_branch3_channel_c_id", config["lv_branch3_channel_c_id"].toInt());
+    query.bindValue(":lv_branch1_primary_current", config["lv_branch1_primary_current"]);
+    query.bindValue(":lv_branch1_secondary_current", config["lv_branch1_secondary_current"]);
+    query.bindValue(":lv_branch2_primary_current", config["lv_branch2_primary_current"]);
+    query.bindValue(":lv_branch2_secondary_current", config["lv_branch2_secondary_current"]);
+    query.bindValue(":lv_branch3_primary_current", config["lv_branch3_primary_current"]);
+    query.bindValue(":lv_branch3_secondary_current", config["lv_branch3_secondary_current"]);
 
     if (!query.exec()) {
         qDebug() << "saveTransformerConfig failed:" << query.lastError().text();
@@ -4526,6 +4582,10 @@ QVariantMap DatabaseManager::loadTransformerConfig(int componentId)
         config["hv_branch2_channel_a_id"] = query.value("hv_branch2_channel_a_id");
         config["hv_branch2_channel_b_id"] = query.value("hv_branch2_channel_b_id");
         config["hv_branch2_channel_c_id"] = query.value("hv_branch2_channel_c_id");
+        config["hv_branch1_primary_current"] = query.value("hv_branch1_primary_current");
+        config["hv_branch1_secondary_current"] = query.value("hv_branch1_secondary_current");
+        config["hv_branch2_primary_current"] = query.value("hv_branch2_primary_current");
+        config["hv_branch2_secondary_current"] = query.value("hv_branch2_secondary_current");
 
         config["mv_primary_voltage"] = query.value("mv_primary_voltage");
         config["mv_primary_current"] = query.value("mv_primary_current");
@@ -4546,6 +4606,10 @@ QVariantMap DatabaseManager::loadTransformerConfig(int componentId)
         config["mv_branch2_channel_a_id"] = query.value("mv_branch2_channel_a_id");
         config["mv_branch2_channel_b_id"] = query.value("mv_branch2_channel_b_id");
         config["mv_branch2_channel_c_id"] = query.value("mv_branch2_channel_c_id");
+        config["mv_branch1_primary_current"] = query.value("mv_branch1_primary_current");
+        config["mv_branch1_secondary_current"] = query.value("mv_branch1_secondary_current");
+        config["mv_branch2_primary_current"] = query.value("mv_branch2_primary_current");
+        config["mv_branch2_secondary_current"] = query.value("mv_branch2_secondary_current");
 
         config["lv_primary_voltage"] = query.value("lv_primary_voltage");
         config["lv_primary_current"] = query.value("lv_primary_current");
@@ -4570,6 +4634,12 @@ QVariantMap DatabaseManager::loadTransformerConfig(int componentId)
         config["lv_branch3_channel_a_id"] = query.value("lv_branch3_channel_a_id");
         config["lv_branch3_channel_b_id"] = query.value("lv_branch3_channel_b_id");
         config["lv_branch3_channel_c_id"] = query.value("lv_branch3_channel_c_id");
+        config["lv_branch1_primary_current"] = query.value("lv_branch1_primary_current");
+        config["lv_branch1_secondary_current"] = query.value("lv_branch1_secondary_current");
+        config["lv_branch2_primary_current"] = query.value("lv_branch2_primary_current");
+        config["lv_branch2_secondary_current"] = query.value("lv_branch2_secondary_current");
+        config["lv_branch3_primary_current"] = query.value("lv_branch3_primary_current");
+        config["lv_branch3_secondary_current"] = query.value("lv_branch3_secondary_current");
     }
     return config;
 }
@@ -4732,6 +4802,13 @@ bool DatabaseManager::syncTransformerJudgmentConfigs(const QString &stationName,
             t.lv_branch1_direction, t.lv_branch1_channel_a_id, t.lv_branch1_channel_b_id, t.lv_branch1_channel_c_id,
             t.lv_branch2_direction, t.lv_branch2_channel_a_id, t.lv_branch2_channel_b_id, t.lv_branch2_channel_c_id,
             t.lv_branch3_direction, t.lv_branch3_channel_a_id, t.lv_branch3_channel_b_id, t.lv_branch3_channel_c_id,
+            t.hv_branch1_primary_current, t.hv_branch1_secondary_current,
+            t.hv_branch2_primary_current, t.hv_branch2_secondary_current,
+            t.mv_branch1_primary_current, t.mv_branch1_secondary_current,
+            t.mv_branch2_primary_current, t.mv_branch2_secondary_current,
+            t.lv_branch1_primary_current, t.lv_branch1_secondary_current,
+            t.lv_branch2_primary_current, t.lv_branch2_secondary_current,
+            t.lv_branch3_primary_current, t.lv_branch3_secondary_current,
             p.diff_longitudinal, p.diff_longitudinal_enabled,
             p.diff_side, p.diff_side_enabled,
             p.zero_seq_diff, p.zero_seq_diff_enabled,
@@ -4795,6 +4872,8 @@ bool DatabaseManager::syncTransformerJudgmentConfigs(const QString &stationName,
             for (int i = 1; i <= qMin(branchCount, maxBranches); ++i) {
                 QJsonObject branch;
                 branch["direction"] = row.value(QString("%1_branch%2_direction").arg(prefix).arg(i)).toInt();
+                branch["primary_current"] = row.value(QString("%1_branch%2_primary_current").arg(prefix).arg(i)).toDouble();
+                branch["secondary_current"] = row.value(QString("%1_branch%2_secondary_current").arg(prefix).arg(i)).toDouble();
                 int a = row.value(QString("%1_branch%2_channel_a_id").arg(prefix).arg(i)).toInt();
                 int b = row.value(QString("%1_branch%2_channel_b_id").arg(prefix).arg(i)).toInt();
                 int c = row.value(QString("%1_branch%2_channel_c_id").arg(prefix).arg(i)).toInt();

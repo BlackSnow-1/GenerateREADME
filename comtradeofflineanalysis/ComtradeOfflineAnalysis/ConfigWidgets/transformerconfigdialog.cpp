@@ -19,7 +19,7 @@ TransformerConfigDialog::TransformerConfigDialog(QWidget *parent)
 void TransformerConfigDialog::setupUI()
 {
     setWindowTitle("变压器配置");
-    setMinimumWidth(950);
+    setMinimumWidth(1250);
     setMinimumHeight(800);
 
     QScrollArea *scrollArea = new QScrollArea(this);
@@ -567,15 +567,32 @@ void TransformerConfigDialog::createHvBranchGroups(int count)
         branchTitle->setStyleSheet("font-weight: bold; color: #333;");
         branchLayout->addWidget(branchTitle, 0, 0, 1, 2);
 
-        // 第1行：方向选择 + ABC相通道（同一行）
-        QLabel *dirLabel = new QLabel("方向:");
-        branchLayout->addWidget(dirLabel, 1, 0);
+        // 第1行：一次额定电流 + 二次额定电流 + 方向
+        branchLayout->addWidget(new QLabel("一次额定电流:"), 1, 0);
+        QDoubleSpinBox *priCurrentSpin = new QDoubleSpinBox;
+        priCurrentSpin->setRange(0, 10000);
+        priCurrentSpin->setSuffix(" A");
+        priCurrentSpin->setValue(1000);
+        priCurrentSpin->setMinimumHeight(28);
+        priCurrentSpin->setMinimumWidth(90);
+        branchLayout->addWidget(priCurrentSpin, 1, 1);
+
+        branchLayout->addWidget(new QLabel("二次额定电流:"), 1, 2);
+        QDoubleSpinBox *secCurrentSpin = new QDoubleSpinBox;
+        secCurrentSpin->setRange(0, 10000);
+        secCurrentSpin->setSuffix(" A");
+        secCurrentSpin->setValue(5);
+        secCurrentSpin->setMinimumHeight(28);
+        secCurrentSpin->setMinimumWidth(90);
+        branchLayout->addWidget(secCurrentSpin, 1, 3);
+
+        branchLayout->addWidget(new QLabel("方向:"), 1, 4);
         QComboBox *dirCombo = new QComboBox;
         dirCombo->setMinimumHeight(28);
         dirCombo->setMinimumWidth(90);
         dirCombo->addItem("TA正向", 0);
         dirCombo->addItem("TA反向", 1);
-        branchLayout->addWidget(dirCombo, 1, 1);
+        branchLayout->addWidget(dirCombo, 1, 5);
 
         QList<CurrentModuleChannelConfig> channels = DatabaseManager::instance()->getAllCurrentModuleChannelConfigs();
         auto fill = [&](QComboBox *cb) {
@@ -595,16 +612,17 @@ void TransformerConfigDialog::createHvBranchGroups(int count)
         fill(chA);
         fill(chB);
         fill(chC);
-        branchLayout->addWidget(new QLabel("A相:"), 1, 2);
-        branchLayout->addWidget(chA, 1, 3);
-        branchLayout->addWidget(new QLabel("B相:"), 1, 4);
-        branchLayout->addWidget(chB, 1, 5);
-        branchLayout->addWidget(new QLabel("C相:"), 1, 6);
-        branchLayout->addWidget(chC, 1, 7);
+        branchLayout->addWidget(new QLabel("A相:"), 1, 6);
+        branchLayout->addWidget(chA, 1, 7);
+        branchLayout->addWidget(new QLabel("B相:"), 1, 8);
+        branchLayout->addWidget(chB, 1, 9);
+        branchLayout->addWidget(new QLabel("C相:"), 1, 10);
+        branchLayout->addWidget(chC, 1, 11);
+        branchLayout->setColumnStretch(12, 1);
 
         m_hvBranchLayout->addWidget(branchFrame);
         m_hvBranchGroups.append(branchFrame);
-        m_hvBranches.append({dirCombo, chA, chB, chC});
+        m_hvBranches.append({dirCombo, chA, chB, chC, priCurrentSpin, secCurrentSpin});
     }
 }
 
@@ -636,15 +654,31 @@ void TransformerConfigDialog::createMvBranchGroups(int count)
         branchTitle->setStyleSheet("font-weight: bold; color: #333;");
         branchLayout->addWidget(branchTitle, 0, 0, 1, 2);
 
-        // 第1行：方向选择 + ABC相通道（同一行）
-        QLabel *dirLabel = new QLabel("方向:");
-        branchLayout->addWidget(dirLabel, 1, 0);
+        branchLayout->addWidget(new QLabel("一次额定电流:"), 1, 0);
+        QDoubleSpinBox *priCurrentSpin = new QDoubleSpinBox;
+        priCurrentSpin->setRange(0, 10000);
+        priCurrentSpin->setSuffix(" A");
+        priCurrentSpin->setValue(1000);
+        priCurrentSpin->setMinimumHeight(28);
+        priCurrentSpin->setMinimumWidth(90);
+        branchLayout->addWidget(priCurrentSpin, 1, 1);
+
+        branchLayout->addWidget(new QLabel("二次额定电流:"), 1, 2);
+        QDoubleSpinBox *secCurrentSpin = new QDoubleSpinBox;
+        secCurrentSpin->setRange(0, 10000);
+        secCurrentSpin->setSuffix(" A");
+        secCurrentSpin->setValue(5);
+        secCurrentSpin->setMinimumHeight(28);
+        secCurrentSpin->setMinimumWidth(90);
+        branchLayout->addWidget(secCurrentSpin, 1, 3);
+
+        branchLayout->addWidget(new QLabel("方向:"), 1, 4);
         QComboBox *dirCombo = new QComboBox;
         dirCombo->setMinimumHeight(28);
         dirCombo->setMinimumWidth(90);
         dirCombo->addItem("TA正向", 0);
         dirCombo->addItem("TA反向", 1);
-        branchLayout->addWidget(dirCombo, 1, 1);
+        branchLayout->addWidget(dirCombo, 1, 5);
 
         QList<CurrentModuleChannelConfig> channels = DatabaseManager::instance()->getAllCurrentModuleChannelConfigs();
         auto fill = [&](QComboBox *cb) {
@@ -664,16 +698,17 @@ void TransformerConfigDialog::createMvBranchGroups(int count)
         fill(chA);
         fill(chB);
         fill(chC);
-        branchLayout->addWidget(new QLabel("A相:"), 1, 2);
-        branchLayout->addWidget(chA, 1, 3);
-        branchLayout->addWidget(new QLabel("B相:"), 1, 4);
-        branchLayout->addWidget(chB, 1, 5);
-        branchLayout->addWidget(new QLabel("C相:"), 1, 6);
-        branchLayout->addWidget(chC, 1, 7);
+        branchLayout->addWidget(new QLabel("A相:"), 1, 6);
+        branchLayout->addWidget(chA, 1, 7);
+        branchLayout->addWidget(new QLabel("B相:"), 1, 8);
+        branchLayout->addWidget(chB, 1, 9);
+        branchLayout->addWidget(new QLabel("C相:"), 1, 10);
+        branchLayout->addWidget(chC, 1, 11);
+        branchLayout->setColumnStretch(12, 1);
 
         m_mvBranchLayout->addWidget(branchFrame);
         m_mvBranchGroups.append(branchFrame);
-        m_mvBranches.append({dirCombo, chA, chB, chC});
+        m_mvBranches.append({dirCombo, chA, chB, chC, priCurrentSpin, secCurrentSpin});
     }
 }
 
@@ -705,15 +740,31 @@ void TransformerConfigDialog::createLvBranchGroups(int count)
         branchTitle->setStyleSheet("font-weight: bold; color: #333;");
         branchLayout->addWidget(branchTitle, 0, 0, 1, 2);
 
-        // 第1行：方向选择 + ABC相通道（同一行）
-        QLabel *dirLabel = new QLabel("方向:");
-        branchLayout->addWidget(dirLabel, 1, 0);
+        branchLayout->addWidget(new QLabel("一次额定电流:"), 1, 0);
+        QDoubleSpinBox *priCurrentSpin = new QDoubleSpinBox;
+        priCurrentSpin->setRange(0, 10000);
+        priCurrentSpin->setSuffix(" A");
+        priCurrentSpin->setValue(1000);
+        priCurrentSpin->setMinimumHeight(28);
+        priCurrentSpin->setMinimumWidth(90);
+        branchLayout->addWidget(priCurrentSpin, 1, 1);
+
+        branchLayout->addWidget(new QLabel("二次额定电流:"), 1, 2);
+        QDoubleSpinBox *secCurrentSpin = new QDoubleSpinBox;
+        secCurrentSpin->setRange(0, 10000);
+        secCurrentSpin->setSuffix(" A");
+        secCurrentSpin->setValue(5);
+        secCurrentSpin->setMinimumHeight(28);
+        secCurrentSpin->setMinimumWidth(90);
+        branchLayout->addWidget(secCurrentSpin, 1, 3);
+
+        branchLayout->addWidget(new QLabel("方向:"), 1, 4);
         QComboBox *dirCombo = new QComboBox;
         dirCombo->setMinimumHeight(28);
         dirCombo->setMinimumWidth(90);
         dirCombo->addItem("TA正向", 0);
         dirCombo->addItem("TA反向", 1);
-        branchLayout->addWidget(dirCombo, 1, 1);
+        branchLayout->addWidget(dirCombo, 1, 5);
 
         QList<CurrentModuleChannelConfig> channels = DatabaseManager::instance()->getAllCurrentModuleChannelConfigs();
         auto fill = [&](QComboBox *cb) {
@@ -733,16 +784,17 @@ void TransformerConfigDialog::createLvBranchGroups(int count)
         fill(chA);
         fill(chB);
         fill(chC);
-        branchLayout->addWidget(new QLabel("A相:"), 1, 2);
-        branchLayout->addWidget(chA, 1, 3);
-        branchLayout->addWidget(new QLabel("B相:"), 1, 4);
-        branchLayout->addWidget(chB, 1, 5);
-        branchLayout->addWidget(new QLabel("C相:"), 1, 6);
-        branchLayout->addWidget(chC, 1, 7);
+        branchLayout->addWidget(new QLabel("A相:"), 1, 6);
+        branchLayout->addWidget(chA, 1, 7);
+        branchLayout->addWidget(new QLabel("B相:"), 1, 8);
+        branchLayout->addWidget(chB, 1, 9);
+        branchLayout->addWidget(new QLabel("C相:"), 1, 10);
+        branchLayout->addWidget(chC, 1, 11);
+        branchLayout->setColumnStretch(12, 1);
 
         m_lvBranchLayout->addWidget(branchFrame);
         m_lvBranchGroups.append(branchFrame);
-        m_lvBranches.append({dirCombo, chA, chB, chC});
+        m_lvBranches.append({dirCombo, chA, chB, chC, priCurrentSpin, secCurrentSpin});
     }
 }
 
@@ -876,12 +928,16 @@ QVariantMap TransformerConfigDialog::getData() const
         data[QString("hv_branch%1_channel_a_id").arg(i+1)] = b.channelACombo->currentData().toInt();
         data[QString("hv_branch%1_channel_b_id").arg(i+1)] = b.channelBCombo->currentData().toInt();
         data[QString("hv_branch%1_channel_c_id").arg(i+1)] = b.channelCCombo->currentData().toInt();
+        data[QString("hv_branch%1_primary_current").arg(i+1)] = b.primaryCurrentSpin->value();
+        data[QString("hv_branch%1_secondary_current").arg(i+1)] = b.secondaryCurrentSpin->value();
     }
     for (int i = m_hvBranches.size(); i < 2; ++i) {
         data[QString("hv_branch%1_direction").arg(i+1)] = 0;
         data[QString("hv_branch%1_channel_a_id").arg(i+1)] = -1;
         data[QString("hv_branch%1_channel_b_id").arg(i+1)] = -1;
         data[QString("hv_branch%1_channel_c_id").arg(i+1)] = -1;
+        data[QString("hv_branch%1_primary_current").arg(i+1)] = 1000;
+        data[QString("hv_branch%1_secondary_current").arg(i+1)] = 5;
     }
 
     // 中压侧
@@ -902,12 +958,16 @@ QVariantMap TransformerConfigDialog::getData() const
         data[QString("mv_branch%1_channel_a_id").arg(i+1)] = b.channelACombo->currentData().toInt();
         data[QString("mv_branch%1_channel_b_id").arg(i+1)] = b.channelBCombo->currentData().toInt();
         data[QString("mv_branch%1_channel_c_id").arg(i+1)] = b.channelCCombo->currentData().toInt();
+        data[QString("mv_branch%1_primary_current").arg(i+1)] = b.primaryCurrentSpin->value();
+        data[QString("mv_branch%1_secondary_current").arg(i+1)] = b.secondaryCurrentSpin->value();
     }
     for (int i = m_mvBranches.size(); i < 2; ++i) {
         data[QString("mv_branch%1_direction").arg(i+1)] = 0;
         data[QString("mv_branch%1_channel_a_id").arg(i+1)] = -1;
         data[QString("mv_branch%1_channel_b_id").arg(i+1)] = -1;
         data[QString("mv_branch%1_channel_c_id").arg(i+1)] = -1;
+        data[QString("mv_branch%1_primary_current").arg(i+1)] = 1000;
+        data[QString("mv_branch%1_secondary_current").arg(i+1)] = 5;
     }
 
     // 低压侧
@@ -928,12 +988,16 @@ QVariantMap TransformerConfigDialog::getData() const
         data[QString("lv_branch%1_channel_a_id").arg(i+1)] = b.channelACombo->currentData().toInt();
         data[QString("lv_branch%1_channel_b_id").arg(i+1)] = b.channelBCombo->currentData().toInt();
         data[QString("lv_branch%1_channel_c_id").arg(i+1)] = b.channelCCombo->currentData().toInt();
+        data[QString("lv_branch%1_primary_current").arg(i+1)] = b.primaryCurrentSpin->value();
+        data[QString("lv_branch%1_secondary_current").arg(i+1)] = b.secondaryCurrentSpin->value();
     }
     for (int i = m_lvBranches.size(); i < 3; ++i) {
         data[QString("lv_branch%1_direction").arg(i+1)] = 0;
         data[QString("lv_branch%1_channel_a_id").arg(i+1)] = -1;
         data[QString("lv_branch%1_channel_b_id").arg(i+1)] = -1;
         data[QString("lv_branch%1_channel_c_id").arg(i+1)] = -1;
+        data[QString("lv_branch%1_primary_current").arg(i+1)] = 1000;
+        data[QString("lv_branch%1_secondary_current").arg(i+1)] = 5;
     }
 
     return data;
@@ -978,6 +1042,8 @@ void TransformerConfigDialog::setData(const QVariantMap &data)
             setComboById(b.channelACombo, data[QString("hv_branch%1_channel_a_id").arg(i+1)].toInt());
             setComboById(b.channelBCombo, data[QString("hv_branch%1_channel_b_id").arg(i+1)].toInt());
             setComboById(b.channelCCombo, data[QString("hv_branch%1_channel_c_id").arg(i+1)].toInt());
+            b.primaryCurrentSpin->setValue(data[QString("hv_branch%1_primary_current").arg(i+1)].toDouble());
+            b.secondaryCurrentSpin->setValue(data[QString("hv_branch%1_secondary_current").arg(i+1)].toDouble());
         }
     });
 
@@ -1003,6 +1069,8 @@ void TransformerConfigDialog::setData(const QVariantMap &data)
             setComboById(b.channelACombo, data[QString("mv_branch%1_channel_a_id").arg(i+1)].toInt());
             setComboById(b.channelBCombo, data[QString("mv_branch%1_channel_b_id").arg(i+1)].toInt());
             setComboById(b.channelCCombo, data[QString("mv_branch%1_channel_c_id").arg(i+1)].toInt());
+            b.primaryCurrentSpin->setValue(data[QString("mv_branch%1_primary_current").arg(i+1)].toDouble());
+            b.secondaryCurrentSpin->setValue(data[QString("mv_branch%1_secondary_current").arg(i+1)].toDouble());
         }
     });
 
@@ -1028,6 +1096,8 @@ void TransformerConfigDialog::setData(const QVariantMap &data)
             setComboById(b.channelACombo, data[QString("lv_branch%1_channel_a_id").arg(i+1)].toInt());
             setComboById(b.channelBCombo, data[QString("lv_branch%1_channel_b_id").arg(i+1)].toInt());
             setComboById(b.channelCCombo, data[QString("lv_branch%1_channel_c_id").arg(i+1)].toInt());
+            b.primaryCurrentSpin->setValue(data[QString("lv_branch%1_primary_current").arg(i+1)].toDouble());
+            b.secondaryCurrentSpin->setValue(data[QString("lv_branch%1_secondary_current").arg(i+1)].toDouble());
         }
     });
 }

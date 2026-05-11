@@ -65,6 +65,8 @@ private:
         QComboBox *channelACombo;
         QComboBox *channelBCombo;
         QComboBox *channelCCombo;
+        QDoubleSpinBox *primaryCurrentSpin;
+        QDoubleSpinBox *secondaryCurrentSpin;
     };
     QList<BranchControls> m_hvBranches;
     QList<QWidget*> m_hvBranchGroups;
