@@ -81,6 +81,8 @@ private:
     QList<QComboBox*> m_neutralBranchACombos;
     QList<QComboBox*> m_neutralBranchBCombos;
     QList<QComboBox*> m_neutralBranchCCombos;
+    QList<QDoubleSpinBox*> m_neutralBranchPrimaryCurrentSpins;
+    QList<QDoubleSpinBox*> m_neutralBranchSecondaryCurrentSpins;
 
     // 电抗参数组
     QDoubleSpinBox *m_xdSpin;

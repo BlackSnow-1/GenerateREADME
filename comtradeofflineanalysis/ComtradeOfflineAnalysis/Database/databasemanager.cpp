@@ -141,6 +141,7 @@ bool DatabaseManager::initialize(const QString& dbPath)
         createLineConfigTable() &&
         createLineCurrentGroupTable() &&
         createGeneratorConfigTable() &&
+        migrateGeneratorConfigBranchCurrents() &&
         createGeneratorProtectionTable() &&
         createExciterConfigTable() &&
         createExciterProtectionTable() &&
@@ -2921,6 +2922,13 @@ bool DatabaseManager::createGeneratorConfigTable()
             branch3_a_channel_id INTEGER,
             branch3_b_channel_id INTEGER,
             branch3_c_channel_id INTEGER,
+            -- 中性点分支一次/二次额定电流
+            branch1_primary_current REAL,
+            branch1_secondary_current REAL,
+            branch2_primary_current REAL,
+            branch2_secondary_current REAL,
+            branch3_primary_current REAL,
+            branch3_secondary_current REAL,
             -- 电抗参数
             xd REAL,
             xq REAL,
@@ -2953,6 +2961,32 @@ bool DatabaseManager::createGeneratorConfigTable()
         )
     )";
     return query.exec(sql);
+}
+
+bool DatabaseManager::migrateGeneratorConfigBranchCurrents()
+{
+    QStringList newColumns = {
+        "branch1_primary_current", "branch1_secondary_current",
+        "branch2_primary_current", "branch2_secondary_current",
+        "branch3_primary_current", "branch3_secondary_current"
+    };
+    QSqlQuery pragma(m_database);
+    QStringList existingColumns;
+    if (pragma.exec("PRAGMA table_info(GeneratorConfigTable)")) {
+        while (pragma.next()) {
+            existingColumns.append(pragma.value(1).toString());
+        }
+    }
+    QSqlQuery alter(m_database);
+    for (const QString &col : newColumns) {
+        if (!existingColumns.contains(col)) {
+            QString sql = QString("ALTER TABLE GeneratorConfigTable ADD COLUMN %1 REAL").arg(col);
+            if (!alter.exec(sql)) {
+                qDebug() << "Failed to add column" << col << ":" << alter.lastError().text();
+            }
+        }
+    }
+    return true;
 }
 bool DatabaseManager::saveGeneratorConfig(const QVariantMap& config)
 {
@@ -3001,6 +3035,12 @@ bool DatabaseManager::saveGeneratorConfig(const QVariantMap& config)
                 branch3_a_channel_id = :branch3_a_channel_id,
                 branch3_b_channel_id = :branch3_b_channel_id,
                 branch3_c_channel_id = :branch3_c_channel_id,
+                branch1_primary_current = :branch1_primary_current,
+                branch1_secondary_current = :branch1_secondary_current,
+                branch2_primary_current = :branch2_primary_current,
+                branch2_secondary_current = :branch2_secondary_current,
+                branch3_primary_current = :branch3_primary_current,
+                branch3_secondary_current = :branch3_secondary_current,
                 xd = :xd,
                 xq = :xq,
                 xs = :xs,
@@ -3027,7 +3067,11 @@ bool DatabaseManager::saveGeneratorConfig(const QVariantMap& config)
                 branch1_b_channel_id, branch1_c_channel_id, branch2_direction,
                 branch2_a_channel_id, branch2_b_channel_id, branch2_c_channel_id,
                 branch3_direction, branch3_a_channel_id, branch3_b_channel_id,
-                branch3_c_channel_id, xd, xq, xs, xd_prime
+                branch3_c_channel_id,
+                branch1_primary_current, branch1_secondary_current,
+                branch2_primary_current, branch2_secondary_current,
+                branch3_primary_current, branch3_secondary_current,
+                xd, xq, xs, xd_prime
             ) VALUES (
                 :component_id, :name, :category, :primary_voltage, :rated_capacity,
                 :power_factor, :excitation_voltage, :rotor_current, :rotor_shunt_secondary,
@@ -3044,7 +3088,11 @@ bool DatabaseManager::saveGeneratorConfig(const QVariantMap& config)
                 :branch1_b_channel_id, :branch1_c_channel_id, :branch2_direction,
                 :branch2_a_channel_id, :branch2_b_channel_id, :branch2_c_channel_id,
                 :branch3_direction, :branch3_a_channel_id, :branch3_b_channel_id,
-                :branch3_c_channel_id, :xd, :xq, :xs, :xd_prime
+                :branch3_c_channel_id,
+                :branch1_primary_current, :branch1_secondary_current,
+                :branch2_primary_current, :branch2_secondary_current,
+                :branch3_primary_current, :branch3_secondary_current,
+                :xd, :xq, :xs, :xd_prime
             )
         )");
         query.bindValue(":component_id", config["component_id"]);
@@ -3091,6 +3139,8 @@ bool DatabaseManager::saveGeneratorConfig(const QVariantMap& config)
         bindChannel(QString(":branch%1_a_channel_id").arg(i), config[QString("branch%1_a_channel_id").arg(i)]);
         bindChannel(QString(":branch%1_b_channel_id").arg(i), config[QString("branch%1_b_channel_id").arg(i)]);
         bindChannel(QString(":branch%1_c_channel_id").arg(i), config[QString("branch%1_c_channel_id").arg(i)]);
+        query.bindValue(QString(":branch%1_primary_current").arg(i), config[QString("branch%1_primary_current").arg(i)]);
+        query.bindValue(QString(":branch%1_secondary_current").arg(i), config[QString("branch%1_secondary_current").arg(i)]);
     }
 
     query.bindValue(":xd", config["xd"]);
@@ -3159,6 +3209,8 @@ QVariantMap DatabaseManager::loadGeneratorConfig(int componentId)
             config[QString("branch%1_a_channel_id").arg(i)] = query.value(QString("branch%1_a_channel_id").arg(i));
             config[QString("branch%1_b_channel_id").arg(i)] = query.value(QString("branch%1_b_channel_id").arg(i));
             config[QString("branch%1_c_channel_id").arg(i)] = query.value(QString("branch%1_c_channel_id").arg(i));
+            config[QString("branch%1_primary_current").arg(i)] = query.value(QString("branch%1_primary_current").arg(i));
+            config[QString("branch%1_secondary_current").arg(i)] = query.value(QString("branch%1_secondary_current").arg(i));
         }
         config["xd"] = query.value("xd");
         config["xq"] = query.value("xq");
@@ -3361,6 +3413,13 @@ bool DatabaseManager::syncGeneratorJudgmentConfigs(const QString &stationName, c
             g.branch3_a_channel_id,
             g.branch3_b_channel_id,
             g.branch3_c_channel_id,
+            -- 中性点分支一次/二次额定电流
+            g.branch1_primary_current,
+            g.branch1_secondary_current,
+            g.branch2_primary_current,
+            g.branch2_secondary_current,
+            g.branch3_primary_current,
+            g.branch3_secondary_current,
             -- 电抗参数
             g.xd,
             g.xq,
@@ -3480,6 +3539,8 @@ bool DatabaseManager::syncGeneratorJudgmentConfigs(const QString &stationName, c
             addIfValid(branch, "phase_A", QString("branch%1_a_channel_id").arg(i));
             addIfValid(branch, "phase_B", QString("branch%1_b_channel_id").arg(i));
             addIfValid(branch, "phase_C", QString("branch%1_c_channel_id").arg(i));
+            branch["primary_current"] = row.value(QString("branch%1_primary_current").arg(i)).toDouble();
+            branch["secondary_current"] = row.value(QString("branch%1_secondary_current").arg(i)).toDouble();
             neutralBranch[QString("branch%1").arg(i)] = branch;
         }
         root["neutral_branch"] = neutralBranch;

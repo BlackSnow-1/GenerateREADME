@@ -404,31 +404,54 @@ void GeneratorConfigDialog::setupUI()
         layout->setSpacing(10);
         layout->setContentsMargins(12, 15, 12, 10);
 
-        layout->addWidget(new QLabel("方向:"), 0, 0);
+        // 第1行：一次额定电流 + 二次额定电流
+        layout->addWidget(new QLabel("一次额定电流(A):"), 0, 0);
+        QDoubleSpinBox *primarySpin = new QDoubleSpinBox(this);
+        primarySpin->setRange(0, 100000);
+        primarySpin->setValue(10000.0);
+        primarySpin->setSuffix(" A");
+        primarySpin->setMinimumHeight(28);
+        primarySpin->setMinimumWidth(90);
+        layout->addWidget(primarySpin, 0, 1);
+
+        layout->addWidget(new QLabel("二次额定电流(A):"), 0, 2);
+        QDoubleSpinBox *secondarySpin = new QDoubleSpinBox(this);
+        secondarySpin->setRange(0, 100);
+        secondarySpin->setValue(5.0);
+        secondarySpin->setSuffix(" A");
+        secondarySpin->setDecimals(3);
+        secondarySpin->setMinimumHeight(28);
+        secondarySpin->setMinimumWidth(90);
+        layout->addWidget(secondarySpin, 0, 3);
+
+        layout->setColumnStretch(4, 0);
+
+        // 第2行：方向 + A/B/C相通道
+        layout->addWidget(new QLabel("方向:"), 1, 0);
         QComboBox *dirCombo = new QComboBox(this);
         dirCombo->setMinimumHeight(28);
         dirCombo->setMinimumWidth(90);
         dirCombo->addItem("正向", 0);
         dirCombo->addItem("反向", 1);
-        layout->addWidget(dirCombo, 0, 1);
+        layout->addWidget(dirCombo, 1, 1);
 
-        layout->addWidget(new QLabel(QString("中性点第%1分支组电流A相通道:").arg(i+1)), 0, 2);
+        layout->addWidget(new QLabel(QString("A相:").arg(i+1)), 1, 2);
         QComboBox *aCombo = new QComboBox(this);
         aCombo->setMinimumHeight(28);
         aCombo->setMinimumWidth(comboMinWidth);
-        layout->addWidget(aCombo, 0, 3);
+        layout->addWidget(aCombo, 1, 3);
 
-        layout->addWidget(new QLabel(QString("中性点第%1分支组电流B相通道:").arg(i+1)), 0, 4);
+        layout->addWidget(new QLabel(QString("B相").arg(i+1)), 1, 4);
         QComboBox *bCombo = new QComboBox(this);
         bCombo->setMinimumHeight(28);
         bCombo->setMinimumWidth(comboMinWidth);
-        layout->addWidget(bCombo, 0, 5);
+        layout->addWidget(bCombo, 1, 5);
 
-        layout->addWidget(new QLabel(QString("中性点第%1分支组电流C相通道:").arg(i+1)), 0, 6);
+        layout->addWidget(new QLabel(QString("C相:").arg(i+1)), 1, 6);
         QComboBox *cCombo = new QComboBox(this);
         cCombo->setMinimumHeight(28);
         cCombo->setMinimumWidth(comboMinWidth);
-        layout->addWidget(cCombo, 0, 7);
+        layout->addWidget(cCombo, 1, 7);
 
         layout->setColumnStretch(2, 0);
         layout->setColumnStretch(3, 0);
@@ -445,6 +468,8 @@ void GeneratorConfigDialog::setupUI()
         m_neutralBranchACombos.append(aCombo);
         m_neutralBranchBCombos.append(bCombo);
         m_neutralBranchCCombos.append(cCombo);
+        m_neutralBranchPrimaryCurrentSpins.append(primarySpin);
+        m_neutralBranchSecondaryCurrentSpins.append(secondarySpin);
     }
     mainLayout->addWidget(neutralGroup);
 
@@ -620,12 +645,16 @@ QVariantMap GeneratorConfigDialog::getData() const
     if (m_neutralBranchDirectionCombos.size() >= 3 &&
         m_neutralBranchACombos.size() >= 3 &&
         m_neutralBranchBCombos.size() >= 3 &&
-        m_neutralBranchCCombos.size() >= 3) {
+        m_neutralBranchCCombos.size() >= 3 &&
+        m_neutralBranchPrimaryCurrentSpins.size() >= 3 &&
+        m_neutralBranchSecondaryCurrentSpins.size() >= 3) {
         for (int i = 0; i < 3; ++i) {
             data[QString("branch%1_direction").arg(i+1)] = m_neutralBranchDirectionCombos[i]->currentData().toInt();
             data[QString("branch%1_a_channel_id").arg(i+1)] = getSelectedId(m_neutralBranchACombos[i]);
             data[QString("branch%1_b_channel_id").arg(i+1)] = getSelectedId(m_neutralBranchBCombos[i]);
             data[QString("branch%1_c_channel_id").arg(i+1)] = getSelectedId(m_neutralBranchCCombos[i]);
+            data[QString("branch%1_primary_current").arg(i+1)] = m_neutralBranchPrimaryCurrentSpins[i]->value();
+            data[QString("branch%1_secondary_current").arg(i+1)] = m_neutralBranchSecondaryCurrentSpins[i]->value();
         }
     } else {
         qWarning() << "GeneratorConfigDialog::getData: branch combos not properly initialized";
@@ -706,6 +735,10 @@ void GeneratorConfigDialog::setData(const QVariantMap &data)
         setComboById(m_neutralBranchACombos[i], data.value(QString("branch%1_a_channel_id").arg(i+1)).toInt());
         setComboById(m_neutralBranchBCombos[i], data.value(QString("branch%1_b_channel_id").arg(i+1)).toInt());
         setComboById(m_neutralBranchCCombos[i], data.value(QString("branch%1_c_channel_id").arg(i+1)).toInt());
+        if (i < m_neutralBranchPrimaryCurrentSpins.size())
+            m_neutralBranchPrimaryCurrentSpins[i]->setValue(data.value(QString("branch%1_primary_current").arg(i+1)).toDouble());
+        if (i < m_neutralBranchSecondaryCurrentSpins.size())
+            m_neutralBranchSecondaryCurrentSpins[i]->setValue(data.value(QString("branch%1_secondary_current").arg(i+1)).toDouble());
     }
 
     m_xdSpin->setValue(data.value("xd").toDouble());

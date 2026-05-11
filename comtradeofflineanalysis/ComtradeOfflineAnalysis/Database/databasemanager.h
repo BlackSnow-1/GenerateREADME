@@ -252,6 +252,7 @@ public:
 
     // 发电机配置相关
     bool createGeneratorConfigTable();
+    bool migrateGeneratorConfigBranchCurrents();
     bool createGeneratorProtectionTable();
     bool saveGeneratorConfig(const QVariantMap& config);
     QVariantMap loadGeneratorConfig(int componentId);
