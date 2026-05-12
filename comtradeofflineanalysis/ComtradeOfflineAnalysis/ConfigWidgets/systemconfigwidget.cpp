@@ -9,6 +9,7 @@
 #include <QUuid>
 #include <QApplication>
 #include <QDir>
+
 SystemConfigWidget::SystemConfigWidget(QWidget *parent)
     : QWidget(parent)
 {
@@ -35,6 +36,7 @@ void SystemConfigWidget::setupUI()
     m_configNameEdit = new QLineEdit(this);
     m_configNameEdit->setPlaceholderText("请输入配置名称");
     m_configNameEdit->setText("默认配置");
+    m_configNameEdit->setAttribute(Qt::WA_InputMethodEnabled, true);
     basicLayout->addRow("配置名称:", m_configNameEdit);
 
     // 采样频率组

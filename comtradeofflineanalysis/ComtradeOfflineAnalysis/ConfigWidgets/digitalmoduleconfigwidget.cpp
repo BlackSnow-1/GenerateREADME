@@ -272,22 +272,24 @@ void DigitalModuleConfigWidget::showEditDialog(const DigitalModuleChannelConfig&
     QDialog dialog(this);
     dialog.setWindowTitle(config.id <= 0 ? "添加开关量通道配置" : "编辑开关量通道配置");
     dialog.setMinimumWidth(400);
-    dialog.setAttribute(Qt::WA_InputMethodEnabled, true);
 
     QFormLayout *formLayout = new QFormLayout(&dialog);
 
     QSpinBox *deviceChannelSpin = new QSpinBox(&dialog);
     deviceChannelSpin->setRange(0, 9999);
     deviceChannelSpin->setValue(config.deviceChannelNumber);
+    deviceChannelSpin->setAttribute(Qt::WA_InputMethodEnabled, false);
     formLayout->addRow("设备内通道号:", deviceChannelSpin);
 
     QLineEdit *channelNameEdit = new QLineEdit(&dialog);
     channelNameEdit->setText(config.channelName);
     channelNameEdit->setPlaceholderText("例如: 1#线路断路器状态");
+    channelNameEdit->setAttribute(Qt::WA_InputMethodEnabled, true);
     formLayout->addRow("通道名称:", channelNameEdit);
 
     QComboBox *phaseComboBox = new QComboBox(&dialog);
     phaseComboBox->addItems({"", "A", "B", "C", "N"});
+    phaseComboBox->setAttribute(Qt::WA_InputMethodEnabled, false);
     if (!config.phase.isEmpty()) {
         phaseComboBox->setCurrentText(config.phase);
     }
@@ -296,12 +298,16 @@ void DigitalModuleConfigWidget::showEditDialog(const DigitalModuleChannelConfig&
     QLineEdit *topicNameEdit = new QLineEdit(&dialog);
     topicNameEdit->setText(config.kafkaTopicName);
     topicNameEdit->setPlaceholderText("例如: Ssu001");
+    topicNameEdit->setAttribute(Qt::WA_InputMethodEnabled, true);
     formLayout->addRow("Kafka Topic名称:", topicNameEdit);
 
     QSpinBox *channelNumberSpin = new QSpinBox(&dialog);
     channelNumberSpin->setRange(1, 999);
     channelNumberSpin->setValue(config.kafkaChannelNumber > 0 ? config.kafkaChannelNumber : 1);
+    channelNumberSpin->setAttribute(Qt::WA_InputMethodEnabled, false);
     formLayout->addRow("Kafka通道号:", channelNumberSpin);
+
+    dialog.setAttribute(Qt::WA_InputMethodEnabled, true);
 
     QDialogButtonBox *buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
     connect(buttonBox, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);

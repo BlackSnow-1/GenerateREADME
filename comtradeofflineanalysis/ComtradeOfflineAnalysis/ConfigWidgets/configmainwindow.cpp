@@ -41,11 +41,13 @@ void NetworkConfigWidget::setupUI()
     m_configNameEdit = new QLineEdit(kafkaServerTab);
     m_configNameEdit->setPlaceholderText("请输入配置名称");
     m_configNameEdit->setText("默认Kafka配置");
+    m_configNameEdit->setAttribute(Qt::WA_InputMethodEnabled, true);
     kafkaLayout->addRow("配置名称:", m_configNameEdit);
 
     m_urlEdit = new QLineEdit(kafkaServerTab);
     m_urlEdit->setPlaceholderText("例如: 192.168.1.1:9094");
     m_urlEdit->setText("192.168.1.1:9094");
+    m_urlEdit->setAttribute(Qt::WA_InputMethodEnabled, true);
     kafkaLayout->addRow("Kafka服务器地址:", m_urlEdit);
 
     // 添加格式说明

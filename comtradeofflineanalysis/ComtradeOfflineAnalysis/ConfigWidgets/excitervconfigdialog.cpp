@@ -76,6 +76,7 @@ void ExciterConfigDialog::setupUI()
     m_nameEdit = new QLineEdit(this);
     m_nameEdit->setMinimumHeight(28);
     m_nameEdit->setMinimumWidth(250);
+    m_nameEdit->setAttribute(Qt::WA_InputMethodEnabled, true);
     basicLayout->addWidget(m_nameEdit, 0, 1);
 
     basicLayout->addWidget(new QLabel("类别:"), 0, 2);

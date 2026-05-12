@@ -71,6 +71,7 @@ void LineConfigDialog::setupUI()
     basicLayout->addWidget(new QLabel("线路名称:"), 0, 0);
     m_lineNameEdit = new QLineEdit(this);
     m_lineNameEdit->setMinimumHeight(28);
+    m_lineNameEdit->setAttribute(Qt::WA_InputMethodEnabled, true);
     basicLayout->addWidget(m_lineNameEdit, 0, 1);
 
     basicLayout->addWidget(new QLabel("相关母线:"), 1, 0);

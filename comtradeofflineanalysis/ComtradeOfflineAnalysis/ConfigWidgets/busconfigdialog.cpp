@@ -71,6 +71,7 @@ void BusConfigDialog::setupUI()
     basicLayout->addWidget(new QLabel("母线名称:"), 0, 0);
     m_busNameEdit = new QLineEdit(this);
     m_busNameEdit->setMinimumHeight(28);
+    m_busNameEdit->setAttribute(Qt::WA_InputMethodEnabled, true);
     basicLayout->addWidget(m_busNameEdit, 0, 1);
     mainLayout->addWidget(basicGroup);
 

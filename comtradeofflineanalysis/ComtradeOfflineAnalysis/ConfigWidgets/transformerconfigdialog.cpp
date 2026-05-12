@@ -70,6 +70,7 @@ void TransformerConfigDialog::setupUI()
     basicLayout->addWidget(new QLabel("名称:"), 0, 0);
     m_nameEdit = new QLineEdit;
     m_nameEdit->setMinimumHeight(28);
+    m_nameEdit->setAttribute(Qt::WA_InputMethodEnabled, true);
     basicLayout->addWidget(m_nameEdit, 0, 1);
     basicLayout->addWidget(new QLabel("类别:"), 0, 2);
     m_typeCombo = new QComboBox;

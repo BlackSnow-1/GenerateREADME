@@ -285,22 +285,24 @@ void CurrentModuleConfigWidget::showEditDialog(const CurrentModuleChannelConfig&
     QDialog dialog(this);
     dialog.setWindowTitle(config.id <= 0 ? "添加电流通道配置" : "编辑电流通道配置");
     dialog.setMinimumWidth(400);
-    dialog.setAttribute(Qt::WA_InputMethodEnabled, true);
 
     QFormLayout *formLayout = new QFormLayout(&dialog);
 
     QSpinBox *deviceChannelSpin = new QSpinBox(&dialog);
     deviceChannelSpin->setRange(0, 9999);
     deviceChannelSpin->setValue(config.deviceChannelNumber);
+    deviceChannelSpin->setAttribute(Qt::WA_InputMethodEnabled, false);
     formLayout->addRow("设备内通道号:", deviceChannelSpin);
 
     QLineEdit *channelNameEdit = new QLineEdit(&dialog);
     channelNameEdit->setText(config.channelName);
     channelNameEdit->setPlaceholderText("例如: 1#线路A相电流");
+    channelNameEdit->setAttribute(Qt::WA_InputMethodEnabled, true);
     formLayout->addRow("通道名称:", channelNameEdit);
 
     QComboBox *phaseComboBox = new QComboBox(&dialog);
     phaseComboBox->addItems({"A", "B", "C", "N"});
+    phaseComboBox->setAttribute(Qt::WA_InputMethodEnabled, false);
     if (!config.phase.isEmpty()) {
         phaseComboBox->setCurrentText(config.phase);
     }
@@ -309,11 +311,13 @@ void CurrentModuleConfigWidget::showEditDialog(const CurrentModuleChannelConfig&
     QLineEdit *topicNameEdit = new QLineEdit(&dialog);
     topicNameEdit->setText(config.kafkaTopicName);
     topicNameEdit->setPlaceholderText("例如: Ssu001");
+    topicNameEdit->setAttribute(Qt::WA_InputMethodEnabled, true);
     formLayout->addRow("Kafka Topic名称:", topicNameEdit);
 
     QSpinBox *channelNumberSpin = new QSpinBox(&dialog);
     channelNumberSpin->setRange(1, 999);
     channelNumberSpin->setValue(config.kafkaChannelNumber > 0 ? config.kafkaChannelNumber : 1);
+    channelNumberSpin->setAttribute(Qt::WA_InputMethodEnabled, false);
     formLayout->addRow("Kafka通道号:", channelNumberSpin);
 
     QDoubleSpinBox *primaryCoefficientSpin = new QDoubleSpinBox(&dialog);
@@ -321,6 +325,7 @@ void CurrentModuleConfigWidget::showEditDialog(const CurrentModuleChannelConfig&
     primaryCoefficientSpin->setDecimals(7);
     primaryCoefficientSpin->setSingleStep(0.0000001);
     primaryCoefficientSpin->setValue(config.primaryConversionCoefficient > 0 ? config.primaryConversionCoefficient : 1.0);
+    primaryCoefficientSpin->setAttribute(Qt::WA_InputMethodEnabled, false);
     formLayout->addRow("一次值转换系数:", primaryCoefficientSpin);
 
     QDoubleSpinBox *coefficientSpin = new QDoubleSpinBox(&dialog);
@@ -328,6 +333,7 @@ void CurrentModuleConfigWidget::showEditDialog(const CurrentModuleChannelConfig&
     coefficientSpin->setDecimals(7);
     coefficientSpin->setSingleStep(0.0000001);
     coefficientSpin->setValue(config.conversionCoefficient > 0 ? config.conversionCoefficient : 0.0007782);
+    coefficientSpin->setAttribute(Qt::WA_InputMethodEnabled, false);
     formLayout->addRow("二次值转换系数:", coefficientSpin);
 
     QDoubleSpinBox *scaleFactorSpin = new QDoubleSpinBox(&dialog);
@@ -335,7 +341,10 @@ void CurrentModuleConfigWidget::showEditDialog(const CurrentModuleChannelConfig&
     scaleFactorSpin->setDecimals(7);
     scaleFactorSpin->setSingleStep(0.0000001);
     scaleFactorSpin->setValue(config.scaleFactor > 0 ? config.scaleFactor : 1.0);
+    scaleFactorSpin->setAttribute(Qt::WA_InputMethodEnabled, false);
     formLayout->addRow("标度因子:", scaleFactorSpin);
+
+    dialog.setAttribute(Qt::WA_InputMethodEnabled, true);
 
     QDialogButtonBox *buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
     connect(buttonBox, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
