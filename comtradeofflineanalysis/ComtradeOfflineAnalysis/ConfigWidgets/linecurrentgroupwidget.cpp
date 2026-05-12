@@ -71,8 +71,19 @@ void LineCurrentGroupWidget::refreshData()
     headers << "零序电流突变(%)" << "投入";
     m_tableWidget->setHorizontalHeaderLabels(headers);
 
-    m_tableWidget->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
-    m_tableWidget->horizontalHeader()->setStretchLastSection(true);
+    // 表头样式 - 文字加粗
+    m_tableWidget->horizontalHeader()->setStyleSheet(
+        "QHeaderView::section { font-weight: bold; padding: 4px; }"
+    );
+    m_tableWidget->horizontalHeader()->setStretchLastSection(false);
+    // 列宽：名称240，判据值95，投入85
+    m_tableWidget->setColumnWidth(0, 240);  // 线路名称
+    m_tableWidget->setColumnWidth(1, 100);  // 负序高越限(%)
+    m_tableWidget->setColumnWidth(2, 85);    // 投入
+    m_tableWidget->setColumnWidth(3, 110);  // 零序电流越限(%)
+    m_tableWidget->setColumnWidth(4, 85);    // 投入
+    m_tableWidget->setColumnWidth(5, 110);  // 零序电流突变(%)
+    m_tableWidget->setColumnWidth(6, 85);    // 投入
 
     m_tableWidget->setRowCount(lines.size());
 

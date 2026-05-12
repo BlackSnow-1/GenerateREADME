@@ -75,8 +75,26 @@ void ExciterProtectionWidget::refreshData()
     headers << "频率高越限(Hz)" << "频率低越限(Hz)" << "投入";
     m_tableWidget->setHorizontalHeaderLabels(headers);
 
-    m_tableWidget->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
-    m_tableWidget->horizontalHeader()->setStretchLastSection(true);
+    // 表头样式 - 文字加粗
+    m_tableWidget->horizontalHeader()->setStyleSheet(
+        "QHeaderView::section { font-weight: bold; padding: 4px; }"
+    );
+    m_tableWidget->horizontalHeader()->setStretchLastSection(false);
+    // 列宽：名称240，判据值95，投入85
+    m_tableWidget->setColumnWidth(0, 240);   // 励磁机名称
+    m_tableWidget->setColumnWidth(1, 95);    // 过流保护(%)
+    m_tableWidget->setColumnWidth(2, 85);     // 投入
+    m_tableWidget->setColumnWidth(3, 95);    // 过压保护(%)
+    m_tableWidget->setColumnWidth(4, 85);     // 投入
+    m_tableWidget->setColumnWidth(5, 95);    // 欠压保护(%)
+    m_tableWidget->setColumnWidth(6, 85);     // 投入
+    m_tableWidget->setColumnWidth(7, 100);   // 过励磁保护(%)
+    m_tableWidget->setColumnWidth(8, 85);     // 投入
+    m_tableWidget->setColumnWidth(9, 95);    // 失磁保护(%)
+    m_tableWidget->setColumnWidth(10, 85);    // 投入
+    m_tableWidget->setColumnWidth(11, 110);  // 频率高越限(Hz)
+    m_tableWidget->setColumnWidth(12, 110);  // 频率低越限(Hz)
+    m_tableWidget->setColumnWidth(13, 85);   // 投入
 
     m_tableWidget->setRowCount(exciters.size());
 

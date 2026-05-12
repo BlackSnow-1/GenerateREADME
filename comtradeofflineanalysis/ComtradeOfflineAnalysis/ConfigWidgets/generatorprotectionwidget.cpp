@@ -86,8 +86,22 @@ void GeneratorProtectionWidget::refreshData()
             << "无功保护(%)" << "投入";
     m_tableWidget->setHorizontalHeaderLabels(headers);
 
-    m_tableWidget->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
-    m_tableWidget->horizontalHeader()->setStretchLastSection(true);
+    // 表头样式 - 文字加粗
+    m_tableWidget->horizontalHeader()->setStyleSheet(
+        "QHeaderView::section { font-weight: bold; padding: 4px; }"
+    );
+    m_tableWidget->horizontalHeader()->setStretchLastSection(false);
+    // 列宽：名称240，判据值95，投入85
+    m_tableWidget->setColumnWidth(0, 240);  // 发电机名称
+    m_tableWidget->setColumnWidth(1, 95);   // 横向差流保护(%)
+    m_tableWidget->setColumnWidth(2, 85);   // 投入
+    m_tableWidget->setColumnWidth(3, 95);   // 逆功率保护(%)
+    m_tableWidget->setColumnWidth(4, 85);   // 投入
+    m_tableWidget->setColumnWidth(5, 100);  // 频率高越限(Hz)
+    m_tableWidget->setColumnWidth(6, 100);  // 频率低越限(Hz)
+    m_tableWidget->setColumnWidth(7, 90);   // 频率保护投入
+    m_tableWidget->setColumnWidth(8, 95);   // 无功保护(%)
+    m_tableWidget->setColumnWidth(9, 85);   // 投入
 
     m_tableWidget->setRowCount(generators.size());
 

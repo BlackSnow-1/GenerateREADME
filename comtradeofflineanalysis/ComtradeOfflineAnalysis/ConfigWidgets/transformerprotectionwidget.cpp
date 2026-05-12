@@ -70,8 +70,21 @@ void TransformerProtectionWidget::refreshData()
     headers << "过励磁保护(%)" << "投入";
     m_tableWidget->setHorizontalHeaderLabels(headers);
 
-    m_tableWidget->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
-    m_tableWidget->horizontalHeader()->setStretchLastSection(true);
+    // 表头样式 - 文字加粗
+    m_tableWidget->horizontalHeader()->setStyleSheet(
+        "QHeaderView::section { font-weight: bold; padding: 4px; }"
+    );
+    m_tableWidget->horizontalHeader()->setStretchLastSection(false);
+    // 列宽：名称240，判据值95，投入85
+    m_tableWidget->setColumnWidth(0, 240);  // 变压器名称
+    m_tableWidget->setColumnWidth(1, 105);  // 纵向差流保护(%)
+    m_tableWidget->setColumnWidth(2, 85);   // 投入
+    m_tableWidget->setColumnWidth(3, 95);   // 分侧保护(%)
+    m_tableWidget->setColumnWidth(4, 85);   // 投入
+    m_tableWidget->setColumnWidth(5, 105);  // 零序差流保护(%)
+    m_tableWidget->setColumnWidth(6, 85);   // 投入
+    m_tableWidget->setColumnWidth(7, 95);   // 过励磁保护(%)
+    m_tableWidget->setColumnWidth(8, 85);   // 投入
 
     m_tableWidget->setRowCount(transformers.size());
 

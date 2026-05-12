@@ -80,9 +80,29 @@ void BusVoltageGroupWidget::refreshData()
     headers << "频率低越限(Hz)" << "投入";
     m_tableWidget->setHorizontalHeaderLabels(headers);
 
-    // 设置列宽
-    m_tableWidget->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
-    m_tableWidget->horizontalHeader()->setStretchLastSection(true);
+    // 表头样式 - 文字加粗
+    m_tableWidget->horizontalHeader()->setStyleSheet(
+        "QHeaderView::section { font-weight: bold; padding: 4px; }"
+    );
+    m_tableWidget->horizontalHeader()->setStretchLastSection(false);
+    // 列宽：名称240，判据值95，投入85
+    m_tableWidget->setColumnWidth(0, 240);  // 母线名称
+    m_tableWidget->setColumnWidth(1, 100);   // 正序高越限(%)
+    m_tableWidget->setColumnWidth(2, 85);    // 投入
+    m_tableWidget->setColumnWidth(3, 100);   // 正序低越限(%)
+    m_tableWidget->setColumnWidth(4, 85);    // 投入
+    m_tableWidget->setColumnWidth(5, 95);    // 负序越限(%)
+    m_tableWidget->setColumnWidth(6, 85);    // 投入
+    m_tableWidget->setColumnWidth(7, 100);   // 零序高越限(%)
+    m_tableWidget->setColumnWidth(8, 85);    // 投入
+    m_tableWidget->setColumnWidth(9, 100);   // 零序低越限(%)
+    m_tableWidget->setColumnWidth(10, 85);   // 投入
+    m_tableWidget->setColumnWidth(11, 100);  // 零序突变(%)
+    m_tableWidget->setColumnWidth(12, 85);   // 投入
+    m_tableWidget->setColumnWidth(13, 105);  // 频率高越限(Hz)
+    m_tableWidget->setColumnWidth(14, 85);   // 投入
+    m_tableWidget->setColumnWidth(15, 105);  // 频率低越限(Hz)
+    m_tableWidget->setColumnWidth(16, 85);   // 投入
 
     m_tableWidget->setRowCount(buses.size());
 
