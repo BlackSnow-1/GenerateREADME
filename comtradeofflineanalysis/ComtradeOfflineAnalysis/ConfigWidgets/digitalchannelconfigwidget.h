@@ -38,7 +38,6 @@ private slots:
     void onSaveClicked();
     void onSyncClicked();
     void onResetClicked();
-    void onRefreshClicked();
     void onCellChanged(QStandardItem *item);
 
 private:
@@ -54,7 +53,6 @@ private:
     QPushButton *m_saveButton = nullptr;
     QPushButton *m_syncButton = nullptr;
     QPushButton *m_resetButton = nullptr;
-    QPushButton *m_refreshButton = nullptr;
     ComboBoxDelegate *m_comboBoxDelegate = nullptr;
 
     QMap<int, DigitalChannelConfig> m_configCache;

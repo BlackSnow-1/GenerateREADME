@@ -29,8 +29,6 @@ private slots:
     void onAddTransformerThreeWinding();
     void onAddGenerator();
     void onAddExciter();
-
-    void onRefreshClicked();
     void onDeleteClicked();
     void onTableDoubleClicked(const QModelIndex &index);
 signals:
@@ -42,7 +40,6 @@ private:
 private:
     QTableView *m_tableView;
     QStandardItemModel *m_model;
-    QPushButton *m_refreshButton;
     QPushButton *m_deleteButton;
 };
 

@@ -93,20 +93,17 @@ void VoltageAnalogConfigWidget::setupUI()
 
     m_syncButton = new QPushButton("同步通道", this);
     m_syncButton->setToolTip("从Kafka电压模块配置同步通道列表");
-    m_refreshButton = new QPushButton("刷新", this);
     m_resetButton = new QPushButton("重置", this);
     m_saveButton = new QPushButton("保存", this);
 
     buttonLayout->addWidget(m_syncButton);
     buttonLayout->addStretch();
-    buttonLayout->addWidget(m_refreshButton);
     buttonLayout->addWidget(m_resetButton);
     buttonLayout->addWidget(m_saveButton);
 
     connect(m_saveButton, &QPushButton::clicked, this, &VoltageAnalogConfigWidget::onSaveClicked);
     connect(m_syncButton, &QPushButton::clicked, this, &VoltageAnalogConfigWidget::onSyncClicked);
     connect(m_resetButton, &QPushButton::clicked, this, &VoltageAnalogConfigWidget::onResetClicked);
-    connect(m_refreshButton, &QPushButton::clicked, this, &VoltageAnalogConfigWidget::onRefreshClicked);
     connect(m_model, &QStandardItemModel::itemChanged, this, &VoltageAnalogConfigWidget::onCellChanged);
 
     mainLayout->addWidget(m_tableView);
@@ -347,12 +344,6 @@ void VoltageAnalogConfigWidget::onResetClicked()
         }
         QMessageBox::information(this, "提示", "已重置所有值为默认值！");
     }
-}
-
-void VoltageAnalogConfigWidget::onRefreshClicked()
-{
-    loadConfigs();
-    QMessageBox::information(this, "提示", "数据已刷新！");
 }
 
 void VoltageAnalogConfigWidget::onCellChanged(QStandardItem *item)

@@ -17,6 +17,10 @@
 #include <QFile>
 #include <QCoreApplication>
 #include <QStringList>
+#include <QMenu>
+#include <QAction>
+#include <QPixmap>
+#include <QPainter>
 #include "../Database/databasemanager.h"
 
 class CurrentModuleConfigWidget : public QWidget
@@ -30,10 +34,10 @@ private slots:
     void onAddClicked();
     void onEditClicked();
     void onDeleteClicked();
-    void onRefreshClicked();
     void onExportClicked();
     void onImportClicked();
     void onTableDoubleClicked(const QModelIndex &index);
+    void onContextMenuRequested(const QPoint &pos);
 
 private:
     void setupUI();
@@ -52,7 +56,6 @@ private:
     QPushButton *m_addButton = nullptr;
     QPushButton *m_editButton = nullptr;
     QPushButton *m_deleteButton = nullptr;
-    QPushButton *m_refreshButton = nullptr;
     QPushButton *m_exportButton = nullptr;
     QPushButton *m_importButton = nullptr;
 };

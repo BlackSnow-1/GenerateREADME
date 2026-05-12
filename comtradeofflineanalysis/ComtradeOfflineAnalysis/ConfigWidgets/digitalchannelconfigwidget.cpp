@@ -115,20 +115,17 @@ void DigitalChannelConfigWidget::setupUI()
 
     m_syncButton = new QPushButton("同步通道", this);
     m_syncButton->setToolTip("从Kafka开关量模块配置同步通道列表");
-    m_refreshButton = new QPushButton("刷新", this);
     m_resetButton = new QPushButton("重置", this);
     m_saveButton = new QPushButton("保存", this);
 
     buttonLayout->addWidget(m_syncButton);
     buttonLayout->addStretch();
-    buttonLayout->addWidget(m_refreshButton);
     buttonLayout->addWidget(m_resetButton);
     buttonLayout->addWidget(m_saveButton);
 
     connect(m_saveButton, &QPushButton::clicked, this, &DigitalChannelConfigWidget::onSaveClicked);
     connect(m_syncButton, &QPushButton::clicked, this, &DigitalChannelConfigWidget::onSyncClicked);
     connect(m_resetButton, &QPushButton::clicked, this, &DigitalChannelConfigWidget::onResetClicked);
-    connect(m_refreshButton, &QPushButton::clicked, this, &DigitalChannelConfigWidget::onRefreshClicked);
     connect(m_model, &QStandardItemModel::itemChanged, this, &DigitalChannelConfigWidget::onCellChanged);
 
     mainLayout->addWidget(m_tableView);
@@ -277,12 +274,6 @@ void DigitalChannelConfigWidget::onResetClicked()
         }
         QMessageBox::information(this, "提示", "已重置所有值为默认值！");
     }
-}
-
-void DigitalChannelConfigWidget::onRefreshClicked()
-{
-    loadConfigs();
-    QMessageBox::information(this, "提示", "数据已刷新！");
 }
 
 void DigitalChannelConfigWidget::onCellChanged(QStandardItem *item)

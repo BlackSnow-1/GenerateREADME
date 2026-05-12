@@ -34,7 +34,7 @@ void CurrentModuleConfigWidget::setupUI()
     // 设置表头 - 增加"设备内通道号"列
     QStringList headers;
     headers << "全局ID" << "设备内通道号" << "通道名称" << "通道类型" << "相别"
-            << "Kafka Topic通道名称" << "Kafka Topic通道号" << "二次值转换系数";
+            << "Kafka Topic通道名称" << "Kafka Topic通道号" << "一次值转换系数" << "二次值转换系数" << "标度因子";
     m_model->setHorizontalHeaderLabels(headers);
 
     m_tableView->setModel(m_model);
@@ -57,17 +57,21 @@ void CurrentModuleConfigWidget::setupUI()
     m_tableView->horizontalHeader()->setSectionResizeMode(4, QHeaderView::Interactive);  // 相别 - 可拖动
     m_tableView->horizontalHeader()->setSectionResizeMode(5, QHeaderView::Interactive);  // Kafka Topic名称 - 可拖动
     m_tableView->horizontalHeader()->setSectionResizeMode(6, QHeaderView::Interactive);  // Kafka Topic通道号 - 可拖动
-    m_tableView->horizontalHeader()->setSectionResizeMode(7, QHeaderView::Interactive);  // 转换系数 - 可拖动
+    m_tableView->horizontalHeader()->setSectionResizeMode(7, QHeaderView::Interactive);  // 一次值转换系数 - 可拖动
+    m_tableView->horizontalHeader()->setSectionResizeMode(8, QHeaderView::Interactive);  // 二次值转换系数 - 可拖动
+    m_tableView->horizontalHeader()->setSectionResizeMode(9, QHeaderView::Interactive);  // 标度因子 - 可拖动
 
     // 设置列宽 - 保证所有列的文字都能完整显示
     m_tableView->setColumnWidth(0, 70);   // 全局ID
     m_tableView->setColumnWidth(1, 110);   // 设备内通道号
-    m_tableView->setColumnWidth(2, 240);   // 通道名称
+    m_tableView->setColumnWidth(2, 200);   // 通道名称
     m_tableView->setColumnWidth(3, 80);    // 通道类型
     m_tableView->setColumnWidth(4, 50);    // 相别
-    m_tableView->setColumnWidth(5, 150);   // Kafka Topic通道名称
+    m_tableView->setColumnWidth(5, 130);   // Kafka Topic通道名称
     m_tableView->setColumnWidth(6, 130);   // Kafka Topic通道号
-    m_tableView->setColumnWidth(7, 120);   // 二次值转换系数
+    m_tableView->setColumnWidth(7, 120);   // 一次值转换系数
+    m_tableView->setColumnWidth(8, 120);   // 二次值转换系数
+    m_tableView->setColumnWidth(9, 100);    // 标度因子
 
     // 按钮组
     QWidget *buttonWidget = new QWidget(this);
@@ -77,7 +81,6 @@ void CurrentModuleConfigWidget::setupUI()
     m_addButton = new QPushButton("添加", this);
     m_editButton = new QPushButton("编辑", this);
     m_deleteButton = new QPushButton("删除", this);
-    m_refreshButton = new QPushButton("刷新", this);
     m_exportButton = new QPushButton("导出", this);
     m_importButton = new QPushButton("导入", this);
 
@@ -85,7 +88,6 @@ void CurrentModuleConfigWidget::setupUI()
     buttonLayout->addWidget(m_addButton);
     buttonLayout->addWidget(m_editButton);
     buttonLayout->addWidget(m_deleteButton);
-    buttonLayout->addWidget(m_refreshButton);
     buttonLayout->addWidget(m_exportButton);
     buttonLayout->addWidget(m_importButton);
 
@@ -93,10 +95,11 @@ void CurrentModuleConfigWidget::setupUI()
     connect(m_addButton, &QPushButton::clicked, this, &CurrentModuleConfigWidget::onAddClicked);
     connect(m_editButton, &QPushButton::clicked, this, &CurrentModuleConfigWidget::onEditClicked);
     connect(m_deleteButton, &QPushButton::clicked, this, &CurrentModuleConfigWidget::onDeleteClicked);
-    connect(m_refreshButton, &QPushButton::clicked, this, &CurrentModuleConfigWidget::onRefreshClicked);
     connect(m_exportButton, &QPushButton::clicked, this, &CurrentModuleConfigWidget::onExportClicked);
     connect(m_importButton, &QPushButton::clicked, this, &CurrentModuleConfigWidget::onImportClicked);
     connect(m_tableView, &QTableView::doubleClicked, this, &CurrentModuleConfigWidget::onTableDoubleClicked);
+    connect(m_tableView, &QTableView::customContextMenuRequested, this, &CurrentModuleConfigWidget::onContextMenuRequested);
+    m_tableView->setContextMenuPolicy(Qt::CustomContextMenu);
 
     // 添加到主布局
     mainLayout->addWidget(m_tableView);
@@ -119,7 +122,9 @@ void CurrentModuleConfigWidget::loadConfigs()
         rowItems << new QStandardItem(config.phase);
         rowItems << new QStandardItem(config.kafkaTopicName);
         rowItems << new QStandardItem(QString::number(config.kafkaChannelNumber));
+        rowItems << new QStandardItem(QString::number(config.primaryConversionCoefficient, 'f', 7));
         rowItems << new QStandardItem(QString::number(config.conversionCoefficient, 'f', 7));
+        rowItems << new QStandardItem(QString::number(config.scaleFactor, 'f', 7));
 
         m_model->appendRow(rowItems);
     }
@@ -216,14 +221,63 @@ void CurrentModuleConfigWidget::onDeleteClicked()
     }
 }
 
-void CurrentModuleConfigWidget::onRefreshClicked()
-{
-    loadConfigs();
-}
-
 void CurrentModuleConfigWidget::onTableDoubleClicked(const QModelIndex &index)
 {
     onEditClicked();
+}
+
+void CurrentModuleConfigWidget::onContextMenuRequested(const QPoint &pos)
+{
+    QMenu menu(this);
+
+    // 创建图标
+    QPixmap addPix(24, 24); addPix.fill(Qt::transparent);
+    QPainter addP(&addPix); addP.setRenderHint(QPainter::Antialiasing);
+    addP.setPen(QPen(QColor("#4CAF50"), 2));
+    addP.drawLine(12, 4, 12, 20); addP.drawLine(4, 12, 20, 12);
+
+    QPixmap editPix(24, 24); editPix.fill(Qt::transparent);
+    QPainter editP(&editPix); editP.setRenderHint(QPainter::Antialiasing);
+    editP.setPen(QPen(QColor("#2196F3"), 2));
+    editP.drawRect(4, 8, 12, 8); editP.drawLine(8, 4, 16, 4); editP.drawLine(16, 4, 16, 8); editP.drawLine(16, 8, 20, 12); editP.drawLine(20, 12, 16, 16);
+
+    QPixmap deletePix(24, 24); deletePix.fill(Qt::transparent);
+    QPainter delP(&deletePix); delP.setRenderHint(QPainter::Antialiasing);
+    delP.setPen(QPen(QColor("#F44336"), 2));
+    delP.drawLine(6, 6, 18, 18); delP.drawLine(18, 6, 6, 18);
+
+    QPixmap importPix(24, 24); importPix.fill(Qt::transparent);
+    QPainter impP(&importPix); impP.setRenderHint(QPainter::Antialiasing);
+    impP.setPen(QPen(QColor("#FF9800"), 2));
+    impP.drawLine(12, 4, 12, 14); impP.drawLine(8, 10, 12, 14); impP.drawLine(16, 10, 12, 14);
+    impP.drawRect(4, 16, 16, 4);
+
+    QPixmap exportPix(24, 24); exportPix.fill(Qt::transparent);
+    QPainter expP(&exportPix); expP.setRenderHint(QPainter::Antialiasing);
+    expP.setPen(QPen(QColor("#9C27B0"), 2));
+    expP.drawLine(12, 20, 12, 10); expP.drawLine(8, 14, 12, 10); expP.drawLine(16, 14, 12, 10);
+    expP.drawRect(4, 4, 16, 4);
+
+    QAction *addAction = menu.addAction(QIcon(addPix), "添加");
+    QAction *editAction = menu.addAction(QIcon(editPix), "编辑");
+    QAction *deleteAction = menu.addAction(QIcon(deletePix), "删除");
+    menu.addSeparator();
+    QAction *importAction = menu.addAction(QIcon(importPix), "导入");
+    QAction *exportAction = menu.addAction(QIcon(exportPix), "导出");
+
+    QAction *selectedAction = menu.exec(m_tableView->viewport()->mapToGlobal(pos));
+
+    if (selectedAction == addAction) {
+        onAddClicked();
+    } else if (selectedAction == editAction) {
+        onEditClicked();
+    } else if (selectedAction == deleteAction) {
+        onDeleteClicked();
+    } else if (selectedAction == importAction) {
+        onImportClicked();
+    } else if (selectedAction == exportAction) {
+        onExportClicked();
+    }
 }
 
 void CurrentModuleConfigWidget::showEditDialog(const CurrentModuleChannelConfig& config)
@@ -262,12 +316,26 @@ void CurrentModuleConfigWidget::showEditDialog(const CurrentModuleChannelConfig&
     channelNumberSpin->setValue(config.kafkaChannelNumber > 0 ? config.kafkaChannelNumber : 1);
     formLayout->addRow("Kafka通道号:", channelNumberSpin);
 
+    QDoubleSpinBox *primaryCoefficientSpin = new QDoubleSpinBox(&dialog);
+    primaryCoefficientSpin->setRange(0.0000001, 999999.0);
+    primaryCoefficientSpin->setDecimals(7);
+    primaryCoefficientSpin->setSingleStep(0.0000001);
+    primaryCoefficientSpin->setValue(config.primaryConversionCoefficient > 0 ? config.primaryConversionCoefficient : 1.0);
+    formLayout->addRow("一次值转换系数:", primaryCoefficientSpin);
+
     QDoubleSpinBox *coefficientSpin = new QDoubleSpinBox(&dialog);
     coefficientSpin->setRange(0.0000001, 999999.0);
     coefficientSpin->setDecimals(7);
     coefficientSpin->setSingleStep(0.0000001);
     coefficientSpin->setValue(config.conversionCoefficient > 0 ? config.conversionCoefficient : 0.0007782);
     formLayout->addRow("二次值转换系数:", coefficientSpin);
+
+    QDoubleSpinBox *scaleFactorSpin = new QDoubleSpinBox(&dialog);
+    scaleFactorSpin->setRange(0.0000001, 999999.0);
+    scaleFactorSpin->setDecimals(7);
+    scaleFactorSpin->setSingleStep(0.0000001);
+    scaleFactorSpin->setValue(config.scaleFactor > 0 ? config.scaleFactor : 1.0);
+    formLayout->addRow("标度因子:", scaleFactorSpin);
 
     QDialogButtonBox *buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
     connect(buttonBox, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
@@ -282,6 +350,8 @@ void CurrentModuleConfigWidget::showEditDialog(const CurrentModuleChannelConfig&
         newConfig.kafkaTopicName = topicNameEdit->text().trimmed();
         newConfig.kafkaChannelNumber = channelNumberSpin->value();
         newConfig.conversionCoefficient = coefficientSpin->value();
+        newConfig.primaryConversionCoefficient = primaryCoefficientSpin->value();
+        newConfig.scaleFactor = scaleFactorSpin->value();
 
         if (!validateConfig(newConfig)) {
             return;
@@ -316,6 +386,16 @@ bool CurrentModuleConfigWidget::validateConfig(const CurrentModuleChannelConfig&
 
     if (config.conversionCoefficient <= 0) {
         QMessageBox::warning(this, "警告", "转换系数必须大于0！");
+        return false;
+    }
+
+    if (config.primaryConversionCoefficient <= 0) {
+        QMessageBox::warning(this, "警告", "一次值转换系数必须大于0！");
+        return false;
+    }
+
+    if (config.scaleFactor <= 0) {
+        QMessageBox::warning(this, "警告", "标度因子必须大于0！");
         return false;
     }
 
@@ -356,18 +436,20 @@ bool CurrentModuleConfigWidget::exportToCSV(const QString& filePath)
     QByteArray utf8Data;
 
     // 表头
-    utf8Data.append("设备内通道号,通道名称,相别,Kafka Topic名称,Kafka Topic通道号,二次值转换系数\n");
+    utf8Data.append("设备内通道号,通道名称,相别,Kafka Topic名称,Kafka Topic通道号,二次值转换系数,一次值转换系数,标度因子\n");
 
     // 数据行
     QList<CurrentModuleChannelConfig> configs = DatabaseManager::instance()->getAllCurrentModuleChannelConfigs();
     for (const auto& config : configs) {
-        QString line = QString("%1,%2,%3,%4,%5,%6\n")
+        QString line = QString("%1,%2,%3,%4,%5,%6,%7,%8\n")
                .arg(config.deviceChannelNumber)
                .arg(escapeCSV(config.channelName))
                .arg(config.phase)
                .arg(escapeCSV(config.kafkaTopicName))
                .arg(config.kafkaChannelNumber)
-               .arg(config.conversionCoefficient, 0, 'f', 7);
+               .arg(config.conversionCoefficient, 0, 'f', 7)
+               .arg(config.primaryConversionCoefficient, 0, 'f', 7)
+               .arg(config.scaleFactor, 0, 'f', 7);
         utf8Data.append(line.toUtf8());
     }
 
@@ -456,8 +538,8 @@ bool CurrentModuleConfigWidget::importFromCSV(const QString& filePath, QString& 
         }
 
         QStringList fields = parseCSVLine(line);
-        if (fields.size() < 6) {
-            errorMsg = QString("第%1行：字段数量不足，期望6个字段，实际%2个\n行内容：%3")
+        if (fields.size() < 8) {
+            errorMsg = QString("第%1行：字段数量不足，期望8个字段，实际%2个\n行内容：%3")
                           .arg(i + 1).arg(fields.size()).arg(line.left(100));
             return false;
         }
@@ -495,6 +577,8 @@ bool CurrentModuleConfigWidget::importFromCSV(const QString& filePath, QString& 
         config.kafkaTopicName = fields[3];
         config.kafkaChannelNumber = fields[4].toInt();
         config.conversionCoefficient = fields[5].toDouble();
+        config.primaryConversionCoefficient = fields[6].toDouble();
+        config.scaleFactor = fields[7].toDouble();
         config.channelType = "电流";
 
         QString baseName = config.channelName;
@@ -563,6 +647,20 @@ bool CurrentModuleConfigWidget::validateImportData(const QList<QStringList>& dat
         fields[5].toDouble(&ok);
         if (!ok || fields[5].toDouble() <= 0) {
             errorMsg = QString("第%1行：二次值转换系数 '%2' 格式不正确，应为正数").arg(rowNum).arg(fields[5]);
+            return false;
+        }
+
+        // 验证一次值转换系数
+        fields[6].toDouble(&ok);
+        if (!ok || fields[6].toDouble() <= 0) {
+            errorMsg = QString("第%1行：一次值转换系数 '%2' 格式不正确，应为正数").arg(rowNum).arg(fields[6]);
+            return false;
+        }
+
+        // 验证标度因子
+        fields[7].toDouble(&ok);
+        if (!ok || fields[7].toDouble() <= 0) {
+            errorMsg = QString("第%1行：标度因子 '%2' 格式不正确，应为正数").arg(rowNum).arg(fields[7]);
             return false;
         }
 

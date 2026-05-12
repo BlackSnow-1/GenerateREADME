@@ -73,7 +73,6 @@ void DigitalModuleConfigWidget::setupUI()
     m_addButton = new QPushButton("添加", this);
     m_editButton = new QPushButton("编辑", this);
     m_deleteButton = new QPushButton("删除", this);
-    m_refreshButton = new QPushButton("刷新", this);
     m_exportButton = new QPushButton("导出", this);
     m_importButton = new QPushButton("导入", this);
 
@@ -81,17 +80,17 @@ void DigitalModuleConfigWidget::setupUI()
     buttonLayout->addWidget(m_addButton);
     buttonLayout->addWidget(m_editButton);
     buttonLayout->addWidget(m_deleteButton);
-    buttonLayout->addWidget(m_refreshButton);
     buttonLayout->addWidget(m_exportButton);
     buttonLayout->addWidget(m_importButton);
 
     connect(m_addButton, &QPushButton::clicked, this, &DigitalModuleConfigWidget::onAddClicked);
     connect(m_editButton, &QPushButton::clicked, this, &DigitalModuleConfigWidget::onEditClicked);
     connect(m_deleteButton, &QPushButton::clicked, this, &DigitalModuleConfigWidget::onDeleteClicked);
-    connect(m_refreshButton, &QPushButton::clicked, this, &DigitalModuleConfigWidget::onRefreshClicked);
     connect(m_exportButton, &QPushButton::clicked, this, &DigitalModuleConfigWidget::onExportClicked);
     connect(m_importButton, &QPushButton::clicked, this, &DigitalModuleConfigWidget::onImportClicked);
     connect(m_tableView, &QTableView::doubleClicked, this, &DigitalModuleConfigWidget::onTableDoubleClicked);
+    connect(m_tableView, &QTableView::customContextMenuRequested, this, &DigitalModuleConfigWidget::onContextMenuRequested);
+    m_tableView->setContextMenuPolicy(Qt::CustomContextMenu);
 
     mainLayout->addWidget(m_tableView);
     mainLayout->addWidget(buttonWidget);
@@ -209,14 +208,63 @@ void DigitalModuleConfigWidget::onDeleteClicked()
     }
 }
 
-void DigitalModuleConfigWidget::onRefreshClicked()
-{
-    loadConfigs();
-}
-
 void DigitalModuleConfigWidget::onTableDoubleClicked(const QModelIndex &index)
 {
     onEditClicked();
+}
+
+void DigitalModuleConfigWidget::onContextMenuRequested(const QPoint &pos)
+{
+    QMenu menu(this);
+
+    // 创建图标
+    QPixmap addPix(24, 24); addPix.fill(Qt::transparent);
+    QPainter addP(&addPix); addP.setRenderHint(QPainter::Antialiasing);
+    addP.setPen(QPen(QColor("#4CAF50"), 2));
+    addP.drawLine(12, 4, 12, 20); addP.drawLine(4, 12, 20, 12);
+
+    QPixmap editPix(24, 24); editPix.fill(Qt::transparent);
+    QPainter editP(&editPix); editP.setRenderHint(QPainter::Antialiasing);
+    editP.setPen(QPen(QColor("#2196F3"), 2));
+    editP.drawRect(4, 8, 12, 8); editP.drawLine(8, 4, 16, 4); editP.drawLine(16, 4, 16, 8); editP.drawLine(16, 8, 20, 12); editP.drawLine(20, 12, 16, 16);
+
+    QPixmap deletePix(24, 24); deletePix.fill(Qt::transparent);
+    QPainter delP(&deletePix); delP.setRenderHint(QPainter::Antialiasing);
+    delP.setPen(QPen(QColor("#F44336"), 2));
+    delP.drawLine(6, 6, 18, 18); delP.drawLine(18, 6, 6, 18);
+
+    QPixmap importPix(24, 24); importPix.fill(Qt::transparent);
+    QPainter impP(&importPix); impP.setRenderHint(QPainter::Antialiasing);
+    impP.setPen(QPen(QColor("#FF9800"), 2));
+    impP.drawLine(12, 4, 12, 14); impP.drawLine(8, 10, 12, 14); impP.drawLine(16, 10, 12, 14);
+    impP.drawRect(4, 16, 16, 4);
+
+    QPixmap exportPix(24, 24); exportPix.fill(Qt::transparent);
+    QPainter expP(&exportPix); expP.setRenderHint(QPainter::Antialiasing);
+    expP.setPen(QPen(QColor("#9C27B0"), 2));
+    expP.drawLine(12, 20, 12, 10); expP.drawLine(8, 14, 12, 10); expP.drawLine(16, 14, 12, 10);
+    expP.drawRect(4, 4, 16, 4);
+
+    QAction *addAction = menu.addAction(QIcon(addPix), "添加");
+    QAction *editAction = menu.addAction(QIcon(editPix), "编辑");
+    QAction *deleteAction = menu.addAction(QIcon(deletePix), "删除");
+    menu.addSeparator();
+    QAction *importAction = menu.addAction(QIcon(importPix), "导入");
+    QAction *exportAction = menu.addAction(QIcon(exportPix), "导出");
+
+    QAction *selectedAction = menu.exec(m_tableView->viewport()->mapToGlobal(pos));
+
+    if (selectedAction == addAction) {
+        onAddClicked();
+    } else if (selectedAction == editAction) {
+        onEditClicked();
+    } else if (selectedAction == deleteAction) {
+        onDeleteClicked();
+    } else if (selectedAction == importAction) {
+        onImportClicked();
+    } else if (selectedAction == exportAction) {
+        onExportClicked();
+    }
 }
 
 void DigitalModuleConfigWidget::showEditDialog(const DigitalModuleChannelConfig& config)

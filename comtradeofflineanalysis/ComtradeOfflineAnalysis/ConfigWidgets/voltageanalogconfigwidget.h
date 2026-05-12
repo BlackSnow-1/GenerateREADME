@@ -27,7 +27,6 @@ private slots:
     void onSaveClicked();
     void onSyncClicked();
     void onResetClicked();
-    void onRefreshClicked();
     void onCellChanged(QStandardItem *item);
 
 private:
@@ -44,7 +43,6 @@ private:
     QPushButton *m_saveButton = nullptr;
     QPushButton *m_syncButton = nullptr;
     QPushButton *m_resetButton = nullptr;
-    QPushButton *m_refreshButton = nullptr;
 
     QMap<int, VoltageAnalogChannelConfig> m_configCache;
     QMap<int, int> m_deviceChannelNumberCache;
