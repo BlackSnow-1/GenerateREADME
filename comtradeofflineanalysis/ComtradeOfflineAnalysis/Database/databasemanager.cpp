@@ -214,6 +214,7 @@ bool DatabaseManager::createSystemParameterConfigTable()
             BSectionRecordingTime INTEGER NOT NULL DEFAULT 1000,
             SteadyStateSamplingFrequency INTEGER NOT NULL DEFAULT 12800,
             SteadyStateRecordingTime INTEGER NOT NULL DEFAULT 168,
+            comtradeFilePath TEXT DEFAULT '',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     )";
@@ -222,6 +223,23 @@ bool DatabaseManager::createSystemParameterConfigTable()
     if (!query.exec(sql)) {
         qDebug() << "Create SystemParameterConfig table failed:" << query.lastError().text();
         return false;
+    }
+
+    // 迁移：如果表中没有 comtradeFilePath 列，则添加
+    query.exec("PRAGMA table_info(SystemParameterConfig)");
+    bool hasComtradeFilePathColumn = false;
+    while (query.next()) {
+        if (query.value("name").toString() == "comtradeFilePath") {
+            hasComtradeFilePathColumn = true;
+            break;
+        }
+    }
+    if (!hasComtradeFilePathColumn) {
+        if (!query.exec("ALTER TABLE SystemParameterConfig ADD COLUMN comtradeFilePath TEXT DEFAULT ''")) {
+            qDebug() << "Failed to add comtradeFilePath column:" << query.lastError().text();
+        } else {
+            qDebug() << "Added comtradeFilePath column to SystemParameterConfig table";
+        }
     }
 
     // 检查是否有数据，如果没有则插入默认配置
@@ -234,6 +252,7 @@ bool DatabaseManager::createSystemParameterConfigTable()
         defaultConfig["BSectionRecordingTime"] = 1000;
         defaultConfig["SteadyStateSamplingFrequency"] = 12800;
         defaultConfig["SteadyStateRecordingTime"] = 168;
+        defaultConfig["comtradeFilePath"] = "";
 
         if (!saveSystemParameterConfig(defaultConfig)) {
             qDebug() << "Failed to insert default system parameter configuration";
@@ -258,7 +277,8 @@ bool DatabaseManager::saveSystemParameterConfig(const QVariantMap& config)
                 ASectionRecordingTime = :ASectionRecordingTime,
                 BSectionRecordingTime = :BSectionRecordingTime,
                 SteadyStateSamplingFrequency = :SteadyStateSamplingFrequency,
-                SteadyStateRecordingTime = :SteadyStateRecordingTime
+                SteadyStateRecordingTime = :SteadyStateRecordingTime,
+                comtradeFilePath = :comtradeFilePath
             WHERE id = :id
         )");
         query.bindValue(":id", config["id"]);
@@ -267,9 +287,11 @@ bool DatabaseManager::saveSystemParameterConfig(const QVariantMap& config)
         query.prepare(R"(
             INSERT INTO SystemParameterConfig
             (config_name, ABSegmentSamplingFrequency, ASectionRecordingTime,
-             BSectionRecordingTime, SteadyStateSamplingFrequency, SteadyStateRecordingTime)
+             BSectionRecordingTime, SteadyStateSamplingFrequency, SteadyStateRecordingTime,
+             comtradeFilePath)
             VALUES (:config_name, :ABSegmentSamplingFrequency, :ASectionRecordingTime,
-                    :BSectionRecordingTime, :SteadyStateSamplingFrequency, :SteadyStateRecordingTime)
+                    :BSectionRecordingTime, :SteadyStateSamplingFrequency, :SteadyStateRecordingTime,
+                    :comtradeFilePath)
         )");
     }
 
@@ -279,6 +301,7 @@ bool DatabaseManager::saveSystemParameterConfig(const QVariantMap& config)
     query.bindValue(":BSectionRecordingTime", config["BSectionRecordingTime"]);
     query.bindValue(":SteadyStateSamplingFrequency", config["SteadyStateSamplingFrequency"]);
     query.bindValue(":SteadyStateRecordingTime", config["SteadyStateRecordingTime"]);
+    query.bindValue(":comtradeFilePath", config["comtradeFilePath"]);
 
     bool success = query.exec();
     if (!success) {
@@ -302,6 +325,7 @@ QVariantMap DatabaseManager::loadSystemParameterConfig(int id)
         config["BSectionRecordingTime"] = query.value("BSectionRecordingTime");
         config["SteadyStateSamplingFrequency"] = query.value("SteadyStateSamplingFrequency");
         config["SteadyStateRecordingTime"] = query.value("SteadyStateRecordingTime");
+        config["comtradeFilePath"] = query.value("comtradeFilePath");
         config["created_at"] = query.value("created_at");
     } else {
         qDebug() << "Load system parameter config failed:" << query.lastError().text();
@@ -325,6 +349,7 @@ QList<QVariantMap> DatabaseManager::getAllSystemParameterConfigs()
         config["BSectionRecordingTime"] = query.value("BSectionRecordingTime");
         config["SteadyStateSamplingFrequency"] = query.value("SteadyStateSamplingFrequency");
         config["SteadyStateRecordingTime"] = query.value("SteadyStateRecordingTime");
+        config["comtradeFilePath"] = query.value("comtradeFilePath");
         config["created_at"] = query.value("created_at");
         configs.append(config);
     }

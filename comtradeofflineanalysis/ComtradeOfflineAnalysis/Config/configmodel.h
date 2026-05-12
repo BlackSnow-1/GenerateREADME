@@ -14,6 +14,7 @@ struct SystemConfigData
     int BSectionRecordingTime = 1000;         // B段录波时间(ms)
     int SteadyStateSamplingFrequency = 12800; // 稳态采样频率(Hz)
     int SteadyStateRecordingTime = 168;       // 稳态录波时间(h)
+    QString comtradeFilePath = "";            // 录波文件存储路径，为空表示使用可执行文件所在目录
 
     bool operator==(const SystemConfigData& other) const
     {
@@ -23,7 +24,8 @@ struct SystemConfigData
                ASectionRecordingTime == other.ASectionRecordingTime &&
                BSectionRecordingTime == other.BSectionRecordingTime &&
                SteadyStateSamplingFrequency == other.SteadyStateSamplingFrequency &&
-               SteadyStateRecordingTime == other.SteadyStateRecordingTime;
+               SteadyStateRecordingTime == other.SteadyStateRecordingTime &&
+               comtradeFilePath == other.comtradeFilePath;
     }
 
     bool operator!=(const SystemConfigData& other) const

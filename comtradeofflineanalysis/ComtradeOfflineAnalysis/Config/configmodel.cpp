@@ -47,6 +47,7 @@ bool ConfigModel::loadSystemConfig(int id)
     config.BSectionRecordingTime = data["BSectionRecordingTime"].toInt();
     config.SteadyStateSamplingFrequency = data["SteadyStateSamplingFrequency"].toInt();
     config.SteadyStateRecordingTime = data["SteadyStateRecordingTime"].toInt();
+    config.comtradeFilePath = data["comtradeFilePath"].toString();
 
     setSystemConfig(config);
     return true;
@@ -62,6 +63,7 @@ bool ConfigModel::saveSystemConfig()
     data["BSectionRecordingTime"] = m_systemConfig.BSectionRecordingTime;
     data["SteadyStateSamplingFrequency"] = m_systemConfig.SteadyStateSamplingFrequency;
     data["SteadyStateRecordingTime"] = m_systemConfig.SteadyStateRecordingTime;
+    data["comtradeFilePath"] = m_systemConfig.comtradeFilePath;
 
     bool success = DatabaseManager::instance()->saveSystemParameterConfig(data);
 

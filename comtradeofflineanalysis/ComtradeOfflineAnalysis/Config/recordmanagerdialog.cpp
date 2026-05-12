@@ -1,5 +1,6 @@
 #include "recordmanagerdialog.h"
 #include "mainwindow.h"
+#include "../Config/configmodel.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -17,6 +18,23 @@ RecordManagerDialog::RecordManagerDialog(QWidget *parent)
     setupUI();
     refreshTransient();
     refreshSteady();
+}
+
+// 获取录波文件存储的基础路径（从系统配置读取，空表示使用可执行文件所在目录）
+static QString getRecordingsBasePath()
+{
+    ConfigModel model;
+    if (model.loadSystemConfig(1)) {
+        SystemConfigData config = model.systemConfig();
+        QString customPath = config.comtradeFilePath.trimmed();
+        if (!customPath.isEmpty()) {
+            qDebug() << "Using custom recordings path:" << customPath;
+            return customPath;
+        }
+    }
+    QString defaultPath = QCoreApplication::applicationDirPath();
+    qDebug() << "Using default recordings path (executable dir):" << defaultPath;
+    return defaultPath;
 }
 
 void RecordManagerDialog::setupUI()
@@ -343,7 +361,7 @@ void RecordManagerDialog::refreshSteady()
 void RecordManagerDialog::loadRecords(bool isTransient)
 {
     QString subDir = isTransient ? "Transient" : "Steady";
-    QString dirPath = QCoreApplication::applicationDirPath() + "/Recordings/" + subDir;
+    QString dirPath = getRecordingsBasePath() + "/Recordings/" + subDir;
     qDebug() << "Scanning directory:" << dirPath;
     QDir dir(dirPath);
     if (!dir.exists()) {

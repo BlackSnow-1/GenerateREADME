@@ -26,6 +26,7 @@ private:
     void onSaveClicked();
     void onResetClicked();
     void onLoadClicked();
+    void onBrowsePathClicked();
 
     QLineEdit *m_configNameEdit;
     QSpinBox *m_abSegmentSamplingFreqSpin;
@@ -33,6 +34,7 @@ private:
     QSpinBox *m_bSectionRecordingTimeSpin;
     QSpinBox *m_steadyStateSamplingFreqSpin;
     QSpinBox *m_steadyStateRecordingTimeSpin;
+    QLineEdit *m_comtradeFilePathEdit;
 
     QPushButton *m_saveButton;
     QPushButton *m_resetButton;

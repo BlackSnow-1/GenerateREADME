@@ -4,6 +4,7 @@
 #include <QLabel>
 #include <QMessageBox>
 #include <QDebug>
+#include <QFileDialog>
 #include "../Config/configmodel.h"
 #include <QStandardPaths>
 #include <QUuid>
@@ -84,6 +85,23 @@ void SystemConfigWidget::setupUI()
     m_steadyStateRecordingTimeSpin->setValue(168);
     recordingLayout->addRow("稳态录波时间:", m_steadyStateRecordingTimeSpin);
 
+    // 录波文件存储路径配置组
+    QGroupBox *filePathGroup = new QGroupBox("录波文件存储路径配置", this);
+    QHBoxLayout *filePathLayout = new QHBoxLayout(filePathGroup);
+    filePathLayout->setSpacing(6);
+
+    m_comtradeFilePathEdit = new QLineEdit(this);
+    m_comtradeFilePathEdit->setPlaceholderText("留空表示使用可执行文件所在目录");
+    QString defaultPathHint = QCoreApplication::applicationDirPath();
+    m_comtradeFilePathEdit->setText(defaultPathHint);
+    m_comtradeFilePathEdit->setToolTip("留空表示使用可执行文件所在目录 Recordings/ 子目录");
+    filePathLayout->addWidget(m_comtradeFilePathEdit, 1);
+
+    QPushButton *browseBtn = new QPushButton("浏览...", this);
+    browseBtn->setMaximumWidth(80);
+    filePathLayout->addWidget(browseBtn);
+    connect(browseBtn, &QPushButton::clicked, this, &SystemConfigWidget::onBrowsePathClicked);
+
     // 按钮组
     QWidget *buttonWidget = new QWidget(this);
     QHBoxLayout *buttonLayout = new QHBoxLayout(buttonWidget);
@@ -106,6 +124,7 @@ void SystemConfigWidget::setupUI()
     mainLayout->addWidget(basicGroup);
     mainLayout->addWidget(samplingGroup);
     mainLayout->addWidget(recordingGroup);
+    mainLayout->addWidget(filePathGroup);
     mainLayout->addWidget(buttonWidget);
     mainLayout->addStretch();
 
@@ -133,6 +152,7 @@ void SystemConfigWidget::onSaveClicked()
     config.BSectionRecordingTime = m_bSectionRecordingTimeSpin->value();
     config.SteadyStateSamplingFrequency = m_steadyStateSamplingFreqSpin->value();
     config.SteadyStateRecordingTime = m_steadyStateRecordingTimeSpin->value();
+    config.comtradeFilePath = m_comtradeFilePathEdit->text().trimmed();
 
     // 使用当前配置的ID
     config.id = m_configModel->systemConfig().id;
@@ -158,7 +178,7 @@ void SystemConfigWidget::onResetClicked()
         m_bSectionRecordingTimeSpin->setValue(1000);
         m_steadyStateSamplingFreqSpin->setValue(12800);
         m_steadyStateRecordingTimeSpin->setValue(168);
-    
+        m_comtradeFilePathEdit->setText(QCoreApplication::applicationDirPath());
     }
 }
 
@@ -173,12 +193,28 @@ void SystemConfigWidget::onLoadClicked()
         m_bSectionRecordingTimeSpin->setValue(config.BSectionRecordingTime);
         m_steadyStateSamplingFreqSpin->setValue(config.SteadyStateSamplingFrequency);
         m_steadyStateRecordingTimeSpin->setValue(config.SteadyStateRecordingTime);
+        m_comtradeFilePathEdit->setText(config.comtradeFilePath);
 
         QMessageBox::information(this, "提示", "系统参数配置加载成功！");
         qDebug() << "System configuration loaded successfully";
     } else {
         QMessageBox::warning(this, "警告", "系统参数配置加载失败！");
         qDebug() << "Failed to load system configuration";
+    }
+}
+
+void SystemConfigWidget::onBrowsePathClicked()
+{
+    QString dir = QFileDialog::getExistingDirectory(
+        this,
+        "选择录波文件存储目录",
+        m_comtradeFilePathEdit->text().isEmpty()
+            ? QCoreApplication::applicationDirPath()
+            : m_comtradeFilePathEdit->text(),
+        QFileDialog::ShowDirsOnly | QFileDialog::DontResolveSymlinks);
+
+    if (!dir.isEmpty()) {
+        m_comtradeFilePathEdit->setText(dir);
     }
 }
 
@@ -194,9 +230,11 @@ void SystemConfigWidget::loadCurrentConfig()
         m_bSectionRecordingTimeSpin->setValue(config.BSectionRecordingTime);
         m_steadyStateSamplingFreqSpin->setValue(config.SteadyStateSamplingFrequency);
         m_steadyStateRecordingTimeSpin->setValue(config.SteadyStateRecordingTime);
+        m_comtradeFilePathEdit->setText(config.comtradeFilePath);
 
         qDebug() << "Current system configuration loaded";
     } else {
         qDebug() << "Using default system configuration values";
+        m_comtradeFilePathEdit->setText(QCoreApplication::applicationDirPath());
     }
 }
