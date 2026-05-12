@@ -84,7 +84,9 @@ struct CurrentModuleChannelConfig {
     QString phase;
     QString kafkaTopicName;
     int kafkaChannelNumber = 0;
-    double conversionCoefficient = 1.0;
+    double conversionCoefficient = 1.0;       // 二次值转换系数
+    double primaryConversionCoefficient = 1.0; // 一次值转换系数
+    double scaleFactor = 1.0;                 // 标度因子
 
     bool operator==(const CurrentModuleChannelConfig& other) const;
 };
@@ -98,7 +100,9 @@ struct VoltageModuleChannelConfig {
     QString phase;
     QString kafkaTopicName;
     int kafkaChannelNumber = 0;
-    double conversionCoefficient = 1.0;
+    double conversionCoefficient = 1.0;       // 二次值转换系数
+    double primaryConversionCoefficient = 1.0; // 一次值转换系数
+    double scaleFactor = 1.0;                 // 标度因子
 
     bool operator==(const VoltageModuleChannelConfig& other) const;
 };

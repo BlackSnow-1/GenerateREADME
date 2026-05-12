@@ -464,6 +464,8 @@ bool DatabaseManager::createCurrentModuleChannelConfigTable() {
                   "kafka_topic_name TEXT NOT NULL, "
                   "kafka_channel_number INTEGER NOT NULL, "
                   "conversion_coefficient REAL DEFAULT 1.0, "
+                  "primary_conversion_coefficient REAL DEFAULT 1.0, "
+                  "scale_factor REAL DEFAULT 1.0, "
                   "UNIQUE(kafka_topic_name, kafka_channel_number)"
                   ")";
 
@@ -491,6 +493,44 @@ bool DatabaseManager::createCurrentModuleChannelConfigTable() {
         }
     }
 
+    // 检查并处理已存在的表没有 primary_conversion_coefficient 字段的情况（数据库升级）
+    QSqlQuery pragmaQuery2(m_database);
+    bool hasPrimaryConversionCoefficient = false;
+    if (pragmaQuery2.exec("PRAGMA table_info(CurrentModuleChannelConfigTable)")) {
+        while (pragmaQuery2.next()) {
+            if (pragmaQuery2.value(1).toString() == "primary_conversion_coefficient") {
+                hasPrimaryConversionCoefficient = true;
+                break;
+            }
+        }
+    }
+    if (!hasPrimaryConversionCoefficient) {
+        qDebug() << "Adding primary_conversion_coefficient column to CurrentModuleChannelConfigTable";
+        if (!query.exec("ALTER TABLE CurrentModuleChannelConfigTable ADD COLUMN primary_conversion_coefficient REAL DEFAULT 1.0")) {
+            qDebug() << "Failed to add primary_conversion_coefficient column:" << query.lastError().text();
+            return false;
+        }
+    }
+
+    // 检查并处理已存在的表没有 scale_factor 字段的情况（数据库升级）
+    QSqlQuery pragmaQuery3(m_database);
+    bool hasScaleFactor = false;
+    if (pragmaQuery3.exec("PRAGMA table_info(CurrentModuleChannelConfigTable)")) {
+        while (pragmaQuery3.next()) {
+            if (pragmaQuery3.value(1).toString() == "scale_factor") {
+                hasScaleFactor = true;
+                break;
+            }
+        }
+    }
+    if (!hasScaleFactor) {
+        qDebug() << "Adding scale_factor column to CurrentModuleChannelConfigTable";
+        if (!query.exec("ALTER TABLE CurrentModuleChannelConfigTable ADD COLUMN scale_factor REAL DEFAULT 1.0")) {
+            qDebug() << "Failed to add scale_factor column:" << query.lastError().text();
+            return false;
+        }
+    }
+
     return true;
 }
 
@@ -500,8 +540,8 @@ bool DatabaseManager::saveCurrentModuleChannelConfig(const CurrentModuleChannelC
     if (config.id <= 0) {
         // 新增
         query.prepare("INSERT INTO CurrentModuleChannelConfigTable "
-                      "(device_channel_number, channel_name, channel_type, phase, kafka_topic_name, kafka_channel_number, conversion_coefficient) "
-                      "VALUES (?, ?, ?, ?, ?, ?, ?)");
+                      "(device_channel_number, channel_name, channel_type, phase, kafka_topic_name, kafka_channel_number, conversion_coefficient, primary_conversion_coefficient, scale_factor) "
+                      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
         query.addBindValue(config.deviceChannelNumber);
         query.addBindValue(config.channelName);
         query.addBindValue(config.channelType);
@@ -509,11 +549,13 @@ bool DatabaseManager::saveCurrentModuleChannelConfig(const CurrentModuleChannelC
         query.addBindValue(config.kafkaTopicName);
         query.addBindValue(config.kafkaChannelNumber);
         query.addBindValue(config.conversionCoefficient);
+        query.addBindValue(config.primaryConversionCoefficient);
+        query.addBindValue(config.scaleFactor);
     } else {
         // 更新
         query.prepare("UPDATE CurrentModuleChannelConfigTable SET "
                       "device_channel_number = ?, channel_name = ?, channel_type = ?, phase = ?, "
-                      "kafka_topic_name = ?, kafka_channel_number = ?, conversion_coefficient = ? "
+                      "kafka_topic_name = ?, kafka_channel_number = ?, conversion_coefficient = ?, primary_conversion_coefficient = ?, scale_factor = ? "
                       "WHERE id = ?");
         query.addBindValue(config.deviceChannelNumber);
         query.addBindValue(config.channelName);
@@ -522,6 +564,8 @@ bool DatabaseManager::saveCurrentModuleChannelConfig(const CurrentModuleChannelC
         query.addBindValue(config.kafkaTopicName);
         query.addBindValue(config.kafkaChannelNumber);
         query.addBindValue(config.conversionCoefficient);
+        query.addBindValue(config.primaryConversionCoefficient);
+        query.addBindValue(config.scaleFactor);
         query.addBindValue(config.id);
     }
 
@@ -566,6 +610,8 @@ CurrentModuleChannelConfig DatabaseManager::loadCurrentModuleChannelConfig(int i
         config.kafkaTopicName = query.value("kafka_topic_name").toString();
         config.kafkaChannelNumber = query.value("kafka_channel_number").toInt();
         config.conversionCoefficient = query.value("conversion_coefficient").toDouble();
+        config.primaryConversionCoefficient = query.value("primary_conversion_coefficient").toDouble();
+        config.scaleFactor = query.value("scale_factor").toDouble();
     }
 
     return config;
@@ -588,6 +634,8 @@ QList<CurrentModuleChannelConfig> DatabaseManager::getAllCurrentModuleChannelCon
             config.kafkaTopicName = query.value("kafka_topic_name").toString();
             config.kafkaChannelNumber = query.value("kafka_channel_number").toInt();
             config.conversionCoefficient = query.value("conversion_coefficient").toDouble();
+            config.primaryConversionCoefficient = query.value("primary_conversion_coefficient").toDouble();
+            config.scaleFactor = query.value("scale_factor").toDouble();
             configs.append(config);
         }
     }
@@ -613,6 +661,8 @@ QList<CurrentModuleChannelConfig> DatabaseManager::getCurrentModuleChannelConfig
             config.kafkaTopicName = query.value("kafka_topic_name").toString();
             config.kafkaChannelNumber = query.value("kafka_channel_number").toInt();
             config.conversionCoefficient = query.value("conversion_coefficient").toDouble();
+            config.primaryConversionCoefficient = query.value("primary_conversion_coefficient").toDouble();
+            config.scaleFactor = query.value("scale_factor").toDouble();
             configs.append(config);
         }
     }
@@ -633,6 +683,8 @@ bool DatabaseManager::createVoltageModuleChannelConfigTable() {
                   "kafka_topic_name TEXT NOT NULL, "
                   "kafka_channel_number INTEGER NOT NULL, "
                   "conversion_coefficient REAL DEFAULT 1.0, "
+                  "primary_conversion_coefficient REAL DEFAULT 1.0, "
+                  "scale_factor REAL DEFAULT 1.0, "
                   "UNIQUE(kafka_topic_name, kafka_channel_number)"
                   ")";
 
@@ -660,6 +712,44 @@ bool DatabaseManager::createVoltageModuleChannelConfigTable() {
         }
     }
 
+    // 检查并处理已存在的表没有 primary_conversion_coefficient 字段的情况（数据库升级）
+    QSqlQuery pragmaQuery2(m_database);
+    bool hasPrimaryConversionCoefficient = false;
+    if (pragmaQuery2.exec("PRAGMA table_info(VoltageModuleChannelConfigTable)")) {
+        while (pragmaQuery2.next()) {
+            if (pragmaQuery2.value(1).toString() == "primary_conversion_coefficient") {
+                hasPrimaryConversionCoefficient = true;
+                break;
+            }
+        }
+    }
+    if (!hasPrimaryConversionCoefficient) {
+        qDebug() << "Adding primary_conversion_coefficient column to VoltageModuleChannelConfigTable";
+        if (!query.exec("ALTER TABLE VoltageModuleChannelConfigTable ADD COLUMN primary_conversion_coefficient REAL DEFAULT 1.0")) {
+            qDebug() << "Failed to add primary_conversion_coefficient column:" << query.lastError().text();
+            return false;
+        }
+    }
+
+    // 检查并处理已存在的表没有 scale_factor 字段的情况（数据库升级）
+    QSqlQuery pragmaQuery3(m_database);
+    bool hasScaleFactor = false;
+    if (pragmaQuery3.exec("PRAGMA table_info(VoltageModuleChannelConfigTable)")) {
+        while (pragmaQuery3.next()) {
+            if (pragmaQuery3.value(1).toString() == "scale_factor") {
+                hasScaleFactor = true;
+                break;
+            }
+        }
+    }
+    if (!hasScaleFactor) {
+        qDebug() << "Adding scale_factor column to VoltageModuleChannelConfigTable";
+        if (!query.exec("ALTER TABLE VoltageModuleChannelConfigTable ADD COLUMN scale_factor REAL DEFAULT 1.0")) {
+            qDebug() << "Failed to add scale_factor column:" << query.lastError().text();
+            return false;
+        }
+    }
+
     return true;
 }
 
@@ -669,8 +759,8 @@ bool DatabaseManager::saveVoltageModuleChannelConfig(const VoltageModuleChannelC
     if (config.id <= 0) {
         // 新增
         query.prepare("INSERT INTO VoltageModuleChannelConfigTable "
-                      "(device_channel_number, channel_name, channel_type, phase, kafka_topic_name, kafka_channel_number, conversion_coefficient) "
-                      "VALUES (?, ?, ?, ?, ?, ?, ?)");
+                      "(device_channel_number, channel_name, channel_type, phase, kafka_topic_name, kafka_channel_number, conversion_coefficient, primary_conversion_coefficient, scale_factor) "
+                      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
         query.addBindValue(config.deviceChannelNumber);
         query.addBindValue(config.channelName);
         query.addBindValue(config.channelType);
@@ -678,11 +768,13 @@ bool DatabaseManager::saveVoltageModuleChannelConfig(const VoltageModuleChannelC
         query.addBindValue(config.kafkaTopicName);
         query.addBindValue(config.kafkaChannelNumber);
         query.addBindValue(config.conversionCoefficient);
+        query.addBindValue(config.primaryConversionCoefficient);
+        query.addBindValue(config.scaleFactor);
     } else {
         // 更新
         query.prepare("UPDATE VoltageModuleChannelConfigTable SET "
                       "device_channel_number = ?, channel_name = ?, channel_type = ?, phase = ?, "
-                      "kafka_topic_name = ?, kafka_channel_number = ?, conversion_coefficient = ? "
+                      "kafka_topic_name = ?, kafka_channel_number = ?, conversion_coefficient = ?, primary_conversion_coefficient = ?, scale_factor = ? "
                       "WHERE id = ?");
         query.addBindValue(config.deviceChannelNumber);
         query.addBindValue(config.channelName);
@@ -691,6 +783,8 @@ bool DatabaseManager::saveVoltageModuleChannelConfig(const VoltageModuleChannelC
         query.addBindValue(config.kafkaTopicName);
         query.addBindValue(config.kafkaChannelNumber);
         query.addBindValue(config.conversionCoefficient);
+        query.addBindValue(config.primaryConversionCoefficient);
+        query.addBindValue(config.scaleFactor);
         query.addBindValue(config.id);
     }
 
@@ -729,6 +823,7 @@ VoltageModuleChannelConfig DatabaseManager::loadVoltageModuleChannelConfig(int i
         config.kafkaTopicName = query.value("kafka_topic_name").toString();
         config.kafkaChannelNumber = query.value("kafka_channel_number").toInt();
         config.conversionCoefficient = query.value("conversion_coefficient").toDouble();
+        config.primaryConversionCoefficient = query.value("primary_conversion_coefficient").toDouble();
     }
 
     return config;
@@ -751,6 +846,8 @@ QList<VoltageModuleChannelConfig> DatabaseManager::getAllVoltageModuleChannelCon
             config.kafkaTopicName = query.value("kafka_topic_name").toString();
             config.kafkaChannelNumber = query.value("kafka_channel_number").toInt();
             config.conversionCoefficient = query.value("conversion_coefficient").toDouble();
+            config.primaryConversionCoefficient = query.value("primary_conversion_coefficient").toDouble();
+            config.scaleFactor = query.value("scale_factor").toDouble();
             configs.append(config);
         }
     }
@@ -776,6 +873,8 @@ QList<VoltageModuleChannelConfig> DatabaseManager::getVoltageModuleChannelConfig
             config.kafkaTopicName = query.value("kafka_topic_name").toString();
             config.kafkaChannelNumber = query.value("kafka_channel_number").toInt();
             config.conversionCoefficient = query.value("conversion_coefficient").toDouble();
+            config.primaryConversionCoefficient = query.value("primary_conversion_coefficient").toDouble();
+            config.scaleFactor = query.value("scale_factor").toDouble();
             configs.append(config);
         }
     }
