@@ -48,6 +48,7 @@ SOURCES += \
     ConfigWidgets/voltageanalogconfigwidget.cpp \
     ConfigWidgets/voltagemoduleconfigwidget.cpp \
     Database/databasemanager.cpp \
+    Database/JudgmentNotificationManager.cpp \
     Delegate/Delegate.cpp \
     Dialog/aboutdialog.cpp \
     Dialog/channelacsetdlg.cpp \
@@ -111,6 +112,7 @@ HEADERS += \
     ConfigWidgets/voltageanalogconfigwidget.h \
     ConfigWidgets/voltagemoduleconfigwidget.h \
     Database/databasemanager.h \
+    Database/JudgmentNotificationManager.h \
     Delegate/delegate.h \
     Dialog/aboutdialog.h \
     Dialog/channelacsetdlg.h \

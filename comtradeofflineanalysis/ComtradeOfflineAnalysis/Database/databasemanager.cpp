@@ -2010,8 +2010,15 @@ bool DatabaseManager::syncJudgmentConfigs(const QString& sourceTable,
     }
 
     qDebug() << "Judgment configs synchronized for source table:" << sourceTable;
+    emit judgmentConfigUpdated(sourceTable);
     return true;
 }
+
+void DatabaseManager::notifyJudgmentConfigUpdated(const QString& sourceTable)
+{
+    emit judgmentConfigUpdated(sourceTable);
+}
+
 bool DatabaseManager::createPrimaryComponentTable()
 {
     QSqlQuery query(m_database);
@@ -2554,6 +2561,7 @@ bool DatabaseManager::syncBusJudgmentConfigs(const QString &stationName, const Q
     }
 
     qDebug() << "Bus judgment configs synchronized successfully";
+    emit judgmentConfigUpdated("BusVoltageGroupTable");
     return true;
 }
 
@@ -2975,6 +2983,7 @@ bool DatabaseManager::syncLineJudgmentConfigs(const QString &stationName, const 
     }
 
     qDebug() << "Line judgment configs synchronized successfully";
+    emit judgmentConfigUpdated("LineCurrentGroupTable");
     return true;
 }
 bool DatabaseManager::createGeneratorProtectionTable()
@@ -3730,6 +3739,7 @@ bool DatabaseManager::syncGeneratorJudgmentConfigs(const QString &stationName, c
     }
 
     qDebug() << "Generator judgment configs synchronized successfully";
+    emit judgmentConfigUpdated("GeneratorProtectionTable");
     return true;
 }
 
@@ -4268,6 +4278,7 @@ bool DatabaseManager::syncExciterJudgmentConfigs(const QString &stationName, con
     }
 
     qDebug() << "Exciter judgment configs synchronized successfully";
+    emit judgmentConfigUpdated("ExciterProtectionTable");
     return true;
 }
 
@@ -5135,6 +5146,7 @@ bool DatabaseManager::syncTransformerJudgmentConfigs(const QString &stationName,
     }
 
     qDebug() << "Transformer judgment configs synchronized successfully";
+    emit judgmentConfigUpdated("TransformerProtectionTable");
     return true;
 }
 

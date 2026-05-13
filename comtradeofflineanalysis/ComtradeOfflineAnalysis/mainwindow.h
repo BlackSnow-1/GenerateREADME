@@ -10,6 +10,8 @@
 #include <QFile>
 #include <QThread>
 #include <QProcess>
+#include <QMenuBar>
+#include <QAction>
 #include "ConfigWidgets/configmainwindow.h"
 
 #define     _read_success   0

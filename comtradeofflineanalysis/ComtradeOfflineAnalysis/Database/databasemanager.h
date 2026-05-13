@@ -302,6 +302,13 @@ public:
     // 重置表的auto_increment值
     bool resetAutoIncrement(const QString& tableName);
 
+    // 通知判据配置已更新（供外部/内部调用以触发 WebSocket 广播）
+    void notifyJudgmentConfigUpdated(const QString& sourceTable);
+
+signals:
+    // 判据配置已更新，通知所有监听者（含 JudgmentNotificationManager）
+    void judgmentConfigUpdated(const QString& sourceTable);
+
 private:
     explicit DatabaseManager(QObject *parent = nullptr);
     static DatabaseManager* m_instance;

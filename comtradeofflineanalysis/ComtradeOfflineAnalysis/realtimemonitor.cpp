@@ -13,6 +13,7 @@
 RealTimeMonitor::RealTimeMonitor(QWidget *parent)
     : QWidget(parent)
     , m_ws(nullptr)
+    , m_judgmentNotifier(nullptr)
     , m_isConnected(false)
     , m_paused(false)
     , m_timeWindowSeconds(10)
@@ -202,13 +203,15 @@ void RealTimeMonitor::clearAllSubplots()
 void RealTimeMonitor::start()
 {
     qDebug() << "RealTimeMonitor::start() called";
-    QString url = "ws://172.17.76.155:9003";
+    QString url = "ws://172.17.76.155:9004";
     qDebug() << "Creating WebSocketManager with URL:" << url;
     m_ws = new WebSocketManager(url, this);
     qDebug() << "Connecting signals...";
     connect(m_ws, &WebSocketManager::connected, this, &RealTimeMonitor::onConnected);
     connect(m_ws, &WebSocketManager::disconnected, this, &RealTimeMonitor::onDisconnected);
     connect(m_ws, &WebSocketManager::textMessageReceived, this, &RealTimeMonitor::onDataReceived);
+    qDebug() << "Creating JudgmentNotificationManager...";
+    m_judgmentNotifier = new JudgmentNotificationManager(DatabaseManager::instance(), m_ws, this);
     qDebug() << "Calling connectToServer()...";
     m_ws->connectToServer();
     qDebug() << "connectToServer() returned";

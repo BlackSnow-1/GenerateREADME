@@ -20,6 +20,8 @@
 #include "WebsocketManager/websocketmanager.h"
 #include "WebsocketManager/qcustomplot.h"
 #include "WebsocketManager/debugmanagerdialog.h"
+#include "Database/JudgmentNotificationManager.h"
+#include "Database/databasemanager.h"
 
 // 专业时间刻度生成器：根据时间窗口动态调整显示格式
 // - 0-5秒：显示 ss.mmm（秒.毫秒）
@@ -171,6 +173,7 @@ private:
 
     // WebSocket
     WebSocketManager *m_ws;
+    JudgmentNotificationManager *m_judgmentNotifier;
 
     // 通道信息
     struct ChannelInfo {
