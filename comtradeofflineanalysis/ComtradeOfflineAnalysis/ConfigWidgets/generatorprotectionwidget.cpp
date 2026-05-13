@@ -77,9 +77,10 @@ void GeneratorProtectionWidget::refreshData()
     // 9: 无功投入
     int colCount = 1 + 4*2 + 1; // 实际上频率有两个值，但投入只有一个，所以列数 = 1 + 3*2 + 2 = 1+6+2=9? 算了，按实际列数来。
     // 直接用固定列数
-    m_tableWidget->setColumnCount(10);
+    m_tableWidget->setColumnCount(12);
     QStringList headers;
     headers << "发电机名称"
+            << "纵向差流保护(%)" << "投入"
             << "横向差流保护(%)" << "投入"
             << "逆功率保护(%)" << "投入"
             << "频率高越限(Hz)" << "频率低越限(Hz)" << "频率保护投入"
@@ -93,15 +94,17 @@ void GeneratorProtectionWidget::refreshData()
     m_tableWidget->horizontalHeader()->setStretchLastSection(false);
     // 列宽：名称240，判据值95，投入85
     m_tableWidget->setColumnWidth(0, 240);  // 发电机名称
-    m_tableWidget->setColumnWidth(1, 95);   // 横向差流保护(%)
+    m_tableWidget->setColumnWidth(1, 95);   // 纵向差流值
     m_tableWidget->setColumnWidth(2, 85);   // 投入
-    m_tableWidget->setColumnWidth(3, 95);   // 逆功率保护(%)
+    m_tableWidget->setColumnWidth(3, 95);   // 横向差流值
     m_tableWidget->setColumnWidth(4, 85);   // 投入
-    m_tableWidget->setColumnWidth(5, 100);  // 频率高越限(Hz)
-    m_tableWidget->setColumnWidth(6, 100);  // 频率低越限(Hz)
-    m_tableWidget->setColumnWidth(7, 90);   // 频率保护投入
-    m_tableWidget->setColumnWidth(8, 95);   // 无功保护(%)
-    m_tableWidget->setColumnWidth(9, 85);   // 投入
+    m_tableWidget->setColumnWidth(5, 95);   // 逆功率值
+    m_tableWidget->setColumnWidth(6, 85);   // 投入
+    m_tableWidget->setColumnWidth(7, 100);  // 频率高越限(Hz)
+    m_tableWidget->setColumnWidth(8, 100); // 频率低越限(Hz)
+    m_tableWidget->setColumnWidth(9, 90);  // 频率保护投入
+    m_tableWidget->setColumnWidth(10, 95);  // 无功保护(%)
+    m_tableWidget->setColumnWidth(11, 85);  // 投入
 
     m_tableWidget->setRowCount(generators.size());
 
@@ -138,17 +141,20 @@ void GeneratorProtectionWidget::refreshData()
             return chk;
         };
 
-        // 横向差流
-        QDoubleSpinBox *transDiffSpin = addDoubleSpinBox(i, 1, config["transverse_diff_limit"].toDouble(), config["transverse_diff_enabled"].toBool());
-        addCheckBox(i, 2, config["transverse_diff_enabled"].toBool(), transDiffSpin);
-        // 逆功率
-        QDoubleSpinBox *revPowerSpin = addDoubleSpinBox(i, 3, config["reverse_power_limit"].toDouble(), config["reverse_power_enabled"].toBool());
-        addCheckBox(i, 4, config["reverse_power_enabled"].toBool(), revPowerSpin);
-        // 频率高
-        QDoubleSpinBox *freqHighSpin = addDoubleSpinBox(i, 5, config["freq_high_limit"].toDouble(), config["freq_enabled"].toBool());
-        // 频率低
-        QDoubleSpinBox *freqLowSpin = addDoubleSpinBox(i, 6, config["freq_low_limit"].toDouble(), config["freq_enabled"].toBool());
-        // 频率投入（控制两个 spin 的启用）
+        // 纵向差流（新增，列1-2）
+        QDoubleSpinBox *longDiffSpin = addDoubleSpinBox(i, 1, config["longitudinal_diff_limit"].toDouble(), config["longitudinal_diff_enabled"].toBool());
+        addCheckBox(i, 2, config["longitudinal_diff_enabled"].toBool(), longDiffSpin);
+        // 横向差流（列3-4）
+        QDoubleSpinBox *transDiffSpin = addDoubleSpinBox(i, 3, config["transverse_diff_limit"].toDouble(), config["transverse_diff_enabled"].toBool());
+        addCheckBox(i, 4, config["transverse_diff_enabled"].toBool(), transDiffSpin);
+        // 逆功率（列5-6）
+        QDoubleSpinBox *revPowerSpin = addDoubleSpinBox(i, 5, config["reverse_power_limit"].toDouble(), config["reverse_power_enabled"].toBool());
+        addCheckBox(i, 6, config["reverse_power_enabled"].toBool(), revPowerSpin);
+        // 频率高（列7）
+        QDoubleSpinBox *freqHighSpin = addDoubleSpinBox(i, 7, config["freq_high_limit"].toDouble(), config["freq_enabled"].toBool());
+        // 频率低（列8）
+        QDoubleSpinBox *freqLowSpin = addDoubleSpinBox(i, 8, config["freq_low_limit"].toDouble(), config["freq_enabled"].toBool());
+        // 频率投入（列9，控制两个 spin 的启用）
         QCheckBox *freqChk = new QCheckBox();
         freqChk->setChecked(config["freq_enabled"].toBool());
         connect(freqChk, &QCheckBox::toggled, [freqHighSpin, freqLowSpin](bool on) {
@@ -157,10 +163,10 @@ void GeneratorProtectionWidget::refreshData()
         });
         freqHighSpin->setEnabled(config["freq_enabled"].toBool());
         freqLowSpin->setEnabled(config["freq_enabled"].toBool());
-        m_tableWidget->setCellWidget(i, 7, freqChk);
-        // 无功
-        QDoubleSpinBox *reactiveSpin = addDoubleSpinBox(i, 8, config["reactive_power_limit"].toDouble(), config["reactive_power_enabled"].toBool());
-        addCheckBox(i, 9, config["reactive_power_enabled"].toBool(), reactiveSpin);
+        m_tableWidget->setCellWidget(i, 9, freqChk);
+        // 无功（列10-11）
+        QDoubleSpinBox *reactiveSpin = addDoubleSpinBox(i, 10, config["reactive_power_limit"].toDouble(), config["reactive_power_enabled"].toBool());
+        addCheckBox(i, 11, config["reactive_power_enabled"].toBool(), reactiveSpin);
     }
 
     for (int i = 0; i < m_tableWidget->rowCount(); ++i) {
@@ -176,17 +182,21 @@ void GeneratorProtectionWidget::onSave()
     for (int i = 0; i < m_tableWidget->rowCount(); ++i) {
         int componentId = m_componentIds[i];
 
-        QDoubleSpinBox *transDiffSpin = qobject_cast<QDoubleSpinBox*>(m_tableWidget->cellWidget(i, 1));
-        QCheckBox *transDiffChk = qobject_cast<QCheckBox*>(m_tableWidget->cellWidget(i, 2));
-        QDoubleSpinBox *revPowerSpin = qobject_cast<QDoubleSpinBox*>(m_tableWidget->cellWidget(i, 3));
-        QCheckBox *revPowerChk = qobject_cast<QCheckBox*>(m_tableWidget->cellWidget(i, 4));
-        QDoubleSpinBox *freqHighSpin = qobject_cast<QDoubleSpinBox*>(m_tableWidget->cellWidget(i, 5));
-        QDoubleSpinBox *freqLowSpin = qobject_cast<QDoubleSpinBox*>(m_tableWidget->cellWidget(i, 6));
-        QCheckBox *freqChk = qobject_cast<QCheckBox*>(m_tableWidget->cellWidget(i, 7));
-        QDoubleSpinBox *reactiveSpin = qobject_cast<QDoubleSpinBox*>(m_tableWidget->cellWidget(i, 8));
-        QCheckBox *reactiveChk = qobject_cast<QCheckBox*>(m_tableWidget->cellWidget(i, 9));
+        QDoubleSpinBox *longDiffSpin = qobject_cast<QDoubleSpinBox*>(m_tableWidget->cellWidget(i, 1));
+        QCheckBox *longDiffChk = qobject_cast<QCheckBox*>(m_tableWidget->cellWidget(i, 2));
+        QDoubleSpinBox *transDiffSpin = qobject_cast<QDoubleSpinBox*>(m_tableWidget->cellWidget(i, 3));
+        QCheckBox *transDiffChk = qobject_cast<QCheckBox*>(m_tableWidget->cellWidget(i, 4));
+        QDoubleSpinBox *revPowerSpin = qobject_cast<QDoubleSpinBox*>(m_tableWidget->cellWidget(i, 5));
+        QCheckBox *revPowerChk = qobject_cast<QCheckBox*>(m_tableWidget->cellWidget(i, 6));
+        QDoubleSpinBox *freqHighSpin = qobject_cast<QDoubleSpinBox*>(m_tableWidget->cellWidget(i, 7));
+        QDoubleSpinBox *freqLowSpin = qobject_cast<QDoubleSpinBox*>(m_tableWidget->cellWidget(i, 8));
+        QCheckBox *freqChk = qobject_cast<QCheckBox*>(m_tableWidget->cellWidget(i, 9));
+        QDoubleSpinBox *reactiveSpin = qobject_cast<QDoubleSpinBox*>(m_tableWidget->cellWidget(i, 10));
+        QCheckBox *reactiveChk = qobject_cast<QCheckBox*>(m_tableWidget->cellWidget(i, 11));
 
         QVariantMap config;
+        config["longitudinal_diff_limit"] = longDiffSpin->value();
+        config["longitudinal_diff_enabled"] = longDiffChk->isChecked() ? 1 : 0;
         config["transverse_diff_limit"] = transDiffSpin->value();
         config["transverse_diff_enabled"] = transDiffChk->isChecked() ? 1 : 0;
         config["reverse_power_limit"] = revPowerSpin->value();

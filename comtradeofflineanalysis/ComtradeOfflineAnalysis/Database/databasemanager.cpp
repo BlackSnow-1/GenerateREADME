@@ -64,7 +64,7 @@ static QList<JudgmentMapping> getJudgmentMappings()
         "{\"CurrentPositiveIncrement\": %1}", "sudden_change_value", "current", "phase_%1"
     });
     mappings << (JudgmentMapping{
-        "CurrentAnalogChannelConfigTable", "current_difference_enabled", 13, "差流越限",
+        "CurrentAnalogChannelConfigTable", "current_difference_enabled", 23, "电流变差",
         "{\"Limit\": %1}", "current_difference_value", "current", "phase_%1"
     });
 
@@ -2993,6 +2993,8 @@ bool DatabaseManager::createGeneratorProtectionTable()
         CREATE TABLE IF NOT EXISTS GeneratorProtectionTable (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             component_id INTEGER NOT NULL UNIQUE,
+            longitudinal_diff_limit REAL DEFAULT 0.5,
+            longitudinal_diff_enabled INTEGER DEFAULT 1,
             transverse_diff_limit REAL DEFAULT 0.5,
             transverse_diff_enabled INTEGER DEFAULT 1,
             reverse_power_limit REAL DEFAULT 0.05,
@@ -3005,6 +3007,10 @@ bool DatabaseManager::createGeneratorProtectionTable()
             FOREIGN KEY (component_id) REFERENCES PrimaryComponentTable(id) ON DELETE CASCADE
         )
     )";
+    // 迁移：尝试添加纵向差流列（如果表已存在且缺少该列则成功；如果表不存在则静默失败，后续 CREATE 会处理）
+    QSqlQuery migQuery(m_database);
+    migQuery.exec("ALTER TABLE GeneratorProtectionTable ADD COLUMN longitudinal_diff_limit REAL DEFAULT 0.5");
+    migQuery.exec("ALTER TABLE GeneratorProtectionTable ADD COLUMN longitudinal_diff_enabled INTEGER DEFAULT 1");
     return query.exec(sql);
 }
 bool DatabaseManager::createGeneratorConfigTable()
@@ -3370,6 +3376,8 @@ bool DatabaseManager::saveGeneratorProtection(int componentId, const QVariantMap
         // 更新
         query.prepare(R"(
             UPDATE GeneratorProtectionTable SET
+                longitudinal_diff_limit = :longitudinal_diff_limit,
+                longitudinal_diff_enabled = :longitudinal_diff_enabled,
                 transverse_diff_limit = :transverse_diff_limit,
                 transverse_diff_enabled = :transverse_diff_enabled,
                 reverse_power_limit = :reverse_power_limit,
@@ -3385,12 +3393,14 @@ bool DatabaseManager::saveGeneratorProtection(int componentId, const QVariantMap
         // 插入
         query.prepare(R"(
             INSERT INTO GeneratorProtectionTable (
-                component_id, transverse_diff_limit, transverse_diff_enabled,
+                component_id, longitudinal_diff_limit, longitudinal_diff_enabled,
+                transverse_diff_limit, transverse_diff_enabled,
                 reverse_power_limit, reverse_power_enabled,
                 freq_high_limit, freq_low_limit, freq_enabled,
                 reactive_power_limit, reactive_power_enabled
             ) VALUES (
-                :component_id, :transverse_diff_limit, :transverse_diff_enabled,
+                :component_id, :longitudinal_diff_limit, :longitudinal_diff_enabled,
+                :transverse_diff_limit, :transverse_diff_enabled,
                 :reverse_power_limit, :reverse_power_enabled,
                 :freq_high_limit, :freq_low_limit, :freq_enabled,
                 :reactive_power_limit, :reactive_power_enabled
@@ -3398,6 +3408,8 @@ bool DatabaseManager::saveGeneratorProtection(int componentId, const QVariantMap
         )");
     }
     query.bindValue(":component_id", componentId);
+    query.bindValue(":longitudinal_diff_limit", config["longitudinal_diff_limit"]);
+    query.bindValue(":longitudinal_diff_enabled", config["longitudinal_diff_enabled"]);
     query.bindValue(":transverse_diff_limit", config["transverse_diff_limit"]);
     query.bindValue(":transverse_diff_enabled", config["transverse_diff_enabled"]);
     query.bindValue(":reverse_power_limit", config["reverse_power_limit"]);
@@ -3418,6 +3430,8 @@ QVariantMap DatabaseManager::loadGeneratorProtection(int componentId)
     query.prepare("SELECT * FROM GeneratorProtectionTable WHERE component_id = ?");
     query.addBindValue(componentId);
     if (query.exec() && query.next()) {
+        config["longitudinal_diff_limit"] = query.value("longitudinal_diff_limit");
+        config["longitudinal_diff_enabled"] = query.value("longitudinal_diff_enabled");
         config["transverse_diff_limit"] = query.value("transverse_diff_limit");
         config["transverse_diff_enabled"] = query.value("transverse_diff_enabled");
         config["reverse_power_limit"] = query.value("reverse_power_limit");
@@ -3429,6 +3443,8 @@ QVariantMap DatabaseManager::loadGeneratorProtection(int componentId)
         config["reactive_power_enabled"] = query.value("reactive_power_enabled");
     } else {
         // 默认值
+        config["longitudinal_diff_limit"] = 0.5;
+        config["longitudinal_diff_enabled"] = 1;
         config["transverse_diff_limit"] = 0.5;
         config["transverse_diff_enabled"] = 1;
         config["reverse_power_limit"] = 0.05;
@@ -3458,6 +3474,8 @@ QList<QVariantMap> DatabaseManager::getAllGeneratorProtections()
     while (query.next()) {
         QVariantMap config;
         config["component_id"] = query.value("component_id").toInt();
+        config["longitudinal_diff_limit"] = query.value("longitudinal_diff_limit");
+        config["longitudinal_diff_enabled"] = query.value("longitudinal_diff_enabled");
         config["transverse_diff_limit"] = query.value("transverse_diff_limit");
         config["transverse_diff_enabled"] = query.value("transverse_diff_enabled");
         config["reverse_power_limit"] = query.value("reverse_power_limit");
@@ -3586,9 +3604,10 @@ bool DatabaseManager::syncGeneratorJudgmentConfigs(const QString &stationName, c
         QString paramField;
     };
     QList<GeneratorJudgmentMapping> mappings = {
-        {"transverse_diff_enabled", 13, "横向差流保护", "{\"Limit\": %1}", "transverse_diff_limit"},
+        {"longitudinal_diff_enabled", 25, "纵向差流保护", "{\"Limit\": %1}", "longitudinal_diff_limit"},
+        {"transverse_diff_enabled", 24, "横向差流保护", "{\"Limit\": %1}", "transverse_diff_limit"},
         {"reverse_power_enabled", 19, "逆功率保护", "{\"Limit\": %1}", "reverse_power_limit"},
-        {"freq_enabled", 7, "频率越限", "{\"UpperLimit\": %1, \"LowerLimit\": %2}", "freq_high_limit,freq_low_limit"},
+        {"freq_enabled", 204, "发电机频率越限", "{\"UpperLimit\": %1, \"LowerLimit\": %2}", "freq_high_limit,freq_low_limit"},
         {"reactive_power_enabled", 203, "无功保护", "{\"Limit\": %1}", "reactive_power_limit"}
     };
 
