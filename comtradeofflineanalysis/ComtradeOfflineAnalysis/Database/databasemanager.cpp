@@ -3004,6 +3004,8 @@ bool DatabaseManager::createGeneratorProtectionTable()
             freq_enabled INTEGER DEFAULT 1,
             reactive_power_limit REAL DEFAULT 1.1,
             reactive_power_enabled INTEGER DEFAULT 1,
+            low_freq_overcurrent_limit REAL DEFAULT 0.5,
+            low_freq_overcurrent_enabled INTEGER DEFAULT 1,
             FOREIGN KEY (component_id) REFERENCES PrimaryComponentTable(id) ON DELETE CASCADE
         )
     )";
@@ -3011,6 +3013,8 @@ bool DatabaseManager::createGeneratorProtectionTable()
     QSqlQuery migQuery(m_database);
     migQuery.exec("ALTER TABLE GeneratorProtectionTable ADD COLUMN longitudinal_diff_limit REAL DEFAULT 0.5");
     migQuery.exec("ALTER TABLE GeneratorProtectionTable ADD COLUMN longitudinal_diff_enabled INTEGER DEFAULT 1");
+    migQuery.exec("ALTER TABLE GeneratorProtectionTable ADD COLUMN low_freq_overcurrent_limit REAL DEFAULT 0.5");
+    migQuery.exec("ALTER TABLE GeneratorProtectionTable ADD COLUMN low_freq_overcurrent_enabled INTEGER DEFAULT 1");
     return query.exec(sql);
 }
 bool DatabaseManager::createGeneratorConfigTable()
@@ -3386,7 +3390,9 @@ bool DatabaseManager::saveGeneratorProtection(int componentId, const QVariantMap
                 freq_low_limit = :freq_low_limit,
                 freq_enabled = :freq_enabled,
                 reactive_power_limit = :reactive_power_limit,
-                reactive_power_enabled = :reactive_power_enabled
+                reactive_power_enabled = :reactive_power_enabled,
+                low_freq_overcurrent_limit = :low_freq_overcurrent_limit,
+                low_freq_overcurrent_enabled = :low_freq_overcurrent_enabled
             WHERE component_id = :component_id
         )");
     } else {
@@ -3397,13 +3403,15 @@ bool DatabaseManager::saveGeneratorProtection(int componentId, const QVariantMap
                 transverse_diff_limit, transverse_diff_enabled,
                 reverse_power_limit, reverse_power_enabled,
                 freq_high_limit, freq_low_limit, freq_enabled,
-                reactive_power_limit, reactive_power_enabled
+                reactive_power_limit, reactive_power_enabled,
+                low_freq_overcurrent_limit, low_freq_overcurrent_enabled
             ) VALUES (
                 :component_id, :longitudinal_diff_limit, :longitudinal_diff_enabled,
                 :transverse_diff_limit, :transverse_diff_enabled,
                 :reverse_power_limit, :reverse_power_enabled,
                 :freq_high_limit, :freq_low_limit, :freq_enabled,
-                :reactive_power_limit, :reactive_power_enabled
+                :reactive_power_limit, :reactive_power_enabled,
+                :low_freq_overcurrent_limit, :low_freq_overcurrent_enabled
             )
         )");
     }
@@ -3419,6 +3427,8 @@ bool DatabaseManager::saveGeneratorProtection(int componentId, const QVariantMap
     query.bindValue(":freq_enabled", config["freq_enabled"]);
     query.bindValue(":reactive_power_limit", config["reactive_power_limit"]);
     query.bindValue(":reactive_power_enabled", config["reactive_power_enabled"]);
+    query.bindValue(":low_freq_overcurrent_limit", config["low_freq_overcurrent_limit"]);
+    query.bindValue(":low_freq_overcurrent_enabled", config["low_freq_overcurrent_enabled"]);
 
     return query.exec();
 }
@@ -3441,6 +3451,8 @@ QVariantMap DatabaseManager::loadGeneratorProtection(int componentId)
         config["freq_enabled"] = query.value("freq_enabled");
         config["reactive_power_limit"] = query.value("reactive_power_limit");
         config["reactive_power_enabled"] = query.value("reactive_power_enabled");
+        config["low_freq_overcurrent_limit"] = query.value("low_freq_overcurrent_limit");
+        config["low_freq_overcurrent_enabled"] = query.value("low_freq_overcurrent_enabled");
     } else {
         // 默认值
         config["longitudinal_diff_limit"] = 0.5;
@@ -3454,6 +3466,8 @@ QVariantMap DatabaseManager::loadGeneratorProtection(int componentId)
         config["freq_enabled"] = 1;
         config["reactive_power_limit"] = 1.1;
         config["reactive_power_enabled"] = 1;
+        config["low_freq_overcurrent_limit"] = 0.5;
+        config["low_freq_overcurrent_enabled"] = 1;
     }
     return config;
 }
@@ -3577,6 +3591,8 @@ bool DatabaseManager::syncGeneratorJudgmentConfigs(const QString &stationName, c
             g.xs,
             g.xd_prime,
             -- 保护参数
+            p.longitudinal_diff_limit,
+            p.longitudinal_diff_enabled,
             p.transverse_diff_limit,
             p.transverse_diff_enabled,
             p.reverse_power_limit,
@@ -3585,7 +3601,9 @@ bool DatabaseManager::syncGeneratorJudgmentConfigs(const QString &stationName, c
             p.freq_low_limit,
             p.freq_enabled,
             p.reactive_power_limit,
-            p.reactive_power_enabled
+            p.reactive_power_enabled,
+            p.low_freq_overcurrent_limit,
+            p.low_freq_overcurrent_enabled
         FROM GeneratorConfigTable g
         LEFT JOIN GeneratorProtectionTable p ON g.component_id = p.component_id
     )";
@@ -3604,11 +3622,12 @@ bool DatabaseManager::syncGeneratorJudgmentConfigs(const QString &stationName, c
         QString paramField;
     };
     QList<GeneratorJudgmentMapping> mappings = {
-        {"longitudinal_diff_enabled", 25, "纵向差流保护", "{\"Limit\": %1}", "longitudinal_diff_limit"},
-        {"transverse_diff_enabled", 24, "横向差流保护", "{\"Limit\": %1}", "transverse_diff_limit"},
-        {"reverse_power_enabled", 19, "逆功率保护", "{\"Limit\": %1}", "reverse_power_limit"},
+        {"longitudinal_diff_enabled", 25, "纵向差流", "{\"Limit\": %1}", "longitudinal_diff_limit"},
+        {"transverse_diff_enabled", 24, "横向差流", "{\"Limit\": %1}", "transverse_diff_limit"},
+        {"reverse_power_enabled", 19, "逆功率", "{\"Limit\": %1}", "reverse_power_limit"},
         {"freq_enabled", 204, "发电机频率越限", "{\"UpperLimit\": %1, \"LowerLimit\": %2}", "freq_high_limit,freq_low_limit"},
-        {"reactive_power_enabled", 203, "无功保护", "{\"Limit\": %1}", "reactive_power_limit"}
+        {"reactive_power_enabled", 203, "无功反向", "{\"Limit\": %1}", "reactive_power_limit"},
+        {"low_freq_overcurrent_enabled", 205, "低频过流", "{\"Limit\": %1}", "low_freq_overcurrent_limit"}
     };
 
     // 构建 channel_fields JSON

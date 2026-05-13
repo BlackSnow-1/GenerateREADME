@@ -76,15 +76,16 @@ void GeneratorProtectionWidget::refreshData()
     // 8: 无功值
     // 9: 无功投入
     int colCount = 1 + 4*2 + 1; // 实际上频率有两个值，但投入只有一个，所以列数 = 1 + 3*2 + 2 = 1+6+2=9? 算了，按实际列数来。
-    // 直接用固定列数
-    m_tableWidget->setColumnCount(12);
+    // 直接用固定列数（增加低频过流判据：2列）
+    m_tableWidget->setColumnCount(14);
     QStringList headers;
     headers << "发电机名称"
-            << "纵向差流保护(%)" << "投入"
-            << "横向差流保护(%)" << "投入"
+            << "纵向差流(%)" << "投入"
+            << "横向差流(%)" << "投入"
             << "逆功率保护(%)" << "投入"
             << "频率高越限(Hz)" << "频率低越限(Hz)" << "频率保护投入"
-            << "无功保护(%)" << "投入";
+            << "无功反向(%)" << "投入"
+            << "低频过流(%)" << "投入";
     m_tableWidget->setHorizontalHeaderLabels(headers);
 
     // 表头样式 - 文字加粗
@@ -93,18 +94,20 @@ void GeneratorProtectionWidget::refreshData()
     );
     m_tableWidget->horizontalHeader()->setStretchLastSection(false);
     // 列宽：名称240，判据值95，投入85
-    m_tableWidget->setColumnWidth(0, 240);  // 发电机名称
-    m_tableWidget->setColumnWidth(1, 95);   // 纵向差流值
-    m_tableWidget->setColumnWidth(2, 85);   // 投入
-    m_tableWidget->setColumnWidth(3, 95);   // 横向差流值
-    m_tableWidget->setColumnWidth(4, 85);   // 投入
-    m_tableWidget->setColumnWidth(5, 95);   // 逆功率值
-    m_tableWidget->setColumnWidth(6, 85);   // 投入
-    m_tableWidget->setColumnWidth(7, 100);  // 频率高越限(Hz)
-    m_tableWidget->setColumnWidth(8, 100); // 频率低越限(Hz)
-    m_tableWidget->setColumnWidth(9, 90);  // 频率保护投入
-    m_tableWidget->setColumnWidth(10, 95);  // 无功保护(%)
-    m_tableWidget->setColumnWidth(11, 85);  // 投入
+    m_tableWidget->setColumnWidth(0, 200);  // 发电机名称
+    m_tableWidget->setColumnWidth(1, 85);   // 纵向差流值
+    m_tableWidget->setColumnWidth(2, 60);    // 投入
+    m_tableWidget->setColumnWidth(3, 85);   // 横向差流值
+    m_tableWidget->setColumnWidth(4, 60);   // 投入
+    m_tableWidget->setColumnWidth(5, 85);   // 逆功率值
+    m_tableWidget->setColumnWidth(6, 60);   // 投入
+    m_tableWidget->setColumnWidth(7, 85);   // 频率高越限(Hz)
+    m_tableWidget->setColumnWidth(8, 85);   // 频率低越限(Hz)
+    m_tableWidget->setColumnWidth(9, 60);   // 频率保护投入
+    m_tableWidget->setColumnWidth(10, 85);  // 无功保护(%)
+    m_tableWidget->setColumnWidth(11, 60);  // 投入
+    m_tableWidget->setColumnWidth(12, 85);  // 低频过流(%)
+    m_tableWidget->setColumnWidth(13, 60);  // 投入
 
     m_tableWidget->setRowCount(generators.size());
 
@@ -167,6 +170,9 @@ void GeneratorProtectionWidget::refreshData()
         // 无功（列10-11）
         QDoubleSpinBox *reactiveSpin = addDoubleSpinBox(i, 10, config["reactive_power_limit"].toDouble(), config["reactive_power_enabled"].toBool());
         addCheckBox(i, 11, config["reactive_power_enabled"].toBool(), reactiveSpin);
+        // 低频过流（列12-13，在无功反向前面）
+        QDoubleSpinBox *lowFreqOverSpin = addDoubleSpinBox(i, 12, config["low_freq_overcurrent_limit"].toDouble(), config["low_freq_overcurrent_enabled"].toBool());
+        addCheckBox(i, 13, config["low_freq_overcurrent_enabled"].toBool(), lowFreqOverSpin);
     }
 
     for (int i = 0; i < m_tableWidget->rowCount(); ++i) {
@@ -193,6 +199,8 @@ void GeneratorProtectionWidget::onSave()
         QCheckBox *freqChk = qobject_cast<QCheckBox*>(m_tableWidget->cellWidget(i, 9));
         QDoubleSpinBox *reactiveSpin = qobject_cast<QDoubleSpinBox*>(m_tableWidget->cellWidget(i, 10));
         QCheckBox *reactiveChk = qobject_cast<QCheckBox*>(m_tableWidget->cellWidget(i, 11));
+        QDoubleSpinBox *lowFreqOverSpin = qobject_cast<QDoubleSpinBox*>(m_tableWidget->cellWidget(i, 12));
+        QCheckBox *lowFreqOverChk = qobject_cast<QCheckBox*>(m_tableWidget->cellWidget(i, 13));
 
         QVariantMap config;
         config["longitudinal_diff_limit"] = longDiffSpin->value();
@@ -206,6 +214,8 @@ void GeneratorProtectionWidget::onSave()
         config["freq_enabled"] = freqChk->isChecked() ? 1 : 0;
         config["reactive_power_limit"] = reactiveSpin->value();
         config["reactive_power_enabled"] = reactiveChk->isChecked() ? 1 : 0;
+        config["low_freq_overcurrent_limit"] = lowFreqOverSpin->value();
+        config["low_freq_overcurrent_enabled"] = lowFreqOverChk->isChecked() ? 1 : 0;
 
         if (!DatabaseManager::instance()->saveGeneratorProtection(componentId, config)) {
             success = false;
