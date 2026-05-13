@@ -13,6 +13,9 @@
 #include <QMenuBar>
 #include <QAction>
 #include "ConfigWidgets/configmainwindow.h"
+#include "ConfigWidgets/createbackupdialog.h"
+#include "ConfigWidgets/versionmanagerdialog.h"
+#include "ConfigWidgets/backupsettingsdialog.h"
 
 #define     _read_success   0
 #define     _err_nofile     1
@@ -94,6 +97,10 @@ public slots:
     void slotOptions();
     void slotESC();
     void onTabChanged(int index);
+    // 配置管理菜单
+    void onCreateBackup();
+    void onOpenVersionManager();
+    void onBackupSettings();
 private slots:
     void on_mdiArea_subWindowActivated(QMdiSubWindow *arg1);
 signals:

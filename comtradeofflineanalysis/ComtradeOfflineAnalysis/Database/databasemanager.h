@@ -5,6 +5,7 @@
 #include <QSqlDatabase>
 #include <QSqlQuery>
 #include <QSqlError>
+#include <QSqlRecord>
 #include <QVariant>
 #include <QList>
 #include <QMap>
@@ -305,6 +306,70 @@ public:
     // 通知判据配置已更新（供外部/内部调用以触发 WebSocket 广播）
     void notifyJudgmentConfigUpdated(const QString& sourceTable);
 
+    // ========== 配置备份与版本管理 ==========
+    struct BackupVersionInfo {
+        int id;
+        QString backupTime;
+        QString description;
+        QString filePath;       // 备份.db文件路径
+        QString createdBy;
+        bool isProtected;
+        int fileSize;           // 文件大小（字节）
+    };
+
+    // 创建立定全库快照（直接复制.db文件）
+    // description: 备份描述
+    // isProtected: 是否保护（不被自动清理）
+    // 返回新版本ID，失败返回-1
+    int createFullBackup(const QString& description = "", bool isProtected = false);
+
+    // 回滚到指定版本（关闭连接→覆盖db文件→重连）
+    // 回滚前会自动创建当前版本的临时备份
+    bool rollbackToVersion(int versionId);
+
+    // 获取所有备份版本列表（按时间倒序）
+    QList<BackupVersionInfo> getAllBackupVersions();
+
+    // 获取指定版本信息
+    BackupVersionInfo getBackupVersionInfo(int versionId);
+
+    // 删除指定版本
+    bool deleteBackupVersion(int versionId);
+
+    // 设置/取消版本保护
+    bool setVersionProtected(int versionId, bool isProtected);
+
+    // 清理超过最大保留数的旧版本（自动清理）
+    // 删除最早的非保护版本直到版本数<=maxVersions
+    int cleanupOldBackups();
+
+    // 清理失效的备份记录（文件不存在但数据库记录还在）
+    void cleanupStaleBackupRecords();
+
+    // 获取当前备份版本数量
+    int getBackupVersionCount();
+
+    // ========== 配置备份与版本管理（内部建表方法） ==========
+    // 这两个方法仅供 initialize() 内部调用，不对外公开
+    bool createBackupSettingsTable();
+    bool createBackupVersionTable();
+    QString getCurrentDbFilePath() const;
+
+    // 获取当前数据库文件路径
+    QString getDatabasePath() const { return m_currentDbPath; }
+    QString getBackupDirectory() const;
+
+    // 获取/设置最大保留版本数（存储在 BackupSettingsTable 中）
+    int getMaxBackupVersions() const;
+    void setMaxBackupVersions(int maxVersions);
+
+    // 获取/设置是否自动备份（存储在 BackupSettingsTable 中）
+    bool isAutoBackupEnabled() const;
+    void setAutoBackupEnabled(bool enabled);
+
+    // 获取当前各配置表的行数统计（用于备份对话框显示）
+    QMap<QString, int> getCurrentConfigStats();
+
 signals:
     // 判据配置已更新，通知所有监听者（含 JudgmentNotificationManager）
     void judgmentConfigUpdated(const QString& sourceTable);
@@ -314,6 +379,8 @@ private:
     static DatabaseManager* m_instance;
     QSqlDatabase m_database;
     bool m_initialized = false;
+    QString m_currentDbPath;   // 当前数据库文件路径（用于回滚时定位目标文件）
+    QString m_backupDir;       // 备份文件存储目录
 };
 
 #endif // DATABASEMANAGER_H

@@ -189,6 +189,9 @@ ConfigMainWindow::ConfigMainWindow(QWidget *parent)
     // 连接数据变化信号
     connect(m_primaryComponentWidget, &PrimaryComponentWidget::dataChanged,
                 this, &ConfigMainWindow::onPrimaryComponentDataChanged);
+    // 连接配置回滚信号
+    connect(g_Signals, &GlobalSignals::configRolledBack,
+                this, &ConfigMainWindow::onConfigRolledBack);
     qDebug() << "ConfigMainWindow constructor finished";
 }
 
@@ -210,8 +213,8 @@ void ConfigMainWindow::setupUI()
 
 
     // 创建网络连接配置页面
-    NetworkConfigWidget *networkConfigWidget = new NetworkConfigWidget(this);
-    m_tabWidget->addTab(networkConfigWidget, "Kafka参数配置");
+    m_networkConfigWidget = new NetworkConfigWidget(this);
+    m_tabWidget->addTab(m_networkConfigWidget, "Kafka参数配置");
 
     m_voltageAnalogWidget = new VoltageAnalogConfigWidget(this);
     m_tabWidget->addTab(m_voltageAnalogWidget,"电压模拟量通道配置");
@@ -396,3 +399,63 @@ void ConfigMainWindow::onPrimaryComponentDataChanged()
     updateTransformerProtectionTab();
 }
 
+void ConfigMainWindow::refreshAllFixedWidgets()
+{
+    // 刷新所有固定Tab的数据（直接调用刷新方法）
+    if (m_systemConfigWidget) {
+        m_systemConfigWidget->loadCurrentConfig();
+    }
+    if (m_networkConfigWidget) {
+        m_networkConfigWidget->loadCurrentConfig();
+    }
+    if (m_voltageAnalogWidget) {
+        m_voltageAnalogWidget->loadChannelsFromModuleConfig();
+        m_voltageAnalogWidget->loadConfigs();
+    }
+    if (m_currentAnalogWidget) {
+        m_currentAnalogWidget->loadChannelsFromModuleConfig();
+        m_currentAnalogWidget->loadConfigs();
+    }
+    if (m_digitalChannelWidget) {
+        m_digitalChannelWidget->loadChannelsFromModuleConfig();
+        m_digitalChannelWidget->loadConfigs();
+    }
+    if (m_primaryComponentWidget) {
+        m_primaryComponentWidget->loadComponents();
+    }
+}
+
+void ConfigMainWindow::onConfigRolledBack()
+{
+    qDebug() << "Config rolled back, refreshing all tabs...";
+
+    // 重置所有动态Tab索引，强制重新检测
+    m_busVoltageGroupTabIndex = -1;
+    m_lineCurrentGroupTabIndex = -1;
+    m_generatorProtectionTabIndex = -1;
+    m_exciterProtectionTabIndex = -1;
+    m_transformerProtectionTabIndex = -1;
+
+    // 移除所有动态Tab（从后往前删避免索引偏移）
+    auto removeWidget = [&](QWidget*& w) {
+        if (w) {
+            int idx = m_tabWidget->indexOf(w);
+            if (idx >= 0) m_tabWidget->removeTab(idx);
+            delete w;
+            w = nullptr;
+        }
+    };
+    removeWidget(reinterpret_cast<QWidget*&>(m_transformerProtectionWidget));
+    removeWidget(reinterpret_cast<QWidget*&>(m_exciterProtectionWidget));
+    removeWidget(reinterpret_cast<QWidget*&>(m_generatorProtectionWidget));
+    removeWidget(reinterpret_cast<QWidget*&>(m_lineCurrentGroupWidget));
+    removeWidget(reinterpret_cast<QWidget*&>(m_busVoltageGroupWidget));
+
+    // 刷新固定Tab的数据
+    refreshAllFixedWidgets();
+
+    // 重新检测并创建动态Tab
+    onPrimaryComponentDataChanged();
+
+    qDebug() << "All tabs refreshed after rollback.";
+}

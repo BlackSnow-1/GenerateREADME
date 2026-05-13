@@ -16,11 +16,35 @@
 #include <QDataStream>
 #include <QFileInfo>
 #include <QMessageBox>
+#include <QMenu>
+#include <QMenuBar>
+#include <QInputDialog>
 #include "Dialog/myprogessbardlg.h"
 #include "Database/databasemanager.h"
 #include "ConfigWidgets/configmainwindow.h"
+#include "ConfigWidgets/createbackupdialog.h"
+#include "ConfigWidgets/versionmanagerdialog.h"
+#include "ConfigWidgets/backupsettingsdialog.h"
 #include "realtimemonitor.h"   // 新增实时监视页面
 #include "Config/recordmanagerdialog.h"
+void MainWindow::onBackupSettings()
+{
+    BackupSettingsDialog dlg(this);
+    dlg.exec();
+}
+
+void MainWindow::onCreateBackup()
+{
+    CreateBackupDialog dlg(this);
+    dlg.exec();
+}
+
+void MainWindow::onOpenVersionManager()
+{
+    VersionManagerDialog dlg(this);
+    dlg.exec();
+}
+
 QList<ComtradeInfo> gFileList;
 void LoadLastOpenPath();
 void SaveLastOpenPath();
@@ -81,6 +105,37 @@ MainWindow::MainWindow(QWidget *parent) :
     LoadRecentFiles();
     setupUI();
     connect(ui->actionAbout, SIGNAL(triggered()), this, SLOT(slotAbout()));
+
+    // ================= 新增配置管理菜单 =================
+    QMenuBar *menuBar = this->menuBar();
+    QAction *helpMenuAction = menuBar->actions().isEmpty() ? nullptr : menuBar->actions().last();
+    // 找到 Help 菜单位置，在其前面插入 Config 菜单
+    for (int i = 0; i < menuBar->actions().size(); ++i) {
+        if (menuBar->actions()[i]->text().contains(QString::fromUtf8("帮助")) ||
+            menuBar->actions()[i]->menu() != nullptr && menuBar->actions()[i]->menu()->title().contains(QString::fromUtf8("帮助"))) {
+            helpMenuAction = menuBar->actions()[i];
+            break;
+        }
+    }
+
+    QMenu *configMenu = new QMenu(QString::fromUtf8("配置管理(&C)"), menuBar);
+    menuBar->insertMenu(helpMenuAction, configMenu);
+
+    QAction *createBackupAction = new QAction(QIcon(), QString::fromUtf8("创建备份版本..."), this);
+    createBackupAction->setShortcut(QKeySequence(Qt::CTRL + Qt::SHIFT + Qt::Key_B));
+    connect(createBackupAction, &QAction::triggered, this, &MainWindow::onCreateBackup);
+    configMenu->addAction(createBackupAction);
+
+    QAction *versionMgrAction = new QAction(QIcon(), QString::fromUtf8("版本历史..."), this);
+    versionMgrAction->setShortcut(QKeySequence(Qt::CTRL + Qt::SHIFT + Qt::Key_H));
+    connect(versionMgrAction, &QAction::triggered, this, &MainWindow::onOpenVersionManager);
+    configMenu->addAction(versionMgrAction);
+
+    configMenu->addSeparator();
+
+    QAction *backupSettingsAction = new QAction(QIcon(), QString::fromUtf8("备份设置..."), this);
+    connect(backupSettingsAction, &QAction::triggered, this, &MainWindow::onBackupSettings);
+    configMenu->addAction(backupSettingsAction);
 
     // ================= 新增实时监视页面（不修改原有逻辑）=================
     RealTimeMonitor *monitor = new RealTimeMonitor(this);

@@ -42,6 +42,10 @@ SOURCES += \
     ConfigWidgets/lineconfigdialog.cpp \
     ConfigWidgets/linecurrentgroupwidget.cpp \
     ConfigWidgets/primarycomponentwidget.cpp \
+    ConfigWidgets/GlobalSignals.cpp \
+    ConfigWidgets/createbackupdialog.cpp \
+    ConfigWidgets/backupsettingsdialog.cpp \
+    ConfigWidgets/versionmanagerdialog.cpp \
     ConfigWidgets/systemconfigwidget.cpp \
     ConfigWidgets/transformerconfigdialog.cpp \
     ConfigWidgets/transformerprotectionwidget.cpp \
@@ -106,6 +110,10 @@ HEADERS += \
     ConfigWidgets/lineconfigdialog.h \
     ConfigWidgets/linecurrentgroupwidget.h \
     ConfigWidgets/primarycomponentwidget.h \
+    ConfigWidgets/GlobalSignals.h \
+    ConfigWidgets/createbackupdialog.h \
+    ConfigWidgets/backupsettingsdialog.h \
+    ConfigWidgets/versionmanagerdialog.h \
     ConfigWidgets/systemconfigwidget.h \
     ConfigWidgets/transformerconfigdialog.h \
     ConfigWidgets/transformerprotectionwidget.h \

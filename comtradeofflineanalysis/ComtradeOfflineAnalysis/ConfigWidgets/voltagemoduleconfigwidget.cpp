@@ -1,4 +1,5 @@
 #include "../Database/databasemanager.h"
+#include "GlobalSignals.h"
 #include "voltagemoduleconfigwidget.h"
 #include <QFormLayout>
 #include <QLineEdit>
@@ -474,6 +475,22 @@ void VoltageModuleConfigWidget::onImportClicked()
 
     if (filePath.isEmpty()) {
         return;
+    }
+
+    // 检查是否启用自动备份
+    if (DatabaseManager::instance()->isAutoBackupEnabled()) {
+        int versionId = DatabaseManager::instance()->createFullBackup(
+            QString::fromUtf8("电压模块导入前备份"), false);
+        if (versionId <= 0) {
+            QMessageBox::StandardButton reply = QMessageBox::question(this,
+                QString::fromUtf8("备份失败"),
+                QString::fromUtf8("创建自动备份失败，是否继续导入？\n（继续导入可能会在出错时无法恢复）"),
+                QMessageBox::Yes | QMessageBox::No,
+                QMessageBox::No);
+            if (reply != QMessageBox::Yes) {
+                return;
+            }
+        }
     }
 
     QString errorMsg;

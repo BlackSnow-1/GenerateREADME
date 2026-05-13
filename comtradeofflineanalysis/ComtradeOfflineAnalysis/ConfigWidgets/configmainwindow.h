@@ -24,6 +24,7 @@
 #include "generatorprotectionwidget.h"
 #include "exciterprotectionwidget.h"
 #include "transformerprotectionwidget.h"
+#include "GlobalSignals.h"
 
 class SystemConfigWidget;
 class ConfigModel;
@@ -35,10 +36,10 @@ class NetworkConfigWidget : public QWidget
 
 public:
     explicit NetworkConfigWidget(QWidget *parent = nullptr);
+    void loadCurrentConfig();  // 公开供回滚后刷新使用
 
 private:
     void setupUI();
-    void loadCurrentConfig();
     bool isValidUrl(const QString& url);
 
 private slots:
@@ -61,8 +62,6 @@ private:
     CurrentModuleConfigWidget *m_currentModuleWidget = nullptr;
     VoltageModuleConfigWidget *m_voltageModuleWidget = nullptr;
     DigitalModuleConfigWidget *m_digitalModuleWidget = nullptr;
-
-
 };
 
 class ConfigMainWindow : public QWidget
@@ -72,34 +71,34 @@ class ConfigMainWindow : public QWidget
 public:
     explicit ConfigMainWindow(QWidget *parent = nullptr);
 
-private slots:
-    void onPrimaryComponentDataChanged();   // 响应数据变化
-
 private:
     void setupUI();
-    void updateBusVoltageGroupTab();        // 动态管理 Tab
-    void updateLineCurrentGroupTab();       // 动态管理线路电流组 Tab
+    void updateBusVoltageGroupTab();
+    void updateLineCurrentGroupTab();
     void updateGeneratorProtectionTab();
     void updateExciterProtectionTab();
     void updateTransformerProtectionTab();
+    void refreshAllFixedWidgets();
 
+private slots:
+    void onPrimaryComponentDataChanged();
+    void onConfigRolledBack();
+
+private:
     QTabWidget *m_tabWidget = nullptr;
     SystemConfigWidget *m_systemConfigWidget = nullptr;
     VoltageAnalogConfigWidget *m_voltageAnalogWidget = nullptr;
     CurrentAnalogConfigWidget *m_currentAnalogWidget = nullptr;
     DigitalChannelConfigWidget *m_digitalChannelWidget = nullptr;
-    //一次元件配置
     PrimaryComponentWidget *m_primaryComponentWidget = nullptr;
+    NetworkConfigWidget *m_networkConfigWidget = nullptr;
 
-    // 母线电压组界面
     BusVoltageGroupWidget *m_busVoltageGroupWidget = nullptr;
-    int m_busVoltageGroupTabIndex = -1;   // Tab 索引，-1 表示不存在
+    int m_busVoltageGroupTabIndex = -1;
 
-    // 线路电流组界面
     LineCurrentGroupWidget *m_lineCurrentGroupWidget = nullptr;
-    int m_lineCurrentGroupTabIndex = -1;   // Tab 索引，-1 表示不存在
+    int m_lineCurrentGroupTabIndex = -1;
 
-    // 发电机组界面
     GeneratorProtectionWidget *m_generatorProtectionWidget = nullptr;
     int m_generatorProtectionTabIndex = -1;
 
@@ -108,7 +107,6 @@ private:
 
     TransformerProtectionWidget *m_transformerProtectionWidget = nullptr;
     int m_transformerProtectionTabIndex = -1;
-
 };
 
 #endif // CONFIGMAINWINDOW_H

@@ -17,12 +17,10 @@ class SystemConfigWidget : public QWidget
 
 public:
     explicit SystemConfigWidget(QWidget *parent = nullptr);
+    void loadCurrentConfig();  // 公开供回滚后刷新使用
 
 private:
     void setupUI();
-    void loadCurrentConfig();
-
-    // 槽函数
     void onSaveClicked();
     void onResetClicked();
     void onLoadClicked();

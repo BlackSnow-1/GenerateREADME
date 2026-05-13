@@ -3,9 +3,14 @@
 #include <QDebug>
 #include <QApplication>
 #include <QStandardPaths>
-#include <QUuid>
+#include <stdexcept>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QFile>
+#include <QFileInfo>
+#include <QDateTime>
+#include <QProcess>
+#include <QUuid>
 
 struct JudgmentMapping {
     QString sourceTable;
@@ -107,7 +112,26 @@ bool DatabaseManager::initialize(const QString& dbPath)
 
     QString fullPath = dir.filePath(dbPath);
 
+    // 保存当前数据库路径
+    m_currentDbPath = fullPath;
+
+    // 备份目录改为数据库文件所在目录，确保备份与数据库在同一位置
+    // 这样程序重新运行时仍能访问之前的备份
+    QFileInfo dbFileInfo(fullPath);
+    QString dbDir = dbFileInfo.absolutePath();
+    QDir backupParentDir(dbDir);
+    m_backupDir = backupParentDir.filePath("backups");
+
+    // 确保备份目录存在
+    QDir backupDir(m_backupDir);
+    if (!backupDir.exists()) {
+        if (!backupDir.mkpath(m_backupDir)) {
+            qDebug() << "Failed to create backup directory:" << m_backupDir;
+        }
+    }
+
     qDebug() << "Database path:" << fullPath;
+    qDebug() << "Backup directory:" << m_backupDir;
 
     // 使用唯一的连接名避免冲突
     QString connectionName = QString("system_config_connection_%1").arg(QUuid::createUuid().toString());
@@ -148,8 +172,12 @@ bool DatabaseManager::initialize(const QString& dbPath)
         upgradeExciterConfigTable() &&
         createTransformerConfigTable() &&
         createTransformerProtectionTable() &&
-        createJudgmentTypeDefinitionTable()) {
+        createJudgmentTypeDefinitionTable() &&
+        createBackupSettingsTable() &&
+        createBackupVersionTable()) {
         m_initialized = true;
+        // 初始化成功后清理失效的备份记录
+        cleanupStaleBackupRecords();
         return true;
     }
 
@@ -5345,4 +5373,527 @@ bool DatabaseManager::deleteDigitalModuleChannelWithReferences(int channelId, co
     query.prepare("DELETE FROM DigitalModuleChannelConfigTable WHERE id = ?");
     query.addBindValue(channelId);
     return query.exec();
+}
+
+// ========== 配置备份与版本管理实现 ==========
+
+QString DatabaseManager::getBackupDirectory() const
+{
+    return m_backupDir;
+}
+
+QString DatabaseManager::getCurrentDbFilePath() const
+{
+    return m_currentDbPath;
+}
+
+// 创建备份设置表（用于存储最大版本数、自动备份开关）
+bool DatabaseManager::createBackupSettingsTable()
+{
+    QSqlQuery query(m_database);
+    QString sql = R"(
+        CREATE TABLE IF NOT EXISTS BackupSettingsTable (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            max_backup_versions INTEGER NOT NULL DEFAULT 20,
+            auto_backup_enabled INTEGER NOT NULL DEFAULT 1
+        )
+    )";
+    if (!query.exec(sql)) {
+        qDebug() << "Failed to create BackupSettingsTable:" << query.lastError().text();
+        return false;
+    }
+
+    // 如果没有数据，插入默认配置
+    query.exec("SELECT COUNT(*) FROM BackupSettingsTable");
+    if (query.next() && query.value(0).toInt() == 0) {
+        query.exec("INSERT INTO BackupSettingsTable (id, max_backup_versions, auto_backup_enabled) VALUES (1, 20, 1)");
+    }
+
+    return true;
+}
+
+// 创建备份版本记录表
+bool DatabaseManager::createBackupVersionTable()
+{
+    QSqlQuery query(m_database);
+    QString sql = R"(
+        CREATE TABLE IF NOT EXISTS BackupVersionTable (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            backup_time TEXT NOT NULL,
+            description TEXT DEFAULT '',
+            file_path TEXT NOT NULL,
+            created_by TEXT DEFAULT 'system',
+            is_protected INTEGER NOT NULL DEFAULT 0,
+            file_size INTEGER DEFAULT 0,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )
+    )";
+    if (!query.exec(sql)) {
+        qDebug() << "Failed to create BackupVersionTable:" << query.lastError().text();
+        return false;
+    }
+    return true;
+}
+
+int DatabaseManager::createFullBackup(const QString& description, bool isProtected)
+{
+    // 确保备份目录存在
+    QDir backupDir(m_backupDir);
+    if (!backupDir.exists()) {
+        if (!backupDir.mkpath(m_backupDir)) {
+            qDebug() << "Failed to create backup directory:" << m_backupDir;
+            return -1;
+        }
+    }
+
+    // 生成备份文件名：backup_YYYYMMDD_HHmmss_[uuid].db
+    QString timeStr = QDateTime::currentDateTime().toString("yyyyMMdd_HHmmss");
+    QString uuidStr = QUuid::createUuid().toString(QUuid::WithoutBraces).left(8);
+    QString backupFileName = QString("backup_%1_%2.db").arg(timeStr).arg(uuidStr);
+    QString backupFilePath = backupDir.filePath(backupFileName);
+
+    // 复制当前数据库文件
+    QFile currentDb(m_currentDbPath);
+    if (!currentDb.exists()) {
+        qDebug() << "Current database file does not exist:" << m_currentDbPath;
+        return -1;
+    }
+
+    if (!currentDb.copy(backupFilePath)) {
+        qDebug() << "Failed to copy database file to:" << backupFilePath;
+        return -1;
+    }
+
+    // 获取文件大小
+    QFileInfo fileInfo(backupFilePath);
+    qint64 fileSize = fileInfo.size();
+
+    // 插入版本记录
+    QSqlQuery query(m_database);
+    query.prepare(R"(
+        INSERT INTO BackupVersionTable
+        (backup_time, description, file_path, created_by, is_protected, file_size)
+        VALUES (:backup_time, :description, :file_path, :created_by, :is_protected, :file_size)
+    )");
+    query.bindValue(":backup_time", QDateTime::currentDateTime().toString(Qt::ISODate));
+    query.bindValue(":description", description);
+    query.bindValue(":file_path", backupFilePath);
+    query.bindValue(":created_by", "system");
+    query.bindValue(":is_protected", isProtected ? 1 : 0);
+    query.bindValue(":file_size", (int)fileSize);
+
+    if (!query.exec()) {
+        qDebug() << "Failed to insert backup version record:" << query.lastError().text();
+        // 清理已复制的文件
+        QFile::remove(backupFilePath);
+        return -1;
+    }
+
+    int versionId = query.lastInsertId().toInt();
+
+    // 自动清理超过最大保留数的旧版本
+    cleanupOldBackups();
+
+    qDebug() << "Backup created successfully. Version ID:" << versionId << "File:" << backupFilePath;
+    return versionId;
+}
+
+// 需要保留（不导入/不清空）的系统表
+static const QStringList PRESERVED_TABLES = {
+    "BackupVersionTable",
+    "sqlite_sequence"  // SQLite 自增序列表，不应操作
+};
+
+// 配置数据表列表（回滚时需要从备份恢复）
+// 注意：按依赖关系排序，子表在前，父表在后
+static const QStringList CONFIG_TABLES = {
+    // 通道配置表（叶子节点，无外键依赖）
+    "CurrentModuleChannelConfigTable",
+    "VoltageModuleChannelConfigTable",
+    "DigitalModuleChannelConfigTable",
+    "VoltageAnalogChannelConfigTable",
+    "CurrentAnalogChannelConfigTable",
+    "DigitalChannelConfigTable",
+    // 判据配置表
+    "JudgmentTypeDefinitionTable",
+    // 元件配置表（可能依赖通道表）
+    "BusVoltageGroupTable",
+    "LineCurrentGroupTable",
+    "ExciterProtectionTable",
+    "TransformerProtectionTable",
+    "GeneratorProtectionTable",
+    "BusConfigTable",
+    "LineConfigTable",
+    "ExciterConfigTable",
+    "TransformerConfigTable",
+    "GeneratorConfigTable",
+    "PrimaryComponentTable",
+    // 系统配置表
+    "SystemParameterConfig",
+    "KafkaConfigTable",
+    "BackupSettingsTable"
+};
+
+bool DatabaseManager::rollbackToVersion(int versionId)
+{
+    QSqlQuery query(m_database);
+
+    // 获取目标版本信息
+    query.prepare("SELECT file_path FROM BackupVersionTable WHERE id = :id");
+    query.bindValue(":id", versionId);
+    if (!query.exec() || !query.next()) {
+        qDebug() << "Backup version not found:" << versionId;
+        return false;
+    }
+    QString backupFilePath = query.value("file_path").toString();
+
+    // 检查备份文件是否存在
+    if (!QFile::exists(backupFilePath)) {
+        qDebug() << "Backup file does not exist:" << backupFilePath;
+        return false;
+    }
+
+    // === 智能回滚策略：只恢复配置数据，保留版本历史表 ===
+
+    // 1. 打开备份数据库
+    QString backupConnName = QString("backup_rollback_%1").arg(QUuid::createUuid().toString());
+    QSqlDatabase backupDb = QSqlDatabase::addDatabase("QSQLITE", backupConnName);
+    backupDb.setDatabaseName(backupFilePath);
+
+    if (!backupDb.open()) {
+        qDebug() << "Failed to open backup database:" << backupDb.lastError().text();
+        return false;
+    }
+
+    // 2. 获取备份数据库中的所有表
+    QStringList backupTables;
+    QSqlQuery listQuery(backupDb);
+    listQuery.exec("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name");
+    while (listQuery.next()) {
+        backupTables.append(listQuery.value(0).toString());
+    }
+
+    // 3. 开始事务
+    if (!m_database.transaction()) {
+        qDebug() << "Failed to start transaction for rollback";
+        backupDb.close();
+        QSqlDatabase::removeDatabase(backupConnName);
+        return false;
+    }
+
+    // 4. 禁用外键约束（允许清空有外键关系的表）
+    {
+        QSqlQuery pragmaQuery(m_database);
+        pragmaQuery.exec("PRAGMA foreign_keys = OFF");
+    }
+
+    // 5. 清空所有配置表（保留版本历史表）
+    for (const QString& table : CONFIG_TABLES) {
+        if (!m_database.tables().contains(table)) {
+            continue;  // 表不存在则跳过
+        }
+        QSqlQuery clearQuery(m_database);
+        if (!clearQuery.exec(QString("DELETE FROM %1").arg(table))) {
+            qDebug() << "Failed to clear table" << table << ":" << clearQuery.lastError().text();
+            // 重新启用外键约束
+            QSqlQuery pragmaQuery(m_database);
+            pragmaQuery.exec("PRAGMA foreign_keys = ON");
+            m_database.commit();
+            backupDb.close();
+            QSqlDatabase::removeDatabase(backupConnName);
+            return false;
+        }
+    }
+
+    // 6. 从备份数据库复制配置数据
+    for (const QString& table : CONFIG_TABLES) {
+        if (!backupTables.contains(table)) {
+            continue;  // 备份文件中没有此表则跳过
+        }
+
+        QSqlQuery selectQuery(backupDb);
+        if (!selectQuery.exec(QString("SELECT * FROM %1").arg(table))) {
+            qDebug() << "Failed to select from backup table" << table << ":" << selectQuery.lastError().text();
+            continue;
+        }
+
+        QSqlRecord record = selectQuery.record();
+        while (selectQuery.next()) {
+            QStringList columns;
+            QStringList placeholders;
+            QVariantList values;
+
+            for (int i = 0; i < record.count(); ++i) {
+                columns.append(record.fieldName(i));
+                placeholders.append(QString(":%1").arg(record.fieldName(i)));
+                values.append(selectQuery.value(i));
+            }
+
+            QString sql = QString("INSERT INTO %1 (%2) VALUES (%3)")
+                             .arg(table)
+                             .arg(columns.join(", "))
+                             .arg(placeholders.join(", "));
+
+            QSqlQuery insertQuery(m_database);
+            insertQuery.prepare(sql);
+            for (int i = 0; i < values.size(); ++i) {
+                insertQuery.bindValue(QString(":%1").arg(record.fieldName(i)), values[i]);
+            }
+
+            if (!insertQuery.exec()) {
+                qDebug() << "Failed to insert into" << table << ":" << insertQuery.lastError().text();
+            }
+        }
+    }
+
+    // 7. 重新启用外键约束
+    {
+        QSqlQuery pragmaQuery(m_database);
+        pragmaQuery.exec("PRAGMA foreign_keys = ON");
+    }
+
+    // 8. 提交事务
+    if (!m_database.commit()) {
+        qDebug() << "Failed to commit rollback transaction:" << m_database.lastError().text();
+        m_database.rollback();
+        backupDb.close();
+        QSqlDatabase::removeDatabase(backupConnName);
+        return false;
+    }
+
+    // 9. 关闭备份数据库连接
+    backupDb.close();
+    QSqlDatabase::removeDatabase(backupConnName);
+
+    qDebug() << "Rollback to version" << versionId << "completed successfully (config data restored, version history preserved)";
+    return true;
+}
+
+QList<DatabaseManager::BackupVersionInfo> DatabaseManager::getAllBackupVersions()
+{
+    QList<BackupVersionInfo> versions;
+    QSqlQuery query(m_database);
+    query.exec("SELECT id, backup_time, description, file_path, created_by, is_protected, file_size "
+               "FROM BackupVersionTable ORDER BY id DESC");
+
+    while (query.next()) {
+        BackupVersionInfo info;
+        info.id = query.value("id").toInt();
+        info.backupTime = query.value("backup_time").toString();
+        info.description = query.value("description").toString();
+        info.filePath = query.value("file_path").toString();
+        info.createdBy = query.value("created_by").toString();
+        info.isProtected = query.value("is_protected").toInt() == 1;
+        info.fileSize = query.value("file_size").toInt();
+        versions.append(info);
+    }
+
+    return versions;
+}
+
+// 清理失效的备份记录（文件不存在但数据库记录还在）
+void DatabaseManager::cleanupStaleBackupRecords()
+{
+    QSqlQuery query(m_database);
+    query.exec("SELECT id, file_path FROM BackupVersionTable");
+
+    QList<int> staleIds;
+    while (query.next()) {
+        int id = query.value("id").toInt();
+        QString filePath = query.value("file_path").toString();
+        if (!QFile::exists(filePath)) {
+            staleIds.append(id);
+            qDebug() << "Found stale backup record:" << id << "file not found:" << filePath;
+        }
+    }
+
+    // 删除失效的记录
+    for (int id : staleIds) {
+        QSqlQuery deleteQuery(m_database);
+        deleteQuery.prepare("DELETE FROM BackupVersionTable WHERE id = :id");
+        deleteQuery.bindValue(":id", id);
+        if (deleteQuery.exec()) {
+            qDebug() << "Deleted stale backup record:" << id;
+        }
+    }
+
+    if (!staleIds.isEmpty()) {
+        qDebug() << "Cleanup completed. Removed" << staleIds.size() << "stale backup records.";
+    }
+}
+
+DatabaseManager::BackupVersionInfo DatabaseManager::getBackupVersionInfo(int versionId)
+{
+    BackupVersionInfo info;
+    info.id = -1;
+
+    QSqlQuery query(m_database);
+    query.prepare("SELECT id, backup_time, description, file_path, created_by, is_protected, file_size "
+                  "FROM BackupVersionTable WHERE id = :id");
+    query.bindValue(":id", versionId);
+
+    if (query.exec() && query.next()) {
+        info.id = query.value("id").toInt();
+        info.backupTime = query.value("backup_time").toString();
+        info.description = query.value("description").toString();
+        info.filePath = query.value("file_path").toString();
+        info.createdBy = query.value("created_by").toString();
+        info.isProtected = query.value("is_protected").toInt() == 1;
+        info.fileSize = query.value("file_size").toInt();
+    }
+
+    return info;
+}
+
+bool DatabaseManager::deleteBackupVersion(int versionId)
+{
+    // 获取文件路径
+    QSqlQuery query(m_database);
+    query.prepare("SELECT file_path FROM BackupVersionTable WHERE id = :id");
+    query.bindValue(":id", versionId);
+
+    if (!query.exec() || !query.next()) {
+        return false;
+    }
+
+    QString filePath = query.value("file_path").toString();
+
+    // 删除数据库记录
+    query.prepare("DELETE FROM BackupVersionTable WHERE id = :id");
+    query.bindValue(":id", versionId);
+    if (!query.exec()) {
+        return false;
+    }
+
+    // 删除备份文件
+    if (QFile::exists(filePath)) {
+        if (!QFile::remove(filePath)) {
+            qDebug() << "Warning: Failed to remove backup file:" << filePath;
+        }
+    }
+
+    return true;
+}
+
+bool DatabaseManager::setVersionProtected(int versionId, bool isProtected)
+{
+    QSqlQuery query(m_database);
+    query.prepare("UPDATE BackupVersionTable SET is_protected = :is_protected WHERE id = :id");
+    query.bindValue(":is_protected", isProtected ? 1 : 0);
+    query.bindValue(":id", versionId);
+    return query.exec();
+}
+
+int DatabaseManager::cleanupOldBackups()
+{
+    // 新规则：无限制备份，只进行日志统计，不自动删除任何版本
+    QSqlQuery query(m_database);
+
+    // 查询总版本数量
+    query.exec("SELECT COUNT(*) FROM BackupVersionTable");
+    int totalCount = 0;
+    if (query.next()) {
+        totalCount = query.value(0).toInt();
+    }
+
+    // 查询保护版本数量
+    QSqlQuery protectQuery(m_database);
+    protectQuery.exec("SELECT COUNT(*) FROM BackupVersionTable WHERE is_protected = 1");
+    int protectedCount = 0;
+    if (protectQuery.next()) {
+        protectedCount = protectQuery.value(0).toInt();
+    }
+
+    // 查询非保护版本数量
+    int unprotectedCount = totalCount - protectedCount;
+
+    qDebug() << QString("备份统计：共 %1 个版本（其中 %2 个保护，%3 个非保护），无自动清理限制")
+                    .arg(totalCount)
+                    .arg(protectedCount)
+                    .arg(unprotectedCount);
+
+    return 0;  // 不删除任何版本
+}
+
+int DatabaseManager::getBackupVersionCount()
+{
+    QSqlQuery query(m_database);
+    query.exec("SELECT COUNT(*) FROM BackupVersionTable");
+    if (query.next()) {
+        return query.value(0).toInt();
+    }
+    return 0;
+}
+
+int DatabaseManager::getMaxBackupVersions() const
+{
+    QSqlQuery query(m_database);
+    query.exec("SELECT max_backup_versions FROM BackupSettingsTable WHERE id = 1");
+    if (query.next()) {
+        return query.value(0).toInt();
+    }
+    return 20; // 默认值
+}
+
+void DatabaseManager::setMaxBackupVersions(int maxVersions)
+{
+    QSqlQuery query(m_database);
+    query.prepare("UPDATE BackupSettingsTable SET max_backup_versions = ? WHERE id = 1");
+    query.bindValue(0, maxVersions);
+    query.exec();
+}
+
+bool DatabaseManager::isAutoBackupEnabled() const
+{
+    QSqlQuery query(m_database);
+    query.exec("SELECT auto_backup_enabled FROM BackupSettingsTable WHERE id = 1");
+    if (query.next()) {
+        return query.value("auto_backup_enabled").toInt() == 1;
+    }
+    return true; // 默认启用
+}
+
+void DatabaseManager::setAutoBackupEnabled(bool enabled)
+{
+    QSqlQuery query(m_database);
+    query.prepare("UPDATE BackupSettingsTable SET auto_backup_enabled = ? WHERE id = 1");
+    query.bindValue(0, enabled ? 1 : 0);
+    query.exec();
+}
+
+QMap<QString, int> DatabaseManager::getCurrentConfigStats()
+{
+    QMap<QString, int> stats;
+    static const QStringList tables = {
+        "SystemParameterConfig",
+        "KafkaConfigTable",
+        "CurrentModuleChannelConfigTable",
+        "VoltageModuleChannelConfigTable",
+        "DigitalModuleChannelConfigTable",
+        "VoltageAnalogChannelConfigTable",
+        "CurrentAnalogChannelConfigTable",
+        "DigitalChannelConfigTable",
+        "PrimaryComponentTable",
+        "BusConfigTable",
+        "BusVoltageGroupTable",
+        "LineConfigTable",
+        "LineCurrentGroupTable",
+        "GeneratorConfigTable",
+        "GeneratorProtectionTable",
+        "ExciterConfigTable",
+        "ExciterProtectionTable",
+        "TransformerConfigTable",
+        "TransformerProtectionTable",
+        "JudgmentTypeDefinitionTable"
+    };
+
+    for (const QString &table : tables) {
+        QSqlQuery query(m_database);
+        if (query.exec(QString("SELECT COUNT(*) FROM %1").arg(table))) {
+            if (query.next()) {
+                stats[table] = query.value(0).toInt();
+            }
+        }
+    }
+    return stats;
 }

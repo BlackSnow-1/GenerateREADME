@@ -19,6 +19,7 @@ class PrimaryComponentWidget : public QWidget
 
 public:
     explicit PrimaryComponentWidget(QWidget *parent = nullptr);
+    void loadComponents();  // 公开供回滚后刷新使用
 
 private slots:
     void onCustomContextMenu(const QPoint &pos);
@@ -35,7 +36,6 @@ signals:
     void dataChanged();  // 一次元件数据发生变化时发射
 private:
     void setupUI();
-    void loadComponents();
 
 private:
     QTableView *m_tableView;

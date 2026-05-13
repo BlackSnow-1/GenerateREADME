@@ -18,6 +18,8 @@ class CurrentAnalogConfigWidget : public QWidget
 
 public:
     explicit CurrentAnalogConfigWidget(QWidget *parent = nullptr);
+    void loadConfigs();  // 公开供回滚后刷新使用
+    void loadChannelsFromModuleConfig();  // 公开供回滚后刷新使用
 
 private slots:
     void onSaveClicked();
@@ -27,8 +29,6 @@ private slots:
 
 private:
     void setupUI();
-    void loadConfigs();
-    void loadChannelsFromModuleConfig();
     void updateConfigFromRow(int row);
     bool validateConfig(int row);
     int getDeviceChannelNumber(int channelId);
