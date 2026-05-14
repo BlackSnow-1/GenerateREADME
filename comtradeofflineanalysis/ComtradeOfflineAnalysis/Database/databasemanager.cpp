@@ -1102,11 +1102,11 @@ bool DatabaseManager::createVoltageAnalogChannelConfigTable() {
                   "channel_name TEXT NOT NULL, "
                   "phase TEXT DEFAULT '', "
                   "high_limit_value REAL DEFAULT 120.0, "
-                  "high_limit_enabled INTEGER DEFAULT 1, "
+                  "high_limit_enabled INTEGER DEFAULT 0, "
                   "low_limit_value REAL DEFAULT 80.0, "
-                  "low_limit_enabled INTEGER DEFAULT 1, "
+                  "low_limit_enabled INTEGER DEFAULT 0, "
                   "sudden_change_value REAL DEFAULT 0.1, "
-                  "sudden_change_enabled INTEGER DEFAULT 1, "
+                  "sudden_change_enabled INTEGER DEFAULT 0, "
                   "harmonic_2nd_value REAL DEFAULT 0.1, "
                   "harmonic_2nd_enabled INTEGER DEFAULT 0, "
                   "harmonic_3rd_value REAL DEFAULT 0.1, "
@@ -1330,13 +1330,13 @@ bool DatabaseManager::createCurrentAnalogChannelConfigTable() {
                   "channel_name TEXT NOT NULL, "
                   "phase TEXT DEFAULT '', "
                   "high_limit_value REAL DEFAULT 6.0, "
-                  "high_limit_enabled INTEGER DEFAULT 1, "
+                  "high_limit_enabled INTEGER DEFAULT 0, "
                   "low_limit_value REAL DEFAULT 0.1, "
                   "low_limit_enabled INTEGER DEFAULT 0, "
                   "sudden_change_value REAL DEFAULT 0.5, "
-                  "sudden_change_enabled INTEGER DEFAULT 1, "
+                  "sudden_change_enabled INTEGER DEFAULT 0, "
                   "current_difference_value REAL DEFAULT 0.2, "
-                  "current_difference_enabled INTEGER DEFAULT 1, "
+                  "current_difference_enabled INTEGER DEFAULT 0, "
                   "FOREIGN KEY (channel_id) REFERENCES CurrentModuleChannelConfigTable(id) ON DELETE CASCADE"
                   ")";
 
@@ -1507,7 +1507,7 @@ bool DatabaseManager::createDigitalChannelConfigTable() {
                   "id INTEGER PRIMARY KEY AUTOINCREMENT, "
                   "channel_id INTEGER UNIQUE NOT NULL, "
                   "channel_name TEXT NOT NULL, "
-                  "enabled INTEGER DEFAULT 1, "
+                  "enabled INTEGER DEFAULT 0, "
                   "trigger_mode INTEGER DEFAULT 3, "
                   "FOREIGN KEY (channel_id) REFERENCES DigitalModuleChannelConfigTable(id) ON DELETE CASCADE"
                   ")";
@@ -1699,19 +1699,19 @@ bool DatabaseManager::syncVoltageAnalogChannelsFromModuleConfig() {
                 query.addBindValue(moduleConfig.channelName);
                 query.addBindValue(moduleConfig.phase);
                 query.addBindValue(120.0);
-                query.addBindValue(1);
+                query.addBindValue(0);   // high_limit_enabled
                 query.addBindValue(80.0);
-                query.addBindValue(1);
+                query.addBindValue(0);    // low_limit_enabled
                 query.addBindValue(0.1);
-                query.addBindValue(1);
+                query.addBindValue(0);    // sudden_change_enabled
                 query.addBindValue(0.1);
-                query.addBindValue(0);
+                query.addBindValue(0);    // harmonic_2nd_enabled
                 query.addBindValue(0.1);
-                query.addBindValue(0);
+                query.addBindValue(0);    // harmonic_3rd_enabled
                 query.addBindValue(0.1);
-                query.addBindValue(0);
+                query.addBindValue(0);    // harmonic_5th_enabled
                 query.addBindValue(0.1);
-                query.addBindValue(0);
+                query.addBindValue(0);    // harmonic_7th_enabled
 
                 if (!query.exec()) {
                     qDebug() << "Error inserting default config for channel" << moduleConfig.id
@@ -1815,13 +1815,13 @@ bool DatabaseManager::syncCurrentAnalogChannelsFromModuleConfig() {
                 query.addBindValue(moduleConfig.channelName);
                 query.addBindValue(moduleConfig.phase);
                 query.addBindValue(6.0);
-                query.addBindValue(1);
+                query.addBindValue(0);   // high_limit_enabled
                 query.addBindValue(0.1);
-                query.addBindValue(0);
+                query.addBindValue(0);    // low_limit_enabled
                 query.addBindValue(0.5);
-                query.addBindValue(1);
+                query.addBindValue(0);    // sudden_change_enabled
                 query.addBindValue(0.2);
-                query.addBindValue(1);
+                query.addBindValue(0);    // current_difference_enabled
 
                 if (!query.exec()) {
                     qDebug() << "Error inserting default config for channel" << moduleConfig.id
@@ -1889,7 +1889,7 @@ bool DatabaseManager::syncDigitalChannelsFromModuleConfig() {
 
                 query.addBindValue(moduleConfig.id);
                 query.addBindValue(moduleConfig.channelName);
-                query.addBindValue(1);
+                query.addBindValue(0);  // enabled - 默认不启用
                 query.addBindValue(3);
 
                 if (!query.exec()) {
@@ -2097,21 +2097,21 @@ bool DatabaseManager::createBusVoltageGroupTable()
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             component_id INTEGER NOT NULL UNIQUE,
             positive_high_limit REAL DEFAULT 2.0,
-            positive_high_enabled INTEGER DEFAULT 1,
+            positive_high_enabled INTEGER DEFAULT 0,
             positive_low_limit REAL DEFAULT 5.22,
-            positive_low_enabled INTEGER DEFAULT 1,
+            positive_low_enabled INTEGER DEFAULT 0,
             negative_limit REAL DEFAULT 0.1,
-            negative_enabled INTEGER DEFAULT 1,
+            negative_enabled INTEGER DEFAULT 0,
             zero_high_limit REAL DEFAULT 10.0,
-            zero_high_enabled INTEGER DEFAULT 1,
+            zero_high_enabled INTEGER DEFAULT 0,
             zero_low_limit REAL DEFAULT 5.0,
-            zero_low_enabled INTEGER DEFAULT 1,
+            zero_low_enabled INTEGER DEFAULT 0,
             zero_sudden_change REAL DEFAULT 3.0,
-            zero_sudden_enabled INTEGER DEFAULT 1,
+            zero_sudden_enabled INTEGER DEFAULT 0,
             freq_high_limit REAL DEFAULT 50.5,
-            freq_high_enabled INTEGER DEFAULT 1,
+            freq_high_enabled INTEGER DEFAULT 0,
             freq_low_limit REAL DEFAULT 49.5,
-            freq_low_enabled INTEGER DEFAULT 1,
+            freq_low_enabled INTEGER DEFAULT 0,
             FOREIGN KEY (component_id) REFERENCES PrimaryComponentTable(id) ON DELETE CASCADE
         )
     )";
@@ -2409,21 +2409,21 @@ QVariantMap DatabaseManager::loadBusVoltageGroup(int componentId)
     } else {
         // 返回默认配置（当表中无记录时）
         config["positive_high_limit"] = 2.0;
-        config["positive_high_enabled"] = 1;
+        config["positive_high_enabled"] = 0;
         config["positive_low_limit"] = 5.22;
-        config["positive_low_enabled"] = 1;
+        config["positive_low_enabled"] = 0;
         config["negative_limit"] = 0.1;
-        config["negative_enabled"] = 1;
+        config["negative_enabled"] = 0;
         config["zero_high_limit"] = 10.0;
-        config["zero_high_enabled"] = 1;
+        config["zero_high_enabled"] = 0;
         config["zero_low_limit"] = 5.0;
-        config["zero_low_enabled"] = 1;
+        config["zero_low_enabled"] = 0;
         config["zero_sudden_change"] = 3.0;
-        config["zero_sudden_enabled"] = 1;
+        config["zero_sudden_enabled"] = 0;
         config["freq_high_limit"] = 50.5;
-        config["freq_high_enabled"] = 1;
+        config["freq_high_enabled"] = 0;
         config["freq_low_limit"] = 49.5;
-        config["freq_low_enabled"] = 1;
+        config["freq_low_enabled"] = 0;
     }
     return config;
 }
@@ -2639,11 +2639,11 @@ bool DatabaseManager::createLineCurrentGroupTable()
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             component_id INTEGER NOT NULL UNIQUE,
             negative_high_limit REAL DEFAULT 0.10,
-            negative_high_enabled INTEGER DEFAULT 1,
+            negative_high_enabled INTEGER DEFAULT 0,
             zero_current_limit REAL DEFAULT 0.1,
-            zero_current_enabled INTEGER DEFAULT 1,
+            zero_current_enabled INTEGER DEFAULT 0,
             zero_sudden_change REAL DEFAULT 10.00,
-            zero_sudden_enabled INTEGER DEFAULT 1,
+            zero_sudden_enabled INTEGER DEFAULT 0,
             FOREIGN KEY (component_id) REFERENCES PrimaryComponentTable(id) ON DELETE CASCADE
         )
     )";
@@ -2837,11 +2837,11 @@ QVariantMap DatabaseManager::loadLineCurrentGroup(int componentId)
     } else {
         // 默认值
         config["negative_high_limit"] = 0.10;
-        config["negative_high_enabled"] = 1;
+        config["negative_high_enabled"] = 0;
         config["zero_current_limit"] = 0.1;
-        config["zero_current_enabled"] = 1;
+        config["zero_current_enabled"] = 0;
         config["zero_sudden_change"] = 10.00;
-        config["zero_sudden_enabled"] = 1;
+        config["zero_sudden_enabled"] = 0;
     }
     return config;
 }
@@ -3022,27 +3022,27 @@ bool DatabaseManager::createGeneratorProtectionTable()
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             component_id INTEGER NOT NULL UNIQUE,
             longitudinal_diff_limit REAL DEFAULT 0.5,
-            longitudinal_diff_enabled INTEGER DEFAULT 1,
+            longitudinal_diff_enabled INTEGER DEFAULT 0,
             transverse_diff_limit REAL DEFAULT 0.5,
-            transverse_diff_enabled INTEGER DEFAULT 1,
+            transverse_diff_enabled INTEGER DEFAULT 0,
             reverse_power_limit REAL DEFAULT 0.05,
-            reverse_power_enabled INTEGER DEFAULT 1,
+            reverse_power_enabled INTEGER DEFAULT 0,
             freq_high_limit REAL DEFAULT 50.5,
             freq_low_limit REAL DEFAULT 49.5,
-            freq_enabled INTEGER DEFAULT 1,
+            freq_enabled INTEGER DEFAULT 0,
             reactive_power_limit REAL DEFAULT 1.1,
-            reactive_power_enabled INTEGER DEFAULT 1,
+            reactive_power_enabled INTEGER DEFAULT 0,
             low_freq_overcurrent_limit REAL DEFAULT 0.5,
-            low_freq_overcurrent_enabled INTEGER DEFAULT 1,
+            low_freq_overcurrent_enabled INTEGER DEFAULT 0,
             FOREIGN KEY (component_id) REFERENCES PrimaryComponentTable(id) ON DELETE CASCADE
         )
     )";
     // 迁移：尝试添加纵向差流列（如果表已存在且缺少该列则成功；如果表不存在则静默失败，后续 CREATE 会处理）
     QSqlQuery migQuery(m_database);
     migQuery.exec("ALTER TABLE GeneratorProtectionTable ADD COLUMN longitudinal_diff_limit REAL DEFAULT 0.5");
-    migQuery.exec("ALTER TABLE GeneratorProtectionTable ADD COLUMN longitudinal_diff_enabled INTEGER DEFAULT 1");
+    migQuery.exec("ALTER TABLE GeneratorProtectionTable ADD COLUMN longitudinal_diff_enabled INTEGER DEFAULT 0");
     migQuery.exec("ALTER TABLE GeneratorProtectionTable ADD COLUMN low_freq_overcurrent_limit REAL DEFAULT 0.5");
-    migQuery.exec("ALTER TABLE GeneratorProtectionTable ADD COLUMN low_freq_overcurrent_enabled INTEGER DEFAULT 1");
+    migQuery.exec("ALTER TABLE GeneratorProtectionTable ADD COLUMN low_freq_overcurrent_enabled INTEGER DEFAULT 0");
     return query.exec(sql);
 }
 bool DatabaseManager::createGeneratorConfigTable()
@@ -3484,18 +3484,18 @@ QVariantMap DatabaseManager::loadGeneratorProtection(int componentId)
     } else {
         // 默认值
         config["longitudinal_diff_limit"] = 0.5;
-        config["longitudinal_diff_enabled"] = 1;
+        config["longitudinal_diff_enabled"] = 0;
         config["transverse_diff_limit"] = 0.5;
-        config["transverse_diff_enabled"] = 1;
+        config["transverse_diff_enabled"] = 0;
         config["reverse_power_limit"] = 0.05;
-        config["reverse_power_enabled"] = 1;
+        config["reverse_power_enabled"] = 0;
         config["freq_high_limit"] = 50.5;
         config["freq_low_limit"] = 49.5;
-        config["freq_enabled"] = 1;
+        config["freq_enabled"] = 0;
         config["reactive_power_limit"] = 1.1;
-        config["reactive_power_enabled"] = 1;
+        config["reactive_power_enabled"] = 0;
         config["low_freq_overcurrent_limit"] = 0.5;
-        config["low_freq_overcurrent_enabled"] = 1;
+        config["low_freq_overcurrent_enabled"] = 0;
     }
     return config;
 }
@@ -3860,18 +3860,18 @@ bool DatabaseManager::createExciterProtectionTable()
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             component_id INTEGER NOT NULL UNIQUE,
             over_current REAL DEFAULT 1.2,
-            over_current_enabled INTEGER DEFAULT 1,
+            over_current_enabled INTEGER DEFAULT 0,
             over_voltage REAL DEFAULT 1.1,
-            over_voltage_enabled INTEGER DEFAULT 1,
+            over_voltage_enabled INTEGER DEFAULT 0,
             under_voltage REAL DEFAULT 0.9,
-            under_voltage_enabled INTEGER DEFAULT 1,
+            under_voltage_enabled INTEGER DEFAULT 0,
             over_excitation REAL DEFAULT 1.1,
-            over_excitation_enabled INTEGER DEFAULT 1,
+            over_excitation_enabled INTEGER DEFAULT 0,
             loss_of_excitation REAL DEFAULT 0.8,
-            loss_of_excitation_enabled INTEGER DEFAULT 1,
+            loss_of_excitation_enabled INTEGER DEFAULT 0,
             freq_high_limit REAL DEFAULT 50.5,
             freq_low_limit REAL DEFAULT 49.5,
-            freq_enabled INTEGER DEFAULT 1,
+            freq_enabled INTEGER DEFAULT 0,
             FOREIGN KEY (component_id) REFERENCES PrimaryComponentTable(id) ON DELETE CASCADE
         )
     )";
@@ -4128,18 +4128,18 @@ QVariantMap DatabaseManager::loadExciterProtection(int componentId)
     } else {
         // 默认值
         config["over_current"] = 1.2;
-        config["over_current_enabled"] = 1;
+        config["over_current_enabled"] = 0;
         config["over_voltage"] = 1.1;
-        config["over_voltage_enabled"] = 1;
+        config["over_voltage_enabled"] = 0;
         config["under_voltage"] = 0.9;
-        config["under_voltage_enabled"] = 1;
+        config["under_voltage_enabled"] = 0;
         config["over_excitation"] = 1.1;
-        config["over_excitation_enabled"] = 1;
+        config["over_excitation_enabled"] = 0;
         config["loss_of_excitation"] = 0.8;
-        config["loss_of_excitation_enabled"] = 1;
+        config["loss_of_excitation_enabled"] = 0;
         config["freq_high_limit"] = 50.5;
         config["freq_low_limit"] = 49.5;
-        config["freq_enabled"] = 1;
+        config["freq_enabled"] = 0;
     }
     return config;
 }
@@ -4542,11 +4542,11 @@ bool DatabaseManager::createTransformerProtectionTable()
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             component_id INTEGER NOT NULL UNIQUE,
             diff_longitudinal REAL DEFAULT 0.5,
-            diff_longitudinal_enabled INTEGER DEFAULT 1,
+            diff_longitudinal_enabled INTEGER DEFAULT 0,
             diff_side REAL DEFAULT 1.2,
-            diff_side_enabled INTEGER DEFAULT 1,
+            diff_side_enabled INTEGER DEFAULT 0,
             zero_seq_diff REAL DEFAULT 0.1,
-            zero_seq_diff_enabled INTEGER DEFAULT 1,
+            zero_seq_diff_enabled INTEGER DEFAULT 0,
             over_excitation REAL DEFAULT 1.1,
             over_excitation_enabled INTEGER DEFAULT 0,
             FOREIGN KEY (component_id) REFERENCES PrimaryComponentTable(id) ON DELETE CASCADE
@@ -4981,11 +4981,11 @@ QVariantMap DatabaseManager::loadTransformerProtection(int componentId)
         config["over_excitation_enabled"] = query.value("over_excitation_enabled");
     } else {
         config["diff_longitudinal"] = 0.5;
-        config["diff_longitudinal_enabled"] = 1;
+        config["diff_longitudinal_enabled"] = 0;
         config["diff_side"] = 1.2;
-        config["diff_side_enabled"] = 1;
+        config["diff_side_enabled"] = 0;
         config["zero_seq_diff"] = 0.1;
-        config["zero_seq_diff_enabled"] = 1;
+        config["zero_seq_diff_enabled"] = 0;
         config["over_excitation"] = 1.1;
         config["over_excitation_enabled"] = 0;
     }

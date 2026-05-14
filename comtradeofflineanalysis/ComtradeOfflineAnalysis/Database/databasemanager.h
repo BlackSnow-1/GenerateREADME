@@ -18,13 +18,13 @@ struct CurrentAnalogChannelConfig {
     QString phase;                 // 相别（从模块配置同步）
 
     double highLimitValue = 6.0;
-    int highLimitEnabled = 1;
+    int highLimitEnabled = 0;     // 默认不启用
     double lowLimitValue = 0.1;
-    int lowLimitEnabled = 0;
+    int lowLimitEnabled = 0;      // 默认不启用
     double suddenChangeValue = 0.5;
-    int suddenChangeEnabled = 1;
+    int suddenChangeEnabled = 0;  // 默认不启用
     double currentDifferenceValue = 0.2;
-    int currentDifferenceEnabled = 1;
+    int currentDifferenceEnabled = 0;  // 默认不启用
 
     bool operator==(const CurrentAnalogChannelConfig& other) const;
 };
@@ -35,7 +35,7 @@ struct DigitalChannelConfig {
     int channelId;                 // 对应DigitalModuleChannelConfigTable的id
     QString channelName;           // 通道名称（从DigitalModuleChannelConfigTable读取）
 
-    int enabled = 1;
+    int enabled = 0;              // 默认不启用
     int triggerMode = 3;
 
     bool operator==(const DigitalChannelConfig& other) const;
@@ -59,19 +59,19 @@ struct VoltageAnalogChannelConfig {
     QString phase;                 // 相别（从模块配置同步）
 
     double highLimitValue = 120.0;
-    int highLimitEnabled = 1;
+    int highLimitEnabled = 0;    // 默认不启用
     double lowLimitValue = 80.0;
-    int lowLimitEnabled = 1;
+    int lowLimitEnabled = 0;     // 默认不启用
     double suddenChangeValue = 0.1;
-    int suddenChangeEnabled = 1;
+    int suddenChangeEnabled = 0;  // 默认不启用
     double harmonic2ndValue = 0.1;
-    int harmonic2ndEnabled = 0;
+    int harmonic2ndEnabled = 0;   // 默认不启用
     double harmonic3rdValue = 0.1;
-    int harmonic3rdEnabled = 0;
+    int harmonic3rdEnabled = 0;   // 默认不启用
     double harmonic5thValue = 0.1;
-    int harmonic5thEnabled = 0;
+    int harmonic5thEnabled = 0;   // 默认不启用
     double harmonic7thValue = 0.1;
-    int harmonic7thEnabled = 0;
+    int harmonic7thEnabled = 0;    // 默认不启用
 
     bool operator==(const VoltageAnalogChannelConfig& other) const;
 };
