@@ -311,7 +311,24 @@ void DigitalModuleConfigWidget::showEditDialog(const DigitalModuleChannelConfig&
     dialog.setAttribute(Qt::WA_InputMethodEnabled, true);
 
     QDialogButtonBox *buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
-    connect(buttonBox, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    QPushButton *okButton = buttonBox->button(QDialogButtonBox::Ok);
+    okButton->setText("保存");
+
+    disconnect(buttonBox, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(okButton, &QPushButton::clicked, &dialog, [&]() {
+        DigitalModuleChannelConfig tempConfig = config;
+        tempConfig.deviceChannelNumber = deviceChannelSpin->value();
+        tempConfig.channelName = channelNameEdit->text().trimmed();
+        tempConfig.phase = phaseComboBox->currentText();
+        tempConfig.kafkaTopicName = topicNameEdit->text().trimmed();
+        tempConfig.kafkaChannelNumber = channelNumberSpin->value();
+
+        if (validateConfig(tempConfig)) {
+            dialog.setResult(QDialog::Accepted);
+            dialog.accept();
+        }
+    });
+
     connect(buttonBox, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
     formLayout->addRow(buttonBox);
 
@@ -322,10 +339,6 @@ void DigitalModuleConfigWidget::showEditDialog(const DigitalModuleChannelConfig&
         newConfig.phase = phaseComboBox->currentText();
         newConfig.kafkaTopicName = topicNameEdit->text().trimmed();
         newConfig.kafkaChannelNumber = channelNumberSpin->value();
-
-        if (!validateConfig(newConfig)) {
-            return;
-        }
 
         if (DatabaseManager::instance()->saveDigitalModuleChannelConfig(newConfig)) {
             QMessageBox::information(this, "提示",

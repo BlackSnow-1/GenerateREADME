@@ -344,7 +344,30 @@ void VoltageModuleConfigWidget::showEditDialog(const VoltageModuleChannelConfig&
     dialog.setAttribute(Qt::WA_InputMethodEnabled, true);
 
     QDialogButtonBox *buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
-    connect(buttonBox, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    QPushButton *okButton = buttonBox->button(QDialogButtonBox::Ok);
+    okButton->setText("保存");
+
+    // 拦截"保存"按钮点击：先验证，验证失败则阻止对话框关闭（保留用户输入）
+    // 先断开 buttonBox accepted 信号与 dialog accept 槽的默认关联
+    disconnect(buttonBox, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(okButton, &QPushButton::clicked, &dialog, [&]() {
+        VoltageModuleChannelConfig tempConfig = config;
+        tempConfig.deviceChannelNumber = deviceChannelSpin->value();
+        tempConfig.channelName = channelNameEdit->text().trimmed();
+        tempConfig.phase = phaseComboBox->currentText();
+        tempConfig.kafkaTopicName = topicNameEdit->text().trimmed();
+        tempConfig.kafkaChannelNumber = channelNumberSpin->value();
+        tempConfig.conversionCoefficient = coefficientSpin->value();
+        tempConfig.primaryConversionCoefficient = primaryCoefficientSpin->value();
+        tempConfig.scaleFactor = scaleFactorSpin->value();
+
+        if (validateConfig(tempConfig)) {
+            dialog.setResult(QDialog::Accepted);
+            dialog.accept();
+        }
+        // 验证失败：什么都不做，对话框保持打开，用户可修改后重试
+    });
+
     connect(buttonBox, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
     formLayout->addRow(buttonBox);
 
@@ -358,10 +381,6 @@ void VoltageModuleConfigWidget::showEditDialog(const VoltageModuleChannelConfig&
         newConfig.conversionCoefficient = coefficientSpin->value();
         newConfig.primaryConversionCoefficient = primaryCoefficientSpin->value();
         newConfig.scaleFactor = scaleFactorSpin->value();
-
-        if (!validateConfig(newConfig)) {
-            return;
-        }
 
         if (DatabaseManager::instance()->saveVoltageModuleChannelConfig(newConfig)) {
             QMessageBox::information(this, "提示",

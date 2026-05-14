@@ -348,7 +348,27 @@ void CurrentModuleConfigWidget::showEditDialog(const CurrentModuleChannelConfig&
     dialog.setAttribute(Qt::WA_InputMethodEnabled, true);
 
     QDialogButtonBox *buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
-    connect(buttonBox, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    QPushButton *okButton = buttonBox->button(QDialogButtonBox::Ok);
+    okButton->setText("保存");
+
+    disconnect(buttonBox, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(okButton, &QPushButton::clicked, &dialog, [&]() {
+        CurrentModuleChannelConfig tempConfig = config;
+        tempConfig.deviceChannelNumber = deviceChannelSpin->value();
+        tempConfig.channelName = channelNameEdit->text().trimmed();
+        tempConfig.phase = phaseComboBox->currentText();
+        tempConfig.kafkaTopicName = topicNameEdit->text().trimmed();
+        tempConfig.kafkaChannelNumber = channelNumberSpin->value();
+        tempConfig.conversionCoefficient = coefficientSpin->value();
+        tempConfig.primaryConversionCoefficient = primaryCoefficientSpin->value();
+        tempConfig.scaleFactor = scaleFactorSpin->value();
+
+        if (validateConfig(tempConfig)) {
+            dialog.setResult(QDialog::Accepted);
+            dialog.accept();
+        }
+    });
+
     connect(buttonBox, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
     formLayout->addRow(buttonBox);
 
@@ -362,10 +382,6 @@ void CurrentModuleConfigWidget::showEditDialog(const CurrentModuleChannelConfig&
         newConfig.conversionCoefficient = coefficientSpin->value();
         newConfig.primaryConversionCoefficient = primaryCoefficientSpin->value();
         newConfig.scaleFactor = scaleFactorSpin->value();
-
-        if (!validateConfig(newConfig)) {
-            return;
-        }
 
         if (DatabaseManager::instance()->saveCurrentModuleChannelConfig(newConfig)) {
             QMessageBox::information(this, "提示",
