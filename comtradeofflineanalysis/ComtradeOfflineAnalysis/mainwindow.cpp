@@ -141,10 +141,17 @@ MainWindow::MainWindow(QWidget *parent) :
     connect(backupSettingsAction, &QAction::triggered, this, &MainWindow::onBackupSettings);
     configMenu->addAction(backupSettingsAction);
 
-    // ================= 新增实时监视页面（不修改原有逻辑）=================
-    m_realTimeMonitor = new RealTimeMonitor(this);
-    m_realTimeMonitor->start();
-    m_tabWidget->addTab(m_realTimeMonitor, QIcon(":/res/Icon/Wave.ico"), "实时监视");
+    // 录波管理菜单（在配置管理和Help之间）
+    QMenu *recordMenu = new QMenu(QString::fromUtf8("录波管理(&R)"), menuBar);
+    menuBar->insertMenu(helpMenuAction, recordMenu);
+
+    QAction *recordMgrAction = new QAction(QIcon(QPixmap(":res/Icon/ASet.ico")), QString::fromUtf8("录波管理..."), this);
+    recordMgrAction->setShortcut(QKeySequence(Qt::CTRL + Qt::SHIFT + Qt::Key_R));
+    connect(recordMgrAction, &QAction::triggered, this, [this]() {
+        RecordManagerDialog dlg(this);
+        dlg.exec();
+    });
+    recordMenu->addAction(recordMgrAction);
 }
 
 void MainWindow::setupUI()
@@ -161,7 +168,16 @@ void MainWindow::setupUI()
     m_tabWidget->setTabPosition(QTabWidget::North);
     m_tabWidget->setTabShape(QTabWidget::Rounded);
 
-    // 波形显示页面
+    // 创建实时监视页面
+    m_realTimeMonitor = new RealTimeMonitor(this);
+    m_realTimeMonitor->start();
+    m_tabWidget->addTab(m_realTimeMonitor, QIcon(":/res/Icon/Wave.ico"), "实时监视");
+
+    // 参数配置页面
+    m_configWindow = new ConfigMainWindow(centralWidget);
+    m_tabWidget->addTab(m_configWindow, QIcon(":/res/Icon/Setting.ico"), "参数配置");
+
+    // 波形显示页面（TabbedView）
     QWidget *waveTab = new QWidget();
     QVBoxLayout *waveLayout = new QVBoxLayout(waveTab);
     waveLayout->setContentsMargins(0, 0, 0, 0);
@@ -179,9 +195,8 @@ void MainWindow::setupUI()
     waveLayout->addWidget(m_waveMdiArea);
     m_tabWidget->addTab(waveTab, QIcon(":/res/Icon/Wave.ico"), "波形显示");
 
-    // 参数配置页面
-    m_configWindow = new ConfigMainWindow(centralWidget);
-    m_tabWidget->addTab(m_configWindow, QIcon(":/res/Icon/Setting.ico"), "参数配置");
+    // 默认显示实时监视页面（Tab 0）
+    m_tabWidget->setCurrentIndex(0);
 
     connect(m_tabWidget, &QTabWidget::currentChanged, this, &MainWindow::onTabChanged);
     mainLayout->addWidget(m_tabWidget);
@@ -194,11 +209,11 @@ void MainWindow::onTabChanged(int index)
 {
     qDebug() << "切换到标签页:" << index;
     if (index == 0) {
-        qDebug() << "显示波形页面";
+        qDebug() << "显示实时监视页面";
     } else if (index == 1) {
         qDebug() << "显示配置页面";
     } else if (index == 2) {
-        qDebug() << "显示实时监视页面";
+        qDebug() << "显示波形页面";
     }
 }
 
@@ -221,14 +236,6 @@ void MainWindow::SetMenu()
     QAction *pAction = new QAction(QIcon(QPixmap(":res/Icon/Open.ico")), tr("Open File"));
     ui->menuFile_F->addAction(pAction);
     connect(pAction, SIGNAL(triggered()), this, SLOT(slotOpenFile()));
-
-    // 添加录波管理菜单项
-    QAction *recordAction = new QAction(QIcon(QPixmap(":res/Icon/ASet.ico")), tr("录波管理"), this);
-    connect(recordAction, &QAction::triggered, this, [this]() {
-        RecordManagerDialog dlg(this);
-        dlg.exec();
-    });
-    ui->menuFile_F->addAction(recordAction);
 
     ui->menuFile_F->addSeparator();
 
@@ -392,7 +399,8 @@ void MainWindow::keyPressEvent(QKeyEvent *e)
 
 int MainWindow::SetMdiArea(const QString &strFileName)
 {
-    m_tabWidget->setCurrentIndex(0);
+    // 打开文件时切换到波形显示页面（Tab 2）
+    m_tabWidget->setCurrentIndex(2);
 
     QStringList deleteList;
     for(int i = 0; i < gFileList.size(); i++)

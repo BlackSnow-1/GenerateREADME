@@ -3079,7 +3079,7 @@ bool DatabaseManager::createGeneratorConfigTable()
             terminal_current_a_channel_id INTEGER,
             terminal_current_b_channel_id INTEGER,
             terminal_current_c_channel_id INTEGER,
-            neutral_branch_count INTEGER DEFAULT 0,
+            neutral_branch_count INTEGER DEFAULT 1,
             -- 中性点分支组，最多3组，每组包含方向、A/B/C通道
             branch1_direction INTEGER,
             branch1_a_channel_id INTEGER,

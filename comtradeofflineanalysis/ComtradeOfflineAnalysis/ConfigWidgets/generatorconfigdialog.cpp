@@ -15,6 +15,8 @@ GeneratorConfigDialog::GeneratorConfigDialog(QWidget *parent)
 {
     setupUI();
     loadChannelComboBoxes();
+    // 初始化分支数（默认为1），确保分支配置信息显示
+    onNeutralBranchCountChanged(m_neutralBranchCountSpin->value());
 }
 
 void GeneratorConfigDialog::setupUI()
@@ -381,6 +383,7 @@ void GeneratorConfigDialog::setupUI()
     ncLayout->addWidget(new QLabel("中性点分支数:"), 0, 0);
     m_neutralBranchCountSpin = new QSpinBox(this);
     m_neutralBranchCountSpin->setRange(0, 3);
+    m_neutralBranchCountSpin->setValue(1);  // 默认为1
     m_neutralBranchCountSpin->setMinimumHeight(28);
     m_neutralBranchCountSpin->setMinimumWidth(80);
     connect(m_neutralBranchCountSpin, QOverload<int>::of(&QSpinBox::valueChanged),
