@@ -115,6 +115,8 @@ public:
     ~RealTimeMonitor();
 
     void start();
+    // 获取 WebSocketManager，供其他模块发送通知
+    WebSocketManager* getWebSocketManager() const { return m_ws; }
     // 调试管理接口
     struct ChannelInfoSimple {
         int id;

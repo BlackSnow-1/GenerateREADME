@@ -17,6 +17,9 @@
 #include "ConfigWidgets/versionmanagerdialog.h"
 #include "ConfigWidgets/backupsettingsdialog.h"
 
+// 前向声明，避免循环依赖
+class RealTimeMonitor;
+
 #define     _read_success   0
 #define     _err_nofile     1
 #define     _err_lostline   2
@@ -81,6 +84,7 @@ private:
     QMdiArea *m_waveMdiArea;
     ConfigMainWindow *m_configWindow;
     QMdiSubWindow *m_configSubWindow;
+    RealTimeMonitor *m_realTimeMonitor;
 
     void setupUI();
     void SetMenu();

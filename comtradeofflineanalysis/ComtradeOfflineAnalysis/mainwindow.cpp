@@ -42,6 +42,9 @@ void MainWindow::onCreateBackup()
 void MainWindow::onOpenVersionManager()
 {
     VersionManagerDialog dlg(this);
+    if (m_realTimeMonitor) {
+        dlg.setWebSocketManager(m_realTimeMonitor->getWebSocketManager());
+    }
     dlg.exec();
 }
 
@@ -99,7 +102,8 @@ MainWindow::MainWindow(QWidget *parent) :
     QMainWindow(parent),
     ui(new Ui::MainWindow),
     m_configWindow(nullptr),
-    m_configSubWindow(nullptr)
+    m_configSubWindow(nullptr),
+    m_realTimeMonitor(nullptr)
 {
     ui->setupUi(this);
     LoadRecentFiles();
@@ -138,9 +142,9 @@ MainWindow::MainWindow(QWidget *parent) :
     configMenu->addAction(backupSettingsAction);
 
     // ================= 新增实时监视页面（不修改原有逻辑）=================
-    RealTimeMonitor *monitor = new RealTimeMonitor(this);
-    monitor->start();
-    m_tabWidget->addTab(monitor, QIcon(":/res/Icon/Wave.ico"), "实时监视");
+    m_realTimeMonitor = new RealTimeMonitor(this);
+    m_realTimeMonitor->start();
+    m_tabWidget->addTab(m_realTimeMonitor, QIcon(":/res/Icon/Wave.ico"), "实时监视");
 }
 
 void MainWindow::setupUI()
