@@ -11,6 +11,7 @@
 #include <QGroupBox>
 #include <QDialogButtonBox>
 #include <QMessageBox>
+#include <QResizeEvent>
 #include "../Database/databasemanager.h"
 
 class GeneratorConfigDialog : public QDialog
@@ -29,6 +30,9 @@ private slots:
 private:
     void setupUI();
     void loadChannelComboBoxes();
+    void showEvent(QShowEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
+    void syncRatedGroupWidth();
 
     // 基本信息
     QLineEdit *m_nameEdit;
@@ -43,6 +47,8 @@ private:
     QDoubleSpinBox *m_rotorShuntSecondarySpin;
     QDoubleSpinBox *m_frequencySpin;
     QDoubleSpinBox *m_noLoadExcitationVoltageSpin;
+    QGroupBox *m_ratedGroupForWidthSync = nullptr;
+    QGroupBox *m_terminalGroupForWidthSync = nullptr;
 
     // 运行参数组
     QComboBox *m_terminalCurrentDirectionCombo;
