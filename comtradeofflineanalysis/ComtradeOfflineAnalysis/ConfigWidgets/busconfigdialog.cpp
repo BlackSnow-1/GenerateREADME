@@ -1,6 +1,5 @@
 #include "busconfigdialog.h"
 #include <QScrollArea>
-#include <QGridLayout>
 #include <QLabel>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -18,148 +17,139 @@ BusConfigDialog::BusConfigDialog(QWidget *parent)
 void BusConfigDialog::setupUI()
 {
     setWindowTitle("母线配置");
-    setMinimumWidth(860);
-    setMinimumHeight(530);
-    // 不再限制最大高度，让内容自适应，并用滚动区域保证完整显示
+    setMinimumWidth(800);
+    setMinimumHeight(400);
 
-    // ========== 公共样式（与变压器界面完全一致）==========
+    // ========== 通用样式（与发电机界面完全一致）==========
     const QString groupBoxStyle = R"(
         QGroupBox {
             font-weight: bold;
-            font-size: 14px;
+            font-size: 13px;
             border: 1px solid #999;
             border-radius: 4px;
-            margin-top: 10px;
-            padding: 12px 12px 10px 12px;
+            margin-top: 6px;
+            padding: 6px 10px 8px 10px;
         }
         QGroupBox::title {
             subcontrol-origin: margin;
             subcontrol-position: top left;
-            left: 12px;
-            padding: 0 6px;
+            left: 10px;
+            padding: 0 4px;
         }
     )";
 
-    const QString nestedFrameStyle = R"(
-        QFrame#nestedFrame {
-            border: 1px solid #bbb;
-            border-radius: 4px;
-            background-color: transparent;
-            margin-top: 8px;
-        }
-    )";
-
-    // 嵌套区域内小标题样式
-    const QString subTitleStyle = "font-weight: bold; color: #333;";
+    const int comboMinWidth = 220;
 
     // ========== 滚动区域容器 ==========
     QScrollArea *scrollArea = new QScrollArea(this);
     scrollArea->setWidgetResizable(true);
     QWidget *container = new QWidget;
     QVBoxLayout *mainLayout = new QVBoxLayout(container);
-    mainLayout->setSpacing(15);
-    mainLayout->setContentsMargins(10, 10, 10, 10);
+    mainLayout->setSpacing(6);
+    mainLayout->setContentsMargins(6, 6, 6, 6);
 
     // ========== 基本信息 ==========
     QGroupBox *basicGroup = new QGroupBox("基本信息");
     basicGroup->setStyleSheet(groupBoxStyle);
-    QGridLayout *basicLayout = new QGridLayout(basicGroup);
-    basicLayout->setSpacing(10);
-    basicLayout->setColumnStretch(1, 1);
-    basicLayout->setContentsMargins(15, 10, 15, 10);
+    QHBoxLayout *basicLayout = new QHBoxLayout(basicGroup);
+    basicLayout->setSpacing(12);
+    basicLayout->setContentsMargins(10, 6, 10, 6);
 
-    basicLayout->addWidget(new QLabel("母线名称:"), 0, 0);
+    basicLayout->addWidget(new QLabel("母线名称:"));
     m_busNameEdit = new QLineEdit(this);
-    m_busNameEdit->setMinimumHeight(28);
+    m_busNameEdit->setMinimumHeight(22);
+    m_busNameEdit->setMinimumWidth(150);
     m_busNameEdit->setAttribute(Qt::WA_InputMethodEnabled, true);
-    basicLayout->addWidget(m_busNameEdit, 0, 1);
-    mainLayout->addWidget(basicGroup);
-
-    // ========== 额定电压 ==========
-    QGroupBox *voltageGroup = new QGroupBox("额定电压");
-    voltageGroup->setStyleSheet(groupBoxStyle);
-    QGridLayout *voltageLayout = new QGridLayout(voltageGroup);
-    voltageLayout->setSpacing(10);
-    voltageLayout->setColumnStretch(1, 1);
-    voltageLayout->setColumnStretch(3, 1);
-    voltageLayout->setContentsMargins(15, 10, 15, 10);
-
-    voltageLayout->addWidget(new QLabel("一次额定电压:"), 0, 0);
+    basicLayout->addWidget(m_busNameEdit);
+    basicLayout->addSpacing(12);
+    basicLayout->addWidget(new QLabel("一次额定电压(kV):"));
     m_primaryVoltageSpin = new QDoubleSpinBox(this);
     m_primaryVoltageSpin->setRange(0, 1000);
     m_primaryVoltageSpin->setSuffix(" kV");
     m_primaryVoltageSpin->setValue(220.0);
-    m_primaryVoltageSpin->setMinimumHeight(28);
-    voltageLayout->addWidget(m_primaryVoltageSpin, 0, 1);
-
-    voltageLayout->addWidget(new QLabel("二次额定电压:"), 0, 2);
+    m_primaryVoltageSpin->setMinimumHeight(22);
+    m_primaryVoltageSpin->setMinimumWidth(90);
+    basicLayout->addWidget(m_primaryVoltageSpin);
+    basicLayout->addSpacing(12);
+    basicLayout->addWidget(new QLabel("二次额定电压(V):"));
     m_secondaryVoltageSpin = new QDoubleSpinBox(this);
     m_secondaryVoltageSpin->setRange(0, 1000);
     m_secondaryVoltageSpin->setSuffix(" V");
     m_secondaryVoltageSpin->setValue(100.0);
-    m_secondaryVoltageSpin->setMinimumHeight(28);
-    voltageLayout->addWidget(m_secondaryVoltageSpin, 0, 3);
-    mainLayout->addWidget(voltageGroup);
+    m_secondaryVoltageSpin->setMinimumHeight(22);
+    m_secondaryVoltageSpin->setMinimumWidth(90);
+    basicLayout->addWidget(m_secondaryVoltageSpin);
+    basicLayout->addStretch();
 
-    // ========== 电压通道配置 ==========
-    QGroupBox *channelGroup = new QGroupBox("电压通道配置");
-    channelGroup->setStyleSheet(groupBoxStyle);
-    QVBoxLayout *channelLayout = new QVBoxLayout(channelGroup);
-    channelLayout->setSpacing(12);
-    channelLayout->setContentsMargins(12, 10, 12, 10);
+    mainLayout->addWidget(basicGroup);
 
-    // 统一电压通道Frame
-    QFrame *voltageFrame = new QFrame;
-    voltageFrame->setObjectName("nestedFrame");
-    voltageFrame->setStyleSheet(nestedFrameStyle);
-    QGridLayout *channelGridLayout = new QGridLayout(voltageFrame);
-    channelGridLayout->setSpacing(10);
-    channelGridLayout->setContentsMargins(12, 10, 12, 10);
+    // ========== 相电压通道配置 ==========
+    QGroupBox *phaseChannelGroup = new QGroupBox("相电压通道配置");
+    phaseChannelGroup->setStyleSheet(groupBoxStyle);
+    QHBoxLayout *phaseLayout = new QHBoxLayout(phaseChannelGroup);
+    phaseLayout->setSpacing(20);
+    phaseLayout->setContentsMargins(6, 4, 6, 4);
 
-    QLabel *voltageTitle = new QLabel("电压通道");
-    voltageTitle->setStyleSheet(subTitleStyle);
-    channelGridLayout->addWidget(voltageTitle, 0, 0, 1, 6);
-
-    // 下拉框最小宽度
-    const int comboMinWidth = 160;
-
-    // 第1行：相电压ABC
-    channelGridLayout->addWidget(new QLabel("A相[Ua]:"), 1, 0);
+    // A相
+    QHBoxLayout *uaLayout = new QHBoxLayout();
+    uaLayout->setSpacing(2);
+    uaLayout->addWidget(new QLabel("A相[Ua]:"));
     m_uaCombo = new ChannelComboBox(this);
-    m_uaCombo->setMinimumHeight(28);
+    m_uaCombo->setMinimumHeight(22);
     m_uaCombo->setMinimumWidth(comboMinWidth);
-    channelGridLayout->addWidget(m_uaCombo, 1, 1);
+    uaLayout->addWidget(m_uaCombo);
+    phaseLayout->addLayout(uaLayout);
 
-    channelGridLayout->addWidget(new QLabel("B相[Ub]:"), 1, 2);
+    // B相
+    QHBoxLayout *ubLayout = new QHBoxLayout();
+    ubLayout->setSpacing(2);
+    ubLayout->addWidget(new QLabel("B相[Ub]:"));
     m_ubCombo = new ChannelComboBox(this);
-    m_ubCombo->setMinimumHeight(28);
+    m_ubCombo->setMinimumHeight(22);
     m_ubCombo->setMinimumWidth(comboMinWidth);
-    channelGridLayout->addWidget(m_ubCombo, 1, 3);
+    ubLayout->addWidget(m_ubCombo);
+    phaseLayout->addLayout(ubLayout);
 
-    channelGridLayout->addWidget(new QLabel("C相[Uc]:"), 1, 4);
+    // C相
+    QHBoxLayout *ucLayout = new QHBoxLayout();
+    ucLayout->setSpacing(2);
+    ucLayout->addWidget(new QLabel("C相[Uc]:"));
     m_ucCombo = new ChannelComboBox(this);
-    m_ucCombo->setMinimumHeight(28);
+    m_ucCombo->setMinimumHeight(22);
     m_ucCombo->setMinimumWidth(comboMinWidth);
-    channelGridLayout->addWidget(m_ucCombo, 1, 5);
+    ucLayout->addWidget(m_ucCombo);
+    phaseLayout->addLayout(ucLayout);
 
-    // 第2行：零序电压和线电压
-    channelGridLayout->addWidget(new QLabel("零序电压[3U0]:"), 2, 0);
+    phaseLayout->addStretch();
+    mainLayout->addWidget(phaseChannelGroup);
+
+    // ========== 零序/线电压通道配置 ==========
+    QGroupBox *zeroSeqChannelGroup = new QGroupBox("零序/线电压通道配置");
+    zeroSeqChannelGroup->setStyleSheet(groupBoxStyle);
+    QHBoxLayout *zeroSeqLayout = new QHBoxLayout(zeroSeqChannelGroup);
+    zeroSeqLayout->setSpacing(20);
+    zeroSeqLayout->setContentsMargins(6, 4, 6, 4);
+
+    QHBoxLayout *u0Layout = new QHBoxLayout();
+    u0Layout->setSpacing(2);
+    u0Layout->addWidget(new QLabel("零序电压[3U0]:"));
     m_u0Combo = new ChannelComboBox(this);
-    m_u0Combo->setMinimumHeight(28);
+    m_u0Combo->setMinimumHeight(22);
     m_u0Combo->setMinimumWidth(comboMinWidth);
-    channelGridLayout->addWidget(m_u0Combo, 2, 1);
+    u0Layout->addWidget(m_u0Combo);
+    zeroSeqLayout->addLayout(u0Layout);
 
-    channelGridLayout->addWidget(new QLabel("线电压[Ul]:"), 2, 2);
+    QHBoxLayout *ulLayout = new QHBoxLayout();
+    ulLayout->setSpacing(2);
+    ulLayout->addWidget(new QLabel("线电压[Ul]:"));
     m_ulCombo = new ChannelComboBox(this);
-    m_ulCombo->setMinimumHeight(28);
+    m_ulCombo->setMinimumHeight(22);
     m_ulCombo->setMinimumWidth(comboMinWidth);
-    channelGridLayout->addWidget(m_ulCombo, 2, 3);
+    ulLayout->addWidget(m_ulCombo);
+    zeroSeqLayout->addLayout(ulLayout);
 
-    channelGridLayout->setColumnStretch(4, 1);
-    channelGridLayout->setColumnStretch(5, 1);
-
-    channelLayout->addWidget(voltageFrame);
-    mainLayout->addWidget(channelGroup);
+    zeroSeqLayout->addStretch();
+    mainLayout->addWidget(zeroSeqChannelGroup);
 
     // ========== 按钮 ==========
     QDialogButtonBox *buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
@@ -169,7 +159,7 @@ void BusConfigDialog::setupUI()
     QHBoxLayout *buttonLayout = new QHBoxLayout;
     buttonLayout->addStretch();
     buttonLayout->addWidget(buttonBox);
-    buttonLayout->setContentsMargins(15, 5, 15, 5);
+    buttonLayout->setContentsMargins(10, 4, 10, 4);
     mainLayout->addLayout(buttonLayout);
 
     // 将容器放入滚动区域，并设置为对话框的主布局
@@ -251,4 +241,9 @@ void BusConfigDialog::setData(const QVariantMap &data)
     setComboByValue(m_ucCombo, data["channelUcId"].toInt());
     setComboByValue(m_u0Combo, data["channelU0Id"].toInt());
     setComboByValue(m_ulCombo, data["channelUlId"].toInt());
+
+    // 恢复所有下拉列表的完整显示（防止 setCurrentIndex 触发过滤后列表被隐藏）
+    for (auto combo : {m_uaCombo, m_ubCombo, m_ucCombo, m_u0Combo, m_ulCombo}) {
+        combo->resetFilter();
+    }
 }

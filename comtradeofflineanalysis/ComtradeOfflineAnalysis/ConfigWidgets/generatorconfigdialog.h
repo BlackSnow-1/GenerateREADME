@@ -15,6 +15,7 @@
 #include <QKeyEvent>
 #include <QEvent>
 #include <QListView>
+#include <QSignalBlocker>
 #include "../Database/databasemanager.h"
 
 // 支持输入即过滤的通道下拉框
@@ -24,6 +25,7 @@ class ChannelComboBox : public QComboBox
 public:
     explicit ChannelComboBox(QWidget *parent = nullptr);
     void setSearchable(bool on);
+    void resetFilter();
 
 private slots:
     void onEditTextChanged(const QString &text);
@@ -31,7 +33,6 @@ private slots:
 
 private:
     bool eventFilter(QObject *watched, QEvent *event) override;
-    void resetFilter();
 };
 
 class GeneratorConfigDialog : public QDialog

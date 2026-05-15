@@ -1106,5 +1106,18 @@ void TransformerConfigDialog::setData(const QVariantMap &data)
             b.primaryCurrentSpin->setValue(data[QString("lv_branch%1_primary_current").arg(i+1)].toDouble());
             b.secondaryCurrentSpin->setValue(data[QString("lv_branch%1_secondary_current").arg(i+1)].toDouble());
         }
+        for (auto &b : m_hvBranches) { b.channelACombo->resetFilter(); b.channelBCombo->resetFilter(); b.channelCCombo->resetFilter(); }
+        for (auto &b : m_mvBranches) { b.channelACombo->resetFilter(); b.channelBCombo->resetFilter(); b.channelCCombo->resetFilter(); }
+        for (auto &b : m_lvBranches) { b.channelACombo->resetFilter(); b.channelBCombo->resetFilter(); b.channelCCombo->resetFilter(); }
     });
+
+    // 恢复所有下拉列表的完整显示
+    for (auto combo : {m_hvZeroSeqCurrentCombo, m_hvGapZeroSeqCurrentCombo, m_hvZeroSeqVoltageCombo,
+                       m_hvVoltageACombo, m_hvVoltageBCombo, m_hvVoltageCCombo,
+                       m_mvZeroSeqCurrentCombo, m_mvGapZeroSeqCurrentCombo, m_mvZeroSeqVoltageCombo,
+                       m_mvVoltageACombo, m_mvVoltageBCombo, m_mvVoltageCCombo,
+                       m_lvZeroSeqCurrentCombo, m_lvGapZeroSeqCurrentCombo, m_lvZeroSeqVoltageCombo,
+                       m_lvVoltageACombo, m_lvVoltageBCombo, m_lvVoltageCCombo}) {
+        combo->resetFilter();
+    }
 }

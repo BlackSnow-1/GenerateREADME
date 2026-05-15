@@ -380,4 +380,9 @@ void LineConfigDialog::setData(const QVariantMap &data)
     setComboById(m_branch2IbCombo, data["branch2IbId"].toInt());
     setComboById(m_branch2IcCombo, data["branch2IcId"].toInt());
     setComboById(m_branch2I0Combo, data["branch2I0Id"].toInt());
+
+    for (auto combo : {m_branch1IaCombo, m_branch1IbCombo, m_branch1IcCombo, m_branch1I0Combo,
+                       m_branch2IaCombo, m_branch2IbCombo, m_branch2IcCombo, m_branch2I0Combo}) {
+        combo->resetFilter();
+    }
 }

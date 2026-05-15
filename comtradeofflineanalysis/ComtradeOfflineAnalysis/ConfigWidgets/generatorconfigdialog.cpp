@@ -83,12 +83,12 @@ void ChannelComboBox::onActivated(int index)
     if (index < 0) return;
     QString selectedText = itemText(index);
     hidePopup();
-    // 同步：文本 + 列表高亮
-    QSignalBlocker blk(lineEdit());
-    Q_UNUSED(blk);
+    QSignalBlocker blockerLineEdit(lineEdit());
+    QSignalBlocker blockerCombo(this);
+    Q_UNUSED(blockerLineEdit);
+    Q_UNUSED(blockerCombo);
     lineEdit()->setText(selectedText);
     setCurrentIndex(index);
-    // 延迟 reset filter，等 popup 关闭动画完成
     QTimer::singleShot(0, this, [this]() {
         resetFilter();
     });
@@ -128,8 +128,8 @@ void GeneratorConfigDialog::syncRatedGroupWidth()
 void GeneratorConfigDialog::setupUI()
 {
     setWindowTitle("发电机配置");
-    setMinimumWidth(950);
-    setMinimumHeight(650);
+    setMinimumWidth(1650);
+    setMinimumHeight(720);
 
     // ========== 通用样式（与变压器界面完全一致）==========
     const QString groupBoxStyle = R"(
@@ -894,4 +894,22 @@ void GeneratorConfigDialog::setData(const QVariantMap &data)
     m_xqSpin->setValue(data.value("xq").toDouble());
     m_xsSpin->setValue(data.value("xs").toDouble());
     m_xdPrimeSpin->setValue(data.value("xd_prime").toDouble());
+
+    for (auto combo : qAsConst(m_neutralBranchACombos)) combo->resetFilter();
+    for (auto combo : qAsConst(m_neutralBranchBCombos)) combo->resetFilter();
+    for (auto combo : qAsConst(m_neutralBranchCCombos)) combo->resetFilter();
+    m_terminalVoltageACombo->resetFilter();
+    m_terminalVoltageBCombo->resetFilter();
+    m_terminalVoltageCCombo->resetFilter();
+    m_terminalZeroVoltageCombo->resetFilter();
+    m_neutralZeroVoltageCombo->resetFilter();
+    m_longitudinalZeroVoltageCombo->resetFilter();
+    m_zeroSequenceCrossCurrentCombo->resetFilter();
+    m_interPoleExcitationVoltageCombo->resetFilter();
+    m_positiveGroundExcitationVoltageCombo->resetFilter();
+    m_negativeGroundExcitationVoltageCombo->resetFilter();
+    m_excitationCurrentCombo->resetFilter();
+    m_terminalCurrentACombo->resetFilter();
+    m_terminalCurrentBCombo->resetFilter();
+    m_terminalCurrentCCombo->resetFilter();
 }

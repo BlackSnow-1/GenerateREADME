@@ -403,4 +403,10 @@ void ExciterConfigDialog::setData(const QVariantMap &data)
     setComboById(m_neutralCurrentACombo, data["channel_neutral_current_a"].toInt());
     setComboById(m_neutralCurrentBCombo, data["channel_neutral_current_b"].toInt());
     setComboById(m_neutralCurrentCCombo, data["channel_neutral_current_c"].toInt());
+
+    for (auto combo : {m_zeroSeqVoltageCombo, m_terminalVoltageACombo, m_terminalVoltageBCombo, m_terminalVoltageCCombo,
+                       m_terminalCurrentACombo, m_terminalCurrentBCombo, m_terminalCurrentCCombo,
+                       m_neutralCurrentACombo, m_neutralCurrentBCombo, m_neutralCurrentCCombo}) {
+        combo->resetFilter();
+    }
 }
