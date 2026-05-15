@@ -2,18 +2,6 @@
 #include <QScrollArea>
 #include <QGridLayout>
 #include <QLabel>
-#include <QVBoxLayout>
-#include <QHBoxLayout>
-#include <QGroupBox>
-#include <QFrame>
-#include <QDialogButtonBox>
-#include <QMessageBox>
-#include <QSignalBlocker>
-#include <QTimer>
-#include <QKeyEvent>
-#include <QEvent>
-#include <QListView>
-#include <QLineEdit>
 
 LineConfigDialog::LineConfigDialog(QWidget *parent)
     : QDialog(parent)
@@ -27,116 +15,97 @@ void LineConfigDialog::setupUI()
 {
     setWindowTitle("线路配置");
     setMinimumWidth(900);
-    setMinimumHeight(730);
+    setMinimumHeight(550);
 
     // ========== 与母线完全一致的样式 ==========
     const QString groupBoxStyle = R"(
         QGroupBox {
             font-weight: bold;
-            font-size: 14px;
+            font-size: 13px;
             border: 1px solid #999;
             border-radius: 4px;
-            margin-top: 10px;
-            padding: 12px 12px 10px 12px;
+            margin-top: 6px;
+            padding: 6px 10px 8px 10px;
         }
         QGroupBox::title {
             subcontrol-origin: margin;
             subcontrol-position: top left;
-            left: 12px;
-            padding: 0 6px;
+            left: 10px;
+            padding: 0 4px;
         }
     )";
-
-    const QString nestedFrameStyle = R"(
-        QFrame#nestedFrame {
-            border: 1px solid #bbb;
-            border-radius: 4px;
-            background-color: transparent;
-            margin-top: 8px;
-        }
-    )";
-
-    const QString subTitleStyle = "font-weight: bold; color: #333;";
 
     // ========== 滚动区域容器 ==========
     QScrollArea *scrollArea = new QScrollArea(this);
     scrollArea->setWidgetResizable(true);
     QWidget *container = new QWidget;
     QVBoxLayout *mainLayout = new QVBoxLayout(container);
-    mainLayout->setSpacing(15);
-    mainLayout->setContentsMargins(10, 10, 10, 10);
+    mainLayout->setSpacing(6);
+    mainLayout->setContentsMargins(6, 6, 6, 6);
 
     // ---------- 基本信息 ----------
     QGroupBox *basicGroup = new QGroupBox("基本信息");
     basicGroup->setStyleSheet(groupBoxStyle);
-    QGridLayout *basicLayout = new QGridLayout(basicGroup);
-    basicLayout->setSpacing(10);
-    basicLayout->setColumnStretch(1, 1);
-    basicLayout->setContentsMargins(15, 10, 15, 10);
+    QHBoxLayout *basicLayout = new QHBoxLayout(basicGroup);
+    basicLayout->setSpacing(12);
+    basicLayout->setContentsMargins(10, 6, 10, 6);
 
-    basicLayout->addWidget(new QLabel("线路名称:"), 0, 0);
+    basicLayout->addWidget(new QLabel("线路名称:"));
     m_lineNameEdit = new QLineEdit(this);
-    m_lineNameEdit->setMinimumHeight(28);
+    m_lineNameEdit->setMinimumHeight(22);
+    m_lineNameEdit->setMinimumWidth(180);
     m_lineNameEdit->setAttribute(Qt::WA_InputMethodEnabled, true);
-    basicLayout->addWidget(m_lineNameEdit, 0, 1);
-
-    basicLayout->addWidget(new QLabel("相关母线:"), 1, 0);
+    basicLayout->addWidget(m_lineNameEdit);
+    basicLayout->addSpacing(12);
+    basicLayout->addWidget(new QLabel("相关母线:"));
     m_relatedBusCombo = new QComboBox(this);
-    m_relatedBusCombo->setMinimumHeight(28);
-    basicLayout->addWidget(m_relatedBusCombo, 1, 1);
-    mainLayout->addWidget(basicGroup);
-
-    // ---------- 额定参数 ----------
-    QGroupBox *paramGroup = new QGroupBox("额定参数");
-    paramGroup->setStyleSheet(groupBoxStyle);
-    QGridLayout *paramLayout = new QGridLayout(paramGroup);
-    paramLayout->setSpacing(20);
-    paramLayout->setContentsMargins(15, 10, 15, 10);
-
-    // 一行显示所有额定参数（参考变压器风格）
-    paramLayout->addWidget(new QLabel("一次额定电压(kV):"), 0, 0);
+    m_relatedBusCombo->setMinimumHeight(22);
+    basicLayout->addWidget(m_relatedBusCombo);
+    basicLayout->addSpacing(12);
+    basicLayout->addWidget(new QLabel("一次额定电压(kV):"));
     m_primaryVoltageSpin = new QDoubleSpinBox(this);
     m_primaryVoltageSpin->setRange(0, 1000);
     m_primaryVoltageSpin->setSuffix(" kV");
     m_primaryVoltageSpin->setValue(220.0);
-    m_primaryVoltageSpin->setMinimumHeight(28);
-    m_primaryVoltageSpin->setMinimumWidth(80);
-    paramLayout->addWidget(m_primaryVoltageSpin, 0, 1);
-
-    paramLayout->addWidget(new QLabel("一次额定电流(A):"), 0, 2);
+    m_primaryVoltageSpin->setMinimumHeight(22);
+    m_primaryVoltageSpin->setMinimumWidth(160);
+    basicLayout->addWidget(m_primaryVoltageSpin);
+    basicLayout->addSpacing(12);
+    basicLayout->addWidget(new QLabel("一次额定电流(A):"));
     m_primaryCurrentSpin = new QDoubleSpinBox(this);
     m_primaryCurrentSpin->setRange(0, 10000);
     m_primaryCurrentSpin->setSuffix(" A");
     m_primaryCurrentSpin->setValue(500.0);
-    m_primaryCurrentSpin->setMinimumHeight(28);
-    m_primaryCurrentSpin->setMinimumWidth(80);
-    paramLayout->addWidget(m_primaryCurrentSpin, 0, 3);
-
-    paramLayout->addWidget(new QLabel("二次额定电流(A):"), 0, 4);
+    m_primaryCurrentSpin->setMinimumHeight(22);
+    m_primaryCurrentSpin->setMinimumWidth(160);
+    basicLayout->addWidget(m_primaryCurrentSpin);
+    basicLayout->addSpacing(12);
+    basicLayout->addWidget(new QLabel("二次额定电流(A):"));
     m_secondaryCurrentSpin = new QDoubleSpinBox(this);
     m_secondaryCurrentSpin->setRange(0, 100);
     m_secondaryCurrentSpin->setSuffix(" A");
     m_secondaryCurrentSpin->setValue(5.0);
-    m_secondaryCurrentSpin->setMinimumHeight(28);
-    m_secondaryCurrentSpin->setMinimumWidth(80);
-    paramLayout->addWidget(m_secondaryCurrentSpin, 0, 5);
-    paramLayout->setColumnStretch(6, 1);
-    mainLayout->addWidget(paramGroup);
+    m_secondaryCurrentSpin->setMinimumHeight(22);
+    m_secondaryCurrentSpin->setMinimumWidth(160);
+    basicLayout->addWidget(m_secondaryCurrentSpin);
+    basicLayout->addStretch();
+    mainLayout->addWidget(basicGroup);
 
     // ---------- 电流分支配置 ----------
     QGroupBox *branchGroup = new QGroupBox("电流分支配置");
     branchGroup->setStyleSheet(groupBoxStyle);
     QVBoxLayout *branchOuterLayout = new QVBoxLayout(branchGroup);
-    branchOuterLayout->setSpacing(12);
-    branchOuterLayout->setContentsMargins(12, 10, 12, 10);
+    branchOuterLayout->setSpacing(6);
+    branchOuterLayout->setContentsMargins(6, 4, 6, 4);
 
     // 分支数控制行
     QHBoxLayout *branchCountLayout = new QHBoxLayout();
+    branchCountLayout->setSpacing(2);
     branchCountLayout->addWidget(new QLabel("电流分支数:"));
     m_branchCountSpin = new QSpinBox(this);
     m_branchCountSpin->setRange(0, 2);
     m_branchCountSpin->setValue(1);
-    m_branchCountSpin->setMinimumHeight(28);
+    m_branchCountSpin->setMinimumHeight(22);
     m_branchCountSpin->setFixedWidth(80);
     branchCountLayout->addWidget(m_branchCountSpin);
     branchCountLayout->addStretch();
@@ -145,92 +114,107 @@ void LineConfigDialog::setupUI()
     connect(m_branchCountSpin, QOverload<int>::of(&QSpinBox::valueChanged),
             this, &LineConfigDialog::onBranchCountChanged);
 
-    const int comboMinWidth = 150;
+    const int comboMinWidth = 220;
 
     // ===== 分支 1 =====
-    m_branch1Widget = new QFrame(this);
-    m_branch1Widget->setObjectName("nestedFrame");
-    m_branch1Widget->setStyleSheet(nestedFrameStyle);
-    QGridLayout *b1Layout = new QGridLayout(m_branch1Widget);
-    b1Layout->setSpacing(10);
-    b1Layout->setContentsMargins(12, 8, 12, 8);
+    m_branch1Widget = new QWidget(this);
+    QVBoxLayout *b1Layout = new QVBoxLayout(m_branch1Widget);
+    b1Layout->setSpacing(4);
+    b1Layout->setContentsMargins(4, 2, 4, 2);
 
-    QLabel *b1Title = new QLabel("分支 1");
-    b1Title->setStyleSheet(subTitleStyle);
-    b1Layout->addWidget(b1Title, 0, 0, 1, 2);
-
-    // 方向选择 + ABC相 + 3I0（同一行）
-    b1Layout->addWidget(new QLabel("方向:"), 1, 0);
+    // 方向（单独一行）
+    QHBoxLayout *b1DirLayout = new QHBoxLayout();
+    b1DirLayout->setSpacing(2);
+    b1DirLayout->addWidget(new QLabel("方向:"));
     m_branch1DirCombo = new QComboBox();
     m_branch1DirCombo->addItem("TA正向", 0);
     m_branch1DirCombo->addItem("TA反向", 1);
-    m_branch1DirCombo->setMinimumHeight(28);
-    m_branch1DirCombo->setMinimumWidth(90);
-    b1Layout->addWidget(m_branch1DirCombo, 1, 1);
+    m_branch1DirCombo->setMinimumHeight(22);
+    m_branch1DirCombo->setMinimumWidth(80);
+    b1DirLayout->addWidget(m_branch1DirCombo);
+    b1DirLayout->addStretch();
+    b1Layout->addLayout(b1DirLayout);
 
-    m_branch1IaCombo = new ChannelComboBox(); m_branch1IaCombo->setMinimumHeight(28); m_branch1IaCombo->setMinimumWidth(comboMinWidth);
-    m_branch1IbCombo = new ChannelComboBox(); m_branch1IbCombo->setMinimumHeight(28); m_branch1IbCombo->setMinimumWidth(comboMinWidth);
-    m_branch1IcCombo = new ChannelComboBox(); m_branch1IcCombo->setMinimumHeight(28); m_branch1IcCombo->setMinimumWidth(comboMinWidth);
-    m_branch1I0Combo = new ChannelComboBox(); m_branch1I0Combo->setMinimumHeight(28); m_branch1I0Combo->setMinimumWidth(comboMinWidth);
+    // ABC相 + 3I0（横向平铺）
+    QHBoxLayout *b1ChLayout = new QHBoxLayout();
+    b1ChLayout->setSpacing(2);
 
-    b1Layout->addWidget(new QLabel("A相:"), 1, 2);
-    b1Layout->addWidget(m_branch1IaCombo, 1, 3);
-    b1Layout->addWidget(new QLabel("B相:"), 1, 4);
-    b1Layout->addWidget(m_branch1IbCombo, 1, 5);
-    b1Layout->addWidget(new QLabel("C相:"), 1, 6);
-    b1Layout->addWidget(m_branch1IcCombo, 1, 7);
-    b1Layout->addWidget(new QLabel("3I0:"), 2, 0);
-    b1Layout->addWidget(m_branch1I0Combo, 2, 1);
-    b1Layout->setColumnStretch(2, 0);
-    b1Layout->setColumnStretch(3, 0);
-    b1Layout->setColumnStretch(4, 0);
-    b1Layout->setColumnStretch(5, 0);
-    b1Layout->setColumnStretch(6, 0);
-    b1Layout->setColumnStretch(7, 0);
-    b1Layout->setColumnStretch(8, 1);
+    m_branch1IaCombo = new ChannelComboBox();
+    m_branch1IaCombo->setMinimumHeight(22);
+    m_branch1IaCombo->setMinimumWidth(comboMinWidth);
+    b1ChLayout->addWidget(new QLabel("A相:"));
+    b1ChLayout->addWidget(m_branch1IaCombo);
+
+    m_branch1IbCombo = new ChannelComboBox();
+    m_branch1IbCombo->setMinimumHeight(22);
+    m_branch1IbCombo->setMinimumWidth(comboMinWidth);
+    b1ChLayout->addWidget(new QLabel("B相:"));
+    b1ChLayout->addWidget(m_branch1IbCombo);
+
+    m_branch1IcCombo = new ChannelComboBox();
+    m_branch1IcCombo->setMinimumHeight(22);
+    m_branch1IcCombo->setMinimumWidth(comboMinWidth);
+    b1ChLayout->addWidget(new QLabel("C相:"));
+    b1ChLayout->addWidget(m_branch1IcCombo);
+
+    m_branch1I0Combo = new ChannelComboBox();
+    m_branch1I0Combo->setMinimumHeight(22);
+    m_branch1I0Combo->setMinimumWidth(comboMinWidth);
+    b1ChLayout->addWidget(new QLabel("3I0:"));
+    b1ChLayout->addWidget(m_branch1I0Combo);
+
+    b1ChLayout->addStretch();
+    b1Layout->addLayout(b1ChLayout);
 
     branchOuterLayout->addWidget(m_branch1Widget);
 
     // ===== 分支 2 =====
-    m_branch2Widget = new QFrame(this);
-    m_branch2Widget->setObjectName("nestedFrame");
-    m_branch2Widget->setStyleSheet(nestedFrameStyle);
-    QGridLayout *b2Layout = new QGridLayout(m_branch2Widget);
-    b2Layout->setSpacing(10);
-    b2Layout->setContentsMargins(12, 8, 12, 8);
+    m_branch2Widget = new QWidget(this);
+    QVBoxLayout *b2Layout = new QVBoxLayout(m_branch2Widget);
+    b2Layout->setSpacing(4);
+    b2Layout->setContentsMargins(4, 2, 4, 2);
 
-    QLabel *b2Title = new QLabel("分支 2");
-    b2Title->setStyleSheet(subTitleStyle);
-    b2Layout->addWidget(b2Title, 0, 0, 1, 2);
-
-    b2Layout->addWidget(new QLabel("方向:"), 1, 0);
+    QHBoxLayout *b2DirLayout = new QHBoxLayout();
+    b2DirLayout->setSpacing(2);
+    b2DirLayout->addWidget(new QLabel("方向:"));
     m_branch2DirCombo = new QComboBox();
     m_branch2DirCombo->addItem("TA正向", 0);
     m_branch2DirCombo->addItem("TA反向", 1);
-    m_branch2DirCombo->setMinimumHeight(28);
-    m_branch2DirCombo->setMinimumWidth(90);
-    b2Layout->addWidget(m_branch2DirCombo, 1, 1);
+    m_branch2DirCombo->setMinimumHeight(22);
+    m_branch2DirCombo->setMinimumWidth(80);
+    b2DirLayout->addWidget(m_branch2DirCombo);
+    b2DirLayout->addStretch();
+    b2Layout->addLayout(b2DirLayout);
 
-    m_branch2IaCombo = new ChannelComboBox(); m_branch2IaCombo->setMinimumHeight(28); m_branch2IaCombo->setMinimumWidth(comboMinWidth);
-    m_branch2IbCombo = new ChannelComboBox(); m_branch2IbCombo->setMinimumHeight(28); m_branch2IbCombo->setMinimumWidth(comboMinWidth);
-    m_branch2IcCombo = new ChannelComboBox(); m_branch2IcCombo->setMinimumHeight(28); m_branch2IcCombo->setMinimumWidth(comboMinWidth);
-    m_branch2I0Combo = new ChannelComboBox(); m_branch2I0Combo->setMinimumHeight(28); m_branch2I0Combo->setMinimumWidth(comboMinWidth);
+    QHBoxLayout *b2ChLayout = new QHBoxLayout();
+    b2ChLayout->setSpacing(2);
 
-    b2Layout->addWidget(new QLabel("A相:"), 1, 2);
-    b2Layout->addWidget(m_branch2IaCombo, 1, 3);
-    b2Layout->addWidget(new QLabel("B相:"), 1, 4);
-    b2Layout->addWidget(m_branch2IbCombo, 1, 5);
-    b2Layout->addWidget(new QLabel("C相:"), 1, 6);
-    b2Layout->addWidget(m_branch2IcCombo, 1, 7);
-    b2Layout->addWidget(new QLabel("3I0:"), 2, 0);
-    b2Layout->addWidget(m_branch2I0Combo, 2, 1);
-    b2Layout->setColumnStretch(2, 0);
-    b2Layout->setColumnStretch(3, 0);
-    b2Layout->setColumnStretch(4, 0);
-    b2Layout->setColumnStretch(5, 0);
-    b2Layout->setColumnStretch(6, 0);
-    b2Layout->setColumnStretch(7, 0);
-    b2Layout->setColumnStretch(8, 1);
+    m_branch2IaCombo = new ChannelComboBox();
+    m_branch2IaCombo->setMinimumHeight(22);
+    m_branch2IaCombo->setMinimumWidth(comboMinWidth);
+    b2ChLayout->addWidget(new QLabel("A相:"));
+    b2ChLayout->addWidget(m_branch2IaCombo);
+
+    m_branch2IbCombo = new ChannelComboBox();
+    m_branch2IbCombo->setMinimumHeight(22);
+    m_branch2IbCombo->setMinimumWidth(comboMinWidth);
+    b2ChLayout->addWidget(new QLabel("B相:"));
+    b2ChLayout->addWidget(m_branch2IbCombo);
+
+    m_branch2IcCombo = new ChannelComboBox();
+    m_branch2IcCombo->setMinimumHeight(22);
+    m_branch2IcCombo->setMinimumWidth(comboMinWidth);
+    b2ChLayout->addWidget(new QLabel("C相:"));
+    b2ChLayout->addWidget(m_branch2IcCombo);
+
+    m_branch2I0Combo = new ChannelComboBox();
+    m_branch2I0Combo->setMinimumHeight(22);
+    m_branch2I0Combo->setMinimumWidth(comboMinWidth);
+    b2ChLayout->addWidget(new QLabel("3I0:"));
+    b2ChLayout->addWidget(m_branch2I0Combo);
+
+    b2ChLayout->addStretch();
+    b2Layout->addLayout(b2ChLayout);
 
     branchOuterLayout->addWidget(m_branch2Widget);
 
@@ -243,7 +227,7 @@ void LineConfigDialog::setupUI()
     QHBoxLayout *buttonLayout = new QHBoxLayout;
     buttonLayout->addStretch();
     buttonLayout->addWidget(buttonBox);
-    buttonLayout->setContentsMargins(15, 5, 15, 5);
+    buttonLayout->setContentsMargins(10, 4, 10, 4);
     mainLayout->addLayout(buttonLayout);
 
     scrollArea->setWidget(container);

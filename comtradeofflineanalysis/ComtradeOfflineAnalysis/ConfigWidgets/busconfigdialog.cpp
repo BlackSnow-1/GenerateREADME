@@ -17,7 +17,7 @@ BusConfigDialog::BusConfigDialog(QWidget *parent)
 void BusConfigDialog::setupUI()
 {
     setWindowTitle("母线配置");
-    setMinimumWidth(800);
+    setMinimumWidth(930);
     setMinimumHeight(400);
 
     // ========== 通用样式（与发电机界面完全一致）==========
@@ -58,7 +58,7 @@ void BusConfigDialog::setupUI()
     basicLayout->addWidget(new QLabel("母线名称:"));
     m_busNameEdit = new QLineEdit(this);
     m_busNameEdit->setMinimumHeight(22);
-    m_busNameEdit->setMinimumWidth(150);
+    m_busNameEdit->setMinimumWidth(180);
     m_busNameEdit->setAttribute(Qt::WA_InputMethodEnabled, true);
     basicLayout->addWidget(m_busNameEdit);
     basicLayout->addSpacing(12);
@@ -68,7 +68,7 @@ void BusConfigDialog::setupUI()
     m_primaryVoltageSpin->setSuffix(" kV");
     m_primaryVoltageSpin->setValue(220.0);
     m_primaryVoltageSpin->setMinimumHeight(22);
-    m_primaryVoltageSpin->setMinimumWidth(90);
+    m_primaryVoltageSpin->setMinimumWidth(160);
     basicLayout->addWidget(m_primaryVoltageSpin);
     basicLayout->addSpacing(12);
     basicLayout->addWidget(new QLabel("二次额定电压(V):"));
@@ -77,7 +77,7 @@ void BusConfigDialog::setupUI()
     m_secondaryVoltageSpin->setSuffix(" V");
     m_secondaryVoltageSpin->setValue(100.0);
     m_secondaryVoltageSpin->setMinimumHeight(22);
-    m_secondaryVoltageSpin->setMinimumWidth(90);
+    m_secondaryVoltageSpin->setMinimumWidth(160);
     basicLayout->addWidget(m_secondaryVoltageSpin);
     basicLayout->addStretch();
 
