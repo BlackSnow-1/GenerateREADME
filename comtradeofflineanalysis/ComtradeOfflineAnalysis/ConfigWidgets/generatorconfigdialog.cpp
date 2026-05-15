@@ -10,6 +10,89 @@
 #include <QMessageBox>
 #include <QDebug>
 #include <QShowEvent>
+#include <QKeyEvent>
+#include <QEvent>
+#include <QListView>
+#include <QTimer>
+#include <QSignalBlocker>
+#include <QLineEdit>
+#include <QStandardItemModel>
+
+// ========== ChannelComboBox：支持输入即过滤的通道下拉框 ==========
+ChannelComboBox::ChannelComboBox(QWidget *parent)
+    : QComboBox(parent)
+{
+    setEditable(true);
+    setInsertPolicy(QComboBox::NoInsert);
+    lineEdit()->setPlaceholderText("输入关键字搜索...");
+    lineEdit()->installEventFilter(this);
+    connect(lineEdit(), &QLineEdit::textChanged, this, &ChannelComboBox::onEditTextChanged);
+    connect(this, QOverload<int>::of(&QComboBox::activated), this, &ChannelComboBox::onActivated);
+}
+
+void ChannelComboBox::setSearchable(bool on)
+{
+    QComboBox::setEditable(on);
+}
+
+bool ChannelComboBox::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == lineEdit() && event->type() == QEvent::KeyPress) {
+        QKeyEvent *ke = static_cast<QKeyEvent *>(event);
+        if (ke->key() == Qt::Key_Escape) {
+            hidePopup();
+            resetFilter();
+            lineEdit()->clear();
+            return true;
+        }
+    }
+    return QComboBox::eventFilter(watched, event);
+}
+
+void ChannelComboBox::resetFilter()
+{
+    QListView *listView = qobject_cast<QListView *>(view());
+    if (!listView) return;
+    QAbstractItemModel *m = model();
+    if (!m) return;
+    int total = m->rowCount();
+    for (int i = 0; i < total; ++i) {
+        listView->setRowHidden(i, false);
+    }
+}
+
+void ChannelComboBox::onEditTextChanged(const QString &text)
+{
+    QListView *listView = qobject_cast<QListView *>(view());
+    if (!listView) return;
+    QAbstractItemModel *m = model();
+    if (!m) return;
+    int total = m->rowCount();
+    for (int i = 0; i < total; ++i) {
+        QString itemText = m->index(i, 0).data().toString();
+        bool match = text.isEmpty() || itemText.toLower().contains(text.toLower());
+        listView->setRowHidden(i, !match);
+    }
+    if (!text.isEmpty()) {
+        showPopup();
+    }
+}
+
+void ChannelComboBox::onActivated(int index)
+{
+    if (index < 0) return;
+    QString selectedText = itemText(index);
+    hidePopup();
+    // 同步：文本 + 列表高亮
+    QSignalBlocker blk(lineEdit());
+    Q_UNUSED(blk);
+    lineEdit()->setText(selectedText);
+    setCurrentIndex(index);
+    // 延迟 reset filter，等 popup 关闭动画完成
+    QTimer::singleShot(0, this, [this]() {
+        resetFilter();
+    });
+}
 
 GeneratorConfigDialog::GeneratorConfigDialog(QWidget *parent)
     : QDialog(parent)
@@ -130,15 +213,15 @@ void GeneratorConfigDialog::setupUI()
     mainLayout->addWidget(basicFrame);
 
     // ========== 机端电压ABC通道初始化 ==========
-    m_terminalVoltageACombo = new QComboBox(this);
+    m_terminalVoltageACombo = new ChannelComboBox(this);
     m_terminalVoltageACombo->setMinimumHeight(22);
     m_terminalVoltageACombo->setMinimumWidth(comboMinWidth);
 
-    m_terminalVoltageBCombo = new QComboBox(this);
+    m_terminalVoltageBCombo = new ChannelComboBox(this);
     m_terminalVoltageBCombo->setMinimumHeight(22);
     m_terminalVoltageBCombo->setMinimumWidth(comboMinWidth);
 
-    m_terminalVoltageCCombo = new QComboBox(this);
+    m_terminalVoltageCCombo = new ChannelComboBox(this);
     m_terminalVoltageCCombo->setMinimumHeight(22);
     m_terminalVoltageCCombo->setMinimumWidth(comboMinWidth);
 
@@ -355,19 +438,19 @@ void GeneratorConfigDialog::setupUI()
     tcLayout->addWidget(m_terminalCurrentDirectionFlagCombo, 1, 1);
 
     tcLayout->addWidget(new QLabel("A相[Ia]:"), 1, 2);
-    m_terminalCurrentACombo = new QComboBox(this);
+    m_terminalCurrentACombo = new ChannelComboBox(this);
     m_terminalCurrentACombo->setMinimumHeight(22);
     m_terminalCurrentACombo->setMinimumWidth(comboMinWidth);
     tcLayout->addWidget(m_terminalCurrentACombo, 1, 3);
 
     tcLayout->addWidget(new QLabel("B相[Ib]:"), 1, 4);
-    m_terminalCurrentBCombo = new QComboBox(this);
+    m_terminalCurrentBCombo = new ChannelComboBox(this);
     m_terminalCurrentBCombo->setMinimumHeight(22);
     m_terminalCurrentBCombo->setMinimumWidth(comboMinWidth);
     tcLayout->addWidget(m_terminalCurrentBCombo, 1, 5);
 
     tcLayout->addWidget(new QLabel("C相[Ic]:"), 1, 6);
-    m_terminalCurrentCCombo = new QComboBox(this);
+    m_terminalCurrentCCombo = new ChannelComboBox(this);
     m_terminalCurrentCCombo->setMinimumHeight(22);
     m_terminalCurrentCCombo->setMinimumWidth(comboMinWidth);
     tcLayout->addWidget(m_terminalCurrentCCombo, 1, 7);
@@ -387,17 +470,17 @@ void GeneratorConfigDialog::setupUI()
     zeroSeqTitle->setStyleSheet(subTitleStyle);
     excLayout->addWidget(zeroSeqTitle, 0, 0, 1, 2);
     excLayout->addWidget(new QLabel("机端零序电压[3U0]:"), 1, 0);
-    m_terminalZeroVoltageCombo = new QComboBox(this);
+    m_terminalZeroVoltageCombo = new ChannelComboBox(this);
     m_terminalZeroVoltageCombo->setMinimumHeight(22);
     m_terminalZeroVoltageCombo->setMinimumWidth(comboMinWidth);
     excLayout->addWidget(m_terminalZeroVoltageCombo, 1, 1);
     excLayout->addWidget(new QLabel("纵向零序电压:"), 2, 0);
-    m_longitudinalZeroVoltageCombo = new QComboBox(this);
+    m_longitudinalZeroVoltageCombo = new ChannelComboBox(this);
     m_longitudinalZeroVoltageCombo->setMinimumHeight(22);
     m_longitudinalZeroVoltageCombo->setMinimumWidth(comboMinWidth);
     excLayout->addWidget(m_longitudinalZeroVoltageCombo, 2, 1);
     excLayout->addWidget(new QLabel("中性点零序电压:"), 3, 0);
-    m_neutralZeroVoltageCombo = new QComboBox(this);
+    m_neutralZeroVoltageCombo = new ChannelComboBox(this);
     m_neutralZeroVoltageCombo->setMinimumHeight(22);
     m_neutralZeroVoltageCombo->setMinimumWidth(comboMinWidth);
     excLayout->addWidget(m_neutralZeroVoltageCombo, 3, 1);
@@ -407,17 +490,17 @@ void GeneratorConfigDialog::setupUI()
     excVoltageTitle->setStyleSheet(subTitleStyle);
     excLayout->addWidget(excVoltageTitle, 0, 2, 1, 2);
     excLayout->addWidget(new QLabel("极间励磁电压:"), 1, 2);
-    m_interPoleExcitationVoltageCombo = new QComboBox(this);
+    m_interPoleExcitationVoltageCombo = new ChannelComboBox(this);
     m_interPoleExcitationVoltageCombo->setMinimumHeight(22);
     m_interPoleExcitationVoltageCombo->setMinimumWidth(comboMinWidth);
     excLayout->addWidget(m_interPoleExcitationVoltageCombo, 1, 3);
     excLayout->addWidget(new QLabel("正对地励磁电压:"), 2, 2);
-    m_positiveGroundExcitationVoltageCombo = new QComboBox(this);
+    m_positiveGroundExcitationVoltageCombo = new ChannelComboBox(this);
     m_positiveGroundExcitationVoltageCombo->setMinimumHeight(22);
     m_positiveGroundExcitationVoltageCombo->setMinimumWidth(comboMinWidth);
     excLayout->addWidget(m_positiveGroundExcitationVoltageCombo, 2, 3);
     excLayout->addWidget(new QLabel("负对地励磁电压:"), 3, 2);
-    m_negativeGroundExcitationVoltageCombo = new QComboBox(this);
+    m_negativeGroundExcitationVoltageCombo = new ChannelComboBox(this);
     m_negativeGroundExcitationVoltageCombo->setMinimumHeight(22);
     m_negativeGroundExcitationVoltageCombo->setMinimumWidth(comboMinWidth);
     excLayout->addWidget(m_negativeGroundExcitationVoltageCombo, 3, 3);
@@ -427,12 +510,12 @@ void GeneratorConfigDialog::setupUI()
     excCurrentTitle->setStyleSheet(subTitleStyle);
     excLayout->addWidget(excCurrentTitle, 0, 4, 1, 2);
     excLayout->addWidget(new QLabel("励磁电流:"), 1, 4);
-    m_excitationCurrentCombo = new QComboBox(this);
+    m_excitationCurrentCombo = new ChannelComboBox(this);
     m_excitationCurrentCombo->setMinimumHeight(22);
     m_excitationCurrentCombo->setMinimumWidth(comboMinWidth);
     excLayout->addWidget(m_excitationCurrentCombo, 1, 5);
     excLayout->addWidget(new QLabel("零序横差电流:"), 2, 4);
-    m_zeroSequenceCrossCurrentCombo = new QComboBox(this);
+    m_zeroSequenceCrossCurrentCombo = new ChannelComboBox(this);
     m_zeroSequenceCrossCurrentCombo->setMinimumHeight(22);
     m_zeroSequenceCrossCurrentCombo->setMinimumWidth(comboMinWidth);
     excLayout->addWidget(m_zeroSequenceCrossCurrentCombo, 2, 5);
@@ -542,7 +625,7 @@ void GeneratorConfigDialog::setupUI()
         QLabel *aLabel = new QLabel("A相:");
         aLabel->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
         layout->addWidget(aLabel);
-        QComboBox *aCombo = new QComboBox(this);
+        ChannelComboBox *aCombo = new ChannelComboBox(this);
         aCombo->setMinimumHeight(22);
         aCombo->setMinimumWidth(comboMinWidth);
         layout->addWidget(aCombo);
@@ -550,7 +633,7 @@ void GeneratorConfigDialog::setupUI()
         QLabel *bLabel = new QLabel("B相:");
         bLabel->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
         layout->addWidget(bLabel);
-        QComboBox *bCombo = new QComboBox(this);
+        ChannelComboBox *bCombo = new ChannelComboBox(this);
         bCombo->setMinimumHeight(22);
         bCombo->setMinimumWidth(comboMinWidth);
         layout->addWidget(bCombo);
@@ -558,7 +641,7 @@ void GeneratorConfigDialog::setupUI()
         QLabel *cLabel = new QLabel("C相:");
         cLabel->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
         layout->addWidget(cLabel);
-        QComboBox *cCombo = new QComboBox(this);
+        ChannelComboBox *cCombo = new ChannelComboBox(this);
         cCombo->setMinimumHeight(22);
         cCombo->setMinimumWidth(comboMinWidth);
         layout->addWidget(cCombo);

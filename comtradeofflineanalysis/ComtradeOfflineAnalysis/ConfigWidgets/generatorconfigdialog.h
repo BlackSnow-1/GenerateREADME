@@ -12,7 +12,27 @@
 #include <QDialogButtonBox>
 #include <QMessageBox>
 #include <QResizeEvent>
+#include <QKeyEvent>
+#include <QEvent>
+#include <QListView>
 #include "../Database/databasemanager.h"
+
+// 支持输入即过滤的通道下拉框
+class ChannelComboBox : public QComboBox
+{
+    Q_OBJECT
+public:
+    explicit ChannelComboBox(QWidget *parent = nullptr);
+    void setSearchable(bool on);
+
+private slots:
+    void onEditTextChanged(const QString &text);
+    void onActivated(int index);
+
+private:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+    void resetFilter();
+};
 
 class GeneratorConfigDialog : public QDialog
 {
@@ -55,27 +75,27 @@ private:
     QComboBox *m_excitationTypeCombo;
 
     // 通道配置组 - 零序电压
-    QComboBox *m_terminalZeroVoltageCombo;
-    QComboBox *m_neutralZeroVoltageCombo;
-    QComboBox *m_longitudinalZeroVoltageCombo;
-    QComboBox *m_zeroSequenceCrossCurrentCombo;
+    ChannelComboBox *m_terminalZeroVoltageCombo;
+    ChannelComboBox *m_neutralZeroVoltageCombo;
+    ChannelComboBox *m_longitudinalZeroVoltageCombo;
+    ChannelComboBox *m_zeroSequenceCrossCurrentCombo;
 
     // 通道配置组 - 励磁电压
-    QComboBox *m_interPoleExcitationVoltageCombo;
-    QComboBox *m_positiveGroundExcitationVoltageCombo;
-    QComboBox *m_negativeGroundExcitationVoltageCombo;
-    QComboBox *m_excitationCurrentCombo;
+    ChannelComboBox *m_interPoleExcitationVoltageCombo;
+    ChannelComboBox *m_positiveGroundExcitationVoltageCombo;
+    ChannelComboBox *m_negativeGroundExcitationVoltageCombo;
+    ChannelComboBox *m_excitationCurrentCombo;
 
     // 通道配置组 - 机端电压
-    QComboBox *m_terminalVoltageACombo;
-    QComboBox *m_terminalVoltageBCombo;
-    QComboBox *m_terminalVoltageCCombo;
+    ChannelComboBox *m_terminalVoltageACombo;
+    ChannelComboBox *m_terminalVoltageBCombo;
+    ChannelComboBox *m_terminalVoltageCCombo;
 
     // 通道配置组 - 机端电流
+    ChannelComboBox *m_terminalCurrentACombo;
+    ChannelComboBox *m_terminalCurrentBCombo;
+    ChannelComboBox *m_terminalCurrentCCombo;
     QComboBox *m_terminalCurrentDirectionFlagCombo;
-    QComboBox *m_terminalCurrentACombo;
-    QComboBox *m_terminalCurrentBCombo;
-    QComboBox *m_terminalCurrentCCombo;
 
     // 中性点配置组
     QSpinBox *m_neutralBranchCountSpin;
@@ -84,9 +104,9 @@ private:
     QSpinBox *m_branch3CountSpin;
     QList<QWidget*> m_neutralBranchWidgets;
     QList<QComboBox*> m_neutralBranchDirectionCombos;
-    QList<QComboBox*> m_neutralBranchACombos;
-    QList<QComboBox*> m_neutralBranchBCombos;
-    QList<QComboBox*> m_neutralBranchCCombos;
+    QList<ChannelComboBox*> m_neutralBranchACombos;
+    QList<ChannelComboBox*> m_neutralBranchBCombos;
+    QList<ChannelComboBox*> m_neutralBranchCCombos;
     QList<QDoubleSpinBox*> m_neutralBranchPrimaryCurrentSpins;
     QList<QDoubleSpinBox*> m_neutralBranchSecondaryCurrentSpins;
 
