@@ -8,6 +8,12 @@
 #include <QFrame>
 #include <QDialogButtonBox>
 #include <QMessageBox>
+#include <QSignalBlocker>
+#include <QTimer>
+#include <QKeyEvent>
+#include <QEvent>
+#include <QListView>
+#include <QLineEdit>
 
 LineConfigDialog::LineConfigDialog(QWidget *parent)
     : QDialog(parent)
@@ -162,10 +168,10 @@ void LineConfigDialog::setupUI()
     m_branch1DirCombo->setMinimumWidth(90);
     b1Layout->addWidget(m_branch1DirCombo, 1, 1);
 
-    m_branch1IaCombo = new QComboBox(); m_branch1IaCombo->setMinimumHeight(28); m_branch1IaCombo->setMinimumWidth(comboMinWidth);
-    m_branch1IbCombo = new QComboBox(); m_branch1IbCombo->setMinimumHeight(28); m_branch1IbCombo->setMinimumWidth(comboMinWidth);
-    m_branch1IcCombo = new QComboBox(); m_branch1IcCombo->setMinimumHeight(28); m_branch1IcCombo->setMinimumWidth(comboMinWidth);
-    m_branch1I0Combo = new QComboBox(); m_branch1I0Combo->setMinimumHeight(28); m_branch1I0Combo->setMinimumWidth(comboMinWidth);
+    m_branch1IaCombo = new ChannelComboBox(); m_branch1IaCombo->setMinimumHeight(28); m_branch1IaCombo->setMinimumWidth(comboMinWidth);
+    m_branch1IbCombo = new ChannelComboBox(); m_branch1IbCombo->setMinimumHeight(28); m_branch1IbCombo->setMinimumWidth(comboMinWidth);
+    m_branch1IcCombo = new ChannelComboBox(); m_branch1IcCombo->setMinimumHeight(28); m_branch1IcCombo->setMinimumWidth(comboMinWidth);
+    m_branch1I0Combo = new ChannelComboBox(); m_branch1I0Combo->setMinimumHeight(28); m_branch1I0Combo->setMinimumWidth(comboMinWidth);
 
     b1Layout->addWidget(new QLabel("A相:"), 1, 2);
     b1Layout->addWidget(m_branch1IaCombo, 1, 3);
@@ -205,10 +211,10 @@ void LineConfigDialog::setupUI()
     m_branch2DirCombo->setMinimumWidth(90);
     b2Layout->addWidget(m_branch2DirCombo, 1, 1);
 
-    m_branch2IaCombo = new QComboBox(); m_branch2IaCombo->setMinimumHeight(28); m_branch2IaCombo->setMinimumWidth(comboMinWidth);
-    m_branch2IbCombo = new QComboBox(); m_branch2IbCombo->setMinimumHeight(28); m_branch2IbCombo->setMinimumWidth(comboMinWidth);
-    m_branch2IcCombo = new QComboBox(); m_branch2IcCombo->setMinimumHeight(28); m_branch2IcCombo->setMinimumWidth(comboMinWidth);
-    m_branch2I0Combo = new QComboBox(); m_branch2I0Combo->setMinimumHeight(28); m_branch2I0Combo->setMinimumWidth(comboMinWidth);
+    m_branch2IaCombo = new ChannelComboBox(); m_branch2IaCombo->setMinimumHeight(28); m_branch2IaCombo->setMinimumWidth(comboMinWidth);
+    m_branch2IbCombo = new ChannelComboBox(); m_branch2IbCombo->setMinimumHeight(28); m_branch2IbCombo->setMinimumWidth(comboMinWidth);
+    m_branch2IcCombo = new ChannelComboBox(); m_branch2IcCombo->setMinimumHeight(28); m_branch2IcCombo->setMinimumWidth(comboMinWidth);
+    m_branch2I0Combo = new ChannelComboBox(); m_branch2I0Combo->setMinimumHeight(28); m_branch2I0Combo->setMinimumWidth(comboMinWidth);
 
     b2Layout->addWidget(new QLabel("A相:"), 1, 2);
     b2Layout->addWidget(m_branch2IaCombo, 1, 3);
@@ -265,7 +271,7 @@ void LineConfigDialog::loadChannelComboBoxes()
 {
     QList<CurrentModuleChannelConfig> channels = DatabaseManager::instance()->getAllCurrentModuleChannelConfigs();
 
-    auto fillCombo = [&](QComboBox *combo) {
+    auto fillCombo = [&](ChannelComboBox *combo) {
         combo->clear();
         combo->addItem("无", -1);
         for (const auto &ch : channels) {
@@ -357,7 +363,7 @@ void LineConfigDialog::setData(const QVariantMap &data)
     m_primaryCurrentSpin->setValue(data["primaryCurrent"].toDouble());
     m_secondaryCurrentSpin->setValue(data["secondaryCurrent"].toDouble());
 
-    auto setComboById = [](QComboBox* combo, int id) {
+    auto setComboById = [](ChannelComboBox* combo, int id) {
         if (id <= 0) combo->setCurrentIndex(0);
         else {
             int idx = combo->findData(id);
@@ -365,13 +371,11 @@ void LineConfigDialog::setData(const QVariantMap &data)
         }
     };
 
-    setComboById(m_branch1DirCombo, data["branch1Direction"].toInt());
     setComboById(m_branch1IaCombo, data["branch1IaId"].toInt());
     setComboById(m_branch1IbCombo, data["branch1IbId"].toInt());
     setComboById(m_branch1IcCombo, data["branch1IcId"].toInt());
     setComboById(m_branch1I0Combo, data["branch1I0Id"].toInt());
 
-    setComboById(m_branch2DirCombo, data["branch2Direction"].toInt());
     setComboById(m_branch2IaCombo, data["branch2IaId"].toInt());
     setComboById(m_branch2IbCombo, data["branch2IbId"].toInt());
     setComboById(m_branch2IcCombo, data["branch2IcId"].toInt());

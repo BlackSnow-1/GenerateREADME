@@ -125,32 +125,32 @@ void BusConfigDialog::setupUI()
 
     // 第1行：相电压ABC
     channelGridLayout->addWidget(new QLabel("A相[Ua]:"), 1, 0);
-    m_uaCombo = new QComboBox(this);
+    m_uaCombo = new ChannelComboBox(this);
     m_uaCombo->setMinimumHeight(28);
     m_uaCombo->setMinimumWidth(comboMinWidth);
     channelGridLayout->addWidget(m_uaCombo, 1, 1);
 
     channelGridLayout->addWidget(new QLabel("B相[Ub]:"), 1, 2);
-    m_ubCombo = new QComboBox(this);
+    m_ubCombo = new ChannelComboBox(this);
     m_ubCombo->setMinimumHeight(28);
     m_ubCombo->setMinimumWidth(comboMinWidth);
     channelGridLayout->addWidget(m_ubCombo, 1, 3);
 
     channelGridLayout->addWidget(new QLabel("C相[Uc]:"), 1, 4);
-    m_ucCombo = new QComboBox(this);
+    m_ucCombo = new ChannelComboBox(this);
     m_ucCombo->setMinimumHeight(28);
     m_ucCombo->setMinimumWidth(comboMinWidth);
     channelGridLayout->addWidget(m_ucCombo, 1, 5);
 
     // 第2行：零序电压和线电压
     channelGridLayout->addWidget(new QLabel("零序电压[3U0]:"), 2, 0);
-    m_u0Combo = new QComboBox(this);
+    m_u0Combo = new ChannelComboBox(this);
     m_u0Combo->setMinimumHeight(28);
     m_u0Combo->setMinimumWidth(comboMinWidth);
     channelGridLayout->addWidget(m_u0Combo, 2, 1);
 
     channelGridLayout->addWidget(new QLabel("线电压[Ul]:"), 2, 2);
-    m_ulCombo = new QComboBox(this);
+    m_ulCombo = new ChannelComboBox(this);
     m_ulCombo->setMinimumHeight(28);
     m_ulCombo->setMinimumWidth(comboMinWidth);
     channelGridLayout->addWidget(m_ulCombo, 2, 3);
@@ -182,7 +182,7 @@ void BusConfigDialog::loadChannelComboBoxes()
 {
     QList<VoltageModuleChannelConfig> channels = DatabaseManager::instance()->getAllVoltageModuleChannelConfigs();
 
-    QList<QComboBox*> combos = {m_uaCombo, m_ubCombo, m_ucCombo, m_u0Combo, m_ulCombo};
+    QList<ChannelComboBox*> combos = {m_uaCombo, m_ubCombo, m_ucCombo, m_u0Combo, m_ulCombo};
     for (auto combo : combos) {
         combo->clear();
         combo->addItem("无", -1);
@@ -216,7 +216,7 @@ QVariantMap BusConfigDialog::getData() const
     data["primaryVoltage"] = m_primaryVoltageSpin->value();
     data["secondaryVoltage"] = m_secondaryVoltageSpin->value();
 
-    auto getSelectedId = [&](QComboBox* combo) -> int {
+    auto getSelectedId = [&](ChannelComboBox* combo) -> int {
         return combo->currentData().toInt();
     };
     data["channelUaId"] = getSelectedId(m_uaCombo);
@@ -236,7 +236,7 @@ void BusConfigDialog::setData(const QVariantMap &data)
     m_primaryVoltageSpin->setValue(data["primaryVoltage"].toDouble());
     m_secondaryVoltageSpin->setValue(data["secondaryVoltage"].toDouble());
 
-    auto setComboByValue = [&](QComboBox* combo, int channelId) {
+    auto setComboByValue = [&](ChannelComboBox* combo, int channelId) {
         if (channelId <= 0) {
             combo->setCurrentIndex(0);
         } else {

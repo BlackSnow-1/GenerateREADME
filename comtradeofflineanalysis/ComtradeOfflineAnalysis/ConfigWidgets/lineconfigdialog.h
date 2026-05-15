@@ -5,11 +5,17 @@
 #include <QFormLayout>
 #include <QLineEdit>
 #include <QDoubleSpinBox>
-#include <QComboBox>
 #include <QSpinBox>
 #include <QDialogButtonBox>
 #include <QMessageBox>
+#include <QSignalBlocker>
+#include <QTimer>
+#include <QKeyEvent>
+#include <QEvent>
+#include <QListView>
+#include <QLineEdit>
 #include "../Database/databasemanager.h"
+#include "generatorconfigdialog.h"
 
 class LineConfigDialog : public QDialog
 {
@@ -38,17 +44,17 @@ private:
 
     // 分支1控件
     QComboBox *m_branch1DirCombo;
-    QComboBox *m_branch1IaCombo;
-    QComboBox *m_branch1IbCombo;
-    QComboBox *m_branch1IcCombo;
-    QComboBox *m_branch1I0Combo;
+    ChannelComboBox *m_branch1IaCombo;
+    ChannelComboBox *m_branch1IbCombo;
+    ChannelComboBox *m_branch1IcCombo;
+    ChannelComboBox *m_branch1I0Combo;
 
     // 分支2控件
     QComboBox *m_branch2DirCombo;
-    QComboBox *m_branch2IaCombo;
-    QComboBox *m_branch2IbCombo;
-    QComboBox *m_branch2IcCombo;
-    QComboBox *m_branch2I0Combo;
+    ChannelComboBox *m_branch2IaCombo;
+    ChannelComboBox *m_branch2IbCombo;
+    ChannelComboBox *m_branch2IcCombo;
+    ChannelComboBox *m_branch2I0Combo;
 
     QWidget *m_branch1Widget;
     QWidget *m_branch2Widget;

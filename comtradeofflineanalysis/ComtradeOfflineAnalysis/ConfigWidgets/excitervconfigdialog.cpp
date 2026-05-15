@@ -8,6 +8,12 @@
 #include <QFrame>
 #include <QDialogButtonBox>
 #include <QMessageBox>
+#include <QSignalBlocker>
+#include <QTimer>
+#include <QKeyEvent>
+#include <QEvent>
+#include <QListView>
+#include <QLineEdit>
 
 ExciterConfigDialog::ExciterConfigDialog(QWidget *parent)
     : QDialog(parent)
@@ -145,25 +151,25 @@ void ExciterConfigDialog::setupUI()
 
     // 一行显示：机端A/B/C三相 + 零序电压
     voltageLayout->addWidget(new QLabel("A相[Ua]:"), 0, 0);
-    m_terminalVoltageACombo = new QComboBox(this);
+    m_terminalVoltageACombo = new ChannelComboBox(this);
     m_terminalVoltageACombo->setMinimumHeight(28);
     m_terminalVoltageACombo->setMinimumWidth(comboMinWidth);
     voltageLayout->addWidget(m_terminalVoltageACombo, 0, 1);
 
     voltageLayout->addWidget(new QLabel("B相[Ub]:"), 0, 2);
-    m_terminalVoltageBCombo = new QComboBox(this);
+    m_terminalVoltageBCombo = new ChannelComboBox(this);
     m_terminalVoltageBCombo->setMinimumHeight(28);
     m_terminalVoltageBCombo->setMinimumWidth(comboMinWidth);
     voltageLayout->addWidget(m_terminalVoltageBCombo, 0, 3);
 
     voltageLayout->addWidget(new QLabel("C相[Uc]:"), 0, 4);
-    m_terminalVoltageCCombo = new QComboBox(this);
+    m_terminalVoltageCCombo = new ChannelComboBox(this);
     m_terminalVoltageCCombo->setMinimumHeight(28);
     m_terminalVoltageCCombo->setMinimumWidth(comboMinWidth);
     voltageLayout->addWidget(m_terminalVoltageCCombo, 0, 5);
 
     voltageLayout->addWidget(new QLabel("零序电压[3U0]:"), 0, 6);
-    m_zeroSeqVoltageCombo = new QComboBox(this);
+    m_zeroSeqVoltageCombo = new ChannelComboBox(this);
     m_zeroSeqVoltageCombo->setMinimumHeight(28);
     m_zeroSeqVoltageCombo->setMinimumWidth(comboMinWidth);
     voltageLayout->addWidget(m_zeroSeqVoltageCombo, 0, 7);
@@ -187,19 +193,19 @@ void ExciterConfigDialog::setupUI()
     tcLayout->addWidget(m_terminalCurrentDirCombo, 0, 1);
 
     tcLayout->addWidget(new QLabel("A相[Ia]:"), 0, 2);
-    m_terminalCurrentACombo = new QComboBox(this);
+    m_terminalCurrentACombo = new ChannelComboBox(this);
     m_terminalCurrentACombo->setMinimumHeight(28);
     m_terminalCurrentACombo->setMinimumWidth(comboMinWidth);
     tcLayout->addWidget(m_terminalCurrentACombo, 0, 3);
 
     tcLayout->addWidget(new QLabel("B相[Ib]:"), 0, 4);
-    m_terminalCurrentBCombo = new QComboBox(this);
+    m_terminalCurrentBCombo = new ChannelComboBox(this);
     m_terminalCurrentBCombo->setMinimumHeight(28);
     m_terminalCurrentBCombo->setMinimumWidth(comboMinWidth);
     tcLayout->addWidget(m_terminalCurrentBCombo, 0, 5);
 
     tcLayout->addWidget(new QLabel("C相[Ic]:"), 0, 6);
-    m_terminalCurrentCCombo = new QComboBox(this);
+    m_terminalCurrentCCombo = new ChannelComboBox(this);
     m_terminalCurrentCCombo->setMinimumHeight(28);
     m_terminalCurrentCCombo->setMinimumWidth(comboMinWidth);
     tcLayout->addWidget(m_terminalCurrentCCombo, 0, 7);
@@ -223,19 +229,19 @@ void ExciterConfigDialog::setupUI()
     ncLayout->addWidget(m_neutralCurrentDirCombo, 0, 1);
 
     ncLayout->addWidget(new QLabel("A相[Ia]:"), 0, 2);
-    m_neutralCurrentACombo = new QComboBox(this);
+    m_neutralCurrentACombo = new ChannelComboBox(this);
     m_neutralCurrentACombo->setMinimumHeight(28);
     m_neutralCurrentACombo->setMinimumWidth(comboMinWidth);
     ncLayout->addWidget(m_neutralCurrentACombo, 0, 3);
 
     ncLayout->addWidget(new QLabel("B相[Ib]:"), 0, 4);
-    m_neutralCurrentBCombo = new QComboBox(this);
+    m_neutralCurrentBCombo = new ChannelComboBox(this);
     m_neutralCurrentBCombo->setMinimumHeight(28);
     m_neutralCurrentBCombo->setMinimumWidth(comboMinWidth);
     ncLayout->addWidget(m_neutralCurrentBCombo, 0, 5);
 
     ncLayout->addWidget(new QLabel("C相[Ic]:"), 0, 6);
-    m_neutralCurrentCCombo = new QComboBox(this);
+    m_neutralCurrentCCombo = new ChannelComboBox(this);
     m_neutralCurrentCCombo->setMinimumHeight(28);
     m_neutralCurrentCCombo->setMinimumWidth(comboMinWidth);
     ncLayout->addWidget(m_neutralCurrentCCombo, 0, 7);
@@ -277,7 +283,7 @@ void ExciterConfigDialog::loadVoltageChannelComboBoxes()
 {
     QList<VoltageModuleChannelConfig> channels = DatabaseManager::instance()->getAllVoltageModuleChannelConfigs();
 
-    auto fillCombo = [&](QComboBox *combo) {
+    auto fillCombo = [&](ChannelComboBox *combo) {
         combo->clear();
         combo->addItem("无", -1);
         for (const auto &ch : channels) {
@@ -296,7 +302,7 @@ void ExciterConfigDialog::loadCurrentChannelComboBoxes()
 {
     QList<CurrentModuleChannelConfig> channels = DatabaseManager::instance()->getAllCurrentModuleChannelConfigs();
 
-    auto fillCombo = [&](QComboBox *combo) {
+    auto fillCombo = [&](ChannelComboBox *combo) {
         combo->clear();
         combo->addItem("无", -1);
         for (const auto &ch : channels) {
@@ -371,7 +377,7 @@ void ExciterConfigDialog::setData(const QVariantMap &data)
     int idx = m_relatedGeneratorCombo->findData(genId);
     if (idx >= 0) m_relatedGeneratorCombo->setCurrentIndex(idx);
 
-    auto setComboById = [](QComboBox* combo, int id) {
+    auto setComboById = [](ChannelComboBox* combo, int id) {
         if (id <= 0) combo->setCurrentIndex(0);
         else {
             int i = combo->findData(id);
@@ -383,11 +389,17 @@ void ExciterConfigDialog::setData(const QVariantMap &data)
     setComboById(m_terminalVoltageACombo, data["channel_terminal_voltage_a"].toInt());
     setComboById(m_terminalVoltageBCombo, data["channel_terminal_voltage_b"].toInt());
     setComboById(m_terminalVoltageCCombo, data["channel_terminal_voltage_c"].toInt());
-    setComboById(m_terminalCurrentDirCombo, data["terminal_current_direction"].toInt());
+    if (m_terminalCurrentDirCombo->count() > 0) {
+        int dirIdx = m_terminalCurrentDirCombo->findData(data["terminal_current_direction"].toInt());
+        if (dirIdx >= 0) m_terminalCurrentDirCombo->setCurrentIndex(dirIdx);
+    }
     setComboById(m_terminalCurrentACombo, data["channel_terminal_current_a"].toInt());
     setComboById(m_terminalCurrentBCombo, data["channel_terminal_current_b"].toInt());
     setComboById(m_terminalCurrentCCombo, data["channel_terminal_current_c"].toInt());
-    setComboById(m_neutralCurrentDirCombo, data["neutral_current_direction"].toInt());
+    if (m_neutralCurrentDirCombo->count() > 0) {
+        int dirIdx = m_neutralCurrentDirCombo->findData(data["neutral_current_direction"].toInt());
+        if (dirIdx >= 0) m_neutralCurrentDirCombo->setCurrentIndex(dirIdx);
+    }
     setComboById(m_neutralCurrentACombo, data["channel_neutral_current_a"].toInt());
     setComboById(m_neutralCurrentBCombo, data["channel_neutral_current_b"].toInt());
     setComboById(m_neutralCurrentCCombo, data["channel_neutral_current_c"].toInt());

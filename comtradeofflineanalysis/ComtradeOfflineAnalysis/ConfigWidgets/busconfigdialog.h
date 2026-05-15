@@ -5,10 +5,16 @@
 #include <QFormLayout>
 #include <QLineEdit>
 #include <QDoubleSpinBox>
-#include <QComboBox>
 #include <QDialogButtonBox>
 #include <QMessageBox>
+#include <QSignalBlocker>
+#include <QTimer>
+#include <QKeyEvent>
+#include <QEvent>
+#include <QListView>
+#include <QLineEdit>
 #include "../Database/databasemanager.h"
+#include "generatorconfigdialog.h"
 
 class BusConfigDialog : public QDialog
 {
@@ -29,11 +35,11 @@ private:
     QLineEdit *m_busNameEdit;
     QDoubleSpinBox *m_primaryVoltageSpin;
     QDoubleSpinBox *m_secondaryVoltageSpin;
-    QComboBox *m_uaCombo;
-    QComboBox *m_ubCombo;
-    QComboBox *m_ucCombo;
-    QComboBox *m_u0Combo;
-    QComboBox *m_ulCombo;
+    ChannelComboBox *m_uaCombo;
+    ChannelComboBox *m_ubCombo;
+    ChannelComboBox *m_ucCombo;
+    ChannelComboBox *m_u0Combo;
+    ChannelComboBox *m_ulCombo;
     int m_componentId = -1;  // 编辑模式下存储关联的一次元件ID
     int m_configId = -1;
     QMap<QString, int> m_channelIdMap; // 存储通道名称 -> ID

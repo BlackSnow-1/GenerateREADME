@@ -7,6 +7,12 @@
 #include <QFrame>
 #include <QDebug>
 #include <QDialogButtonBox>
+#include <QSignalBlocker>
+#include <QTimer>
+#include <QKeyEvent>
+#include <QEvent>
+#include <QListView>
+#include <QLineEdit>
 
 TransformerConfigDialog::TransformerConfigDialog(QWidget *parent)
     : QDialog(parent)
@@ -160,21 +166,21 @@ void TransformerConfigDialog::setupUI()
     // 零序电流标签和控件
     m_hvZeroSeqCurrentLabel = new QLabel("零序电流:");
     hvZeroLayout->addWidget(m_hvZeroSeqCurrentLabel, 1, 0);
-    m_hvZeroSeqCurrentCombo = new QComboBox;
+    m_hvZeroSeqCurrentCombo = new ChannelComboBox;
     m_hvZeroSeqCurrentCombo->setMinimumHeight(28);
     m_hvZeroSeqCurrentCombo->setMinimumWidth(comboMinWidth);
     hvZeroLayout->addWidget(m_hvZeroSeqCurrentCombo, 1, 1);
 
     m_hvGapZeroSeqCurrentLabel = new QLabel("间隙零序电流:");
     hvZeroLayout->addWidget(m_hvGapZeroSeqCurrentLabel, 1, 2);
-    m_hvGapZeroSeqCurrentCombo = new QComboBox;
+    m_hvGapZeroSeqCurrentCombo = new ChannelComboBox;
     m_hvGapZeroSeqCurrentCombo->setMinimumHeight(28);
     m_hvGapZeroSeqCurrentCombo->setMinimumWidth(comboMinWidth);
     hvZeroLayout->addWidget(m_hvGapZeroSeqCurrentCombo, 1, 3);
 
     m_hvZeroSeqVoltageLabel = new QLabel("零序电压:");
     hvZeroLayout->addWidget(m_hvZeroSeqVoltageLabel, 1, 4);
-    m_hvZeroSeqVoltageCombo = new QComboBox;
+    m_hvZeroSeqVoltageCombo = new ChannelComboBox;
     m_hvZeroSeqVoltageCombo->setMinimumHeight(28);
     m_hvZeroSeqVoltageCombo->setMinimumWidth(comboMinWidth);
     hvZeroLayout->addWidget(m_hvZeroSeqVoltageCombo, 1, 5);
@@ -192,17 +198,17 @@ void TransformerConfigDialog::setupUI()
     hvLayout->addWidget(hvVoltageFrame, 2, 0, 1, 10);
 
     hvVoltageLayout->addWidget(new QLabel("A相[Ua]:"), 1, 0);
-    m_hvVoltageACombo = new QComboBox;
+    m_hvVoltageACombo = new ChannelComboBox;
     m_hvVoltageACombo->setMinimumHeight(28);
     m_hvVoltageACombo->setMinimumWidth(comboMinWidth);
     hvVoltageLayout->addWidget(m_hvVoltageACombo, 1, 1);
     hvVoltageLayout->addWidget(new QLabel("B相[Ub]:"), 1, 2);
-    m_hvVoltageBCombo = new QComboBox;
+    m_hvVoltageBCombo = new ChannelComboBox;
     m_hvVoltageBCombo->setMinimumHeight(28);
     m_hvVoltageBCombo->setMinimumWidth(comboMinWidth);
     hvVoltageLayout->addWidget(m_hvVoltageBCombo, 1, 3);
     hvVoltageLayout->addWidget(new QLabel("C相[Uc]:"), 1, 4);
-    m_hvVoltageCCombo = new QComboBox;
+    m_hvVoltageCCombo = new ChannelComboBox;
     m_hvVoltageCCombo->setMinimumHeight(28);
     m_hvVoltageCCombo->setMinimumWidth(comboMinWidth);
     hvVoltageLayout->addWidget(m_hvVoltageCCombo, 1, 5);
@@ -295,21 +301,21 @@ void TransformerConfigDialog::setupUI()
 
     m_mvZeroSeqCurrentLabel = new QLabel("零序电流:");
     mvZeroLayout->addWidget(m_mvZeroSeqCurrentLabel, 1, 0);
-    m_mvZeroSeqCurrentCombo = new QComboBox;
+    m_mvZeroSeqCurrentCombo = new ChannelComboBox;
     m_mvZeroSeqCurrentCombo->setMinimumHeight(28);
     m_mvZeroSeqCurrentCombo->setMinimumWidth(comboMinWidth);
     mvZeroLayout->addWidget(m_mvZeroSeqCurrentCombo, 1, 1);
 
     m_mvGapZeroSeqCurrentLabel = new QLabel("间隙零序电流:");
     mvZeroLayout->addWidget(m_mvGapZeroSeqCurrentLabel, 1, 2);
-    m_mvGapZeroSeqCurrentCombo = new QComboBox;
+    m_mvGapZeroSeqCurrentCombo = new ChannelComboBox;
     m_mvGapZeroSeqCurrentCombo->setMinimumHeight(28);
     m_mvGapZeroSeqCurrentCombo->setMinimumWidth(comboMinWidth);
     mvZeroLayout->addWidget(m_mvGapZeroSeqCurrentCombo, 1, 3);
 
     m_mvZeroSeqVoltageLabel = new QLabel("零序电压:");
     mvZeroLayout->addWidget(m_mvZeroSeqVoltageLabel, 1, 4);
-    m_mvZeroSeqVoltageCombo = new QComboBox;
+    m_mvZeroSeqVoltageCombo = new ChannelComboBox;
     m_mvZeroSeqVoltageCombo->setMinimumHeight(28);
     m_mvZeroSeqVoltageCombo->setMinimumWidth(comboMinWidth);
     mvZeroLayout->addWidget(m_mvZeroSeqVoltageCombo, 1, 5);
@@ -327,17 +333,17 @@ void TransformerConfigDialog::setupUI()
     mvLayout->addWidget(mvVoltageFrame, 3, 0, 1, 10);
 
     mvVoltageLayout->addWidget(new QLabel("A相[Ua]:"), 1, 0);
-    m_mvVoltageACombo = new QComboBox;
+    m_mvVoltageACombo = new ChannelComboBox;
     m_mvVoltageACombo->setMinimumHeight(28);
     m_mvVoltageACombo->setMinimumWidth(comboMinWidth);
     mvVoltageLayout->addWidget(m_mvVoltageACombo, 1, 1);
     mvVoltageLayout->addWidget(new QLabel("B相[Ub]:"), 1, 2);
-    m_mvVoltageBCombo = new QComboBox;
+    m_mvVoltageBCombo = new ChannelComboBox;
     m_mvVoltageBCombo->setMinimumHeight(28);
     m_mvVoltageBCombo->setMinimumWidth(comboMinWidth);
     mvVoltageLayout->addWidget(m_mvVoltageBCombo, 1, 3);
     mvVoltageLayout->addWidget(new QLabel("C相[Uc]:"), 1, 4);
-    m_mvVoltageCCombo = new QComboBox;
+    m_mvVoltageCCombo = new ChannelComboBox;
     m_mvVoltageCCombo->setMinimumHeight(28);
     m_mvVoltageCCombo->setMinimumWidth(comboMinWidth);
     mvVoltageLayout->addWidget(m_mvVoltageCCombo, 1, 5);
@@ -418,21 +424,21 @@ void TransformerConfigDialog::setupUI()
 
     m_lvZeroSeqCurrentLabel = new QLabel("零序电流:");
     lvZeroLayout->addWidget(m_lvZeroSeqCurrentLabel, 1, 0);
-    m_lvZeroSeqCurrentCombo = new QComboBox;
+    m_lvZeroSeqCurrentCombo = new ChannelComboBox;
     m_lvZeroSeqCurrentCombo->setMinimumHeight(28);
     m_lvZeroSeqCurrentCombo->setMinimumWidth(comboMinWidth);
     lvZeroLayout->addWidget(m_lvZeroSeqCurrentCombo, 1, 1);
 
     m_lvGapZeroSeqCurrentLabel = new QLabel("间隙零序电流:");
     lvZeroLayout->addWidget(m_lvGapZeroSeqCurrentLabel, 1, 2);
-    m_lvGapZeroSeqCurrentCombo = new QComboBox;
+    m_lvGapZeroSeqCurrentCombo = new ChannelComboBox;
     m_lvGapZeroSeqCurrentCombo->setMinimumHeight(28);
     m_lvGapZeroSeqCurrentCombo->setMinimumWidth(comboMinWidth);
     lvZeroLayout->addWidget(m_lvGapZeroSeqCurrentCombo, 1, 3);
 
     m_lvZeroSeqVoltageLabel = new QLabel("零序电压:");
     lvZeroLayout->addWidget(m_lvZeroSeqVoltageLabel, 1, 4);
-    m_lvZeroSeqVoltageCombo = new QComboBox;
+    m_lvZeroSeqVoltageCombo = new ChannelComboBox;
     m_lvZeroSeqVoltageCombo->setMinimumHeight(28);
     m_lvZeroSeqVoltageCombo->setMinimumWidth(comboMinWidth);
     lvZeroLayout->addWidget(m_lvZeroSeqVoltageCombo, 1, 5);
@@ -450,17 +456,17 @@ void TransformerConfigDialog::setupUI()
     lvLayout->addWidget(lvVoltageFrame, 2, 0, 1, 10);
 
     lvVoltageLayout->addWidget(new QLabel("A相[Ua]:"), 1, 0);
-    m_lvVoltageACombo = new QComboBox;
+    m_lvVoltageACombo = new ChannelComboBox;
     m_lvVoltageACombo->setMinimumHeight(28);
     m_lvVoltageACombo->setMinimumWidth(comboMinWidth);
     lvVoltageLayout->addWidget(m_lvVoltageACombo, 1, 1);
     lvVoltageLayout->addWidget(new QLabel("B相[Ub]:"), 1, 2);
-    m_lvVoltageBCombo = new QComboBox;
+    m_lvVoltageBCombo = new ChannelComboBox;
     m_lvVoltageBCombo->setMinimumHeight(28);
     m_lvVoltageBCombo->setMinimumWidth(comboMinWidth);
     lvVoltageLayout->addWidget(m_lvVoltageBCombo, 1, 3);
     lvVoltageLayout->addWidget(new QLabel("C相[Uc]:"), 1, 4);
-    m_lvVoltageCCombo = new QComboBox;
+    m_lvVoltageCCombo = new ChannelComboBox;
     m_lvVoltageCCombo->setMinimumHeight(28);
     m_lvVoltageCCombo->setMinimumWidth(comboMinWidth);
     lvVoltageLayout->addWidget(m_lvVoltageCCombo, 1, 5);
@@ -499,7 +505,7 @@ void TransformerConfigDialog::setupUI()
 void TransformerConfigDialog::loadCurrentChannelComboBoxes()
 {
     QList<CurrentModuleChannelConfig> channels = DatabaseManager::instance()->getAllCurrentModuleChannelConfigs();
-    auto fillCombo = [&](QComboBox *combo) {
+    auto fillCombo = [&](ChannelComboBox *combo) {
         combo->clear();
         combo->addItem("无", -1);
         for (const auto &ch : channels) {
@@ -518,7 +524,7 @@ void TransformerConfigDialog::loadCurrentChannelComboBoxes()
 void TransformerConfigDialog::loadVoltageChannelComboBoxes()
 {
     QList<VoltageModuleChannelConfig> channels = DatabaseManager::instance()->getAllVoltageModuleChannelConfigs();
-    auto fillCombo = [&](QComboBox *combo) {
+    auto fillCombo = [&](ChannelComboBox *combo) {
         combo->clear();
         combo->addItem("无", -1);
         for (const auto &ch : channels) {
@@ -596,7 +602,7 @@ void TransformerConfigDialog::createHvBranchGroups(int count)
         branchLayout->addWidget(dirCombo, 1, 5);
 
         QList<CurrentModuleChannelConfig> channels = DatabaseManager::instance()->getAllCurrentModuleChannelConfigs();
-        auto fill = [&](QComboBox *cb) {
+        auto fill = [&](ChannelComboBox *cb) {
             cb->setMinimumHeight(28);
             cb->setMinimumWidth(150);
             cb->clear();
@@ -607,9 +613,9 @@ void TransformerConfigDialog::createHvBranchGroups(int count)
             }
         };
 
-        QComboBox *chA = new QComboBox;
-        QComboBox *chB = new QComboBox;
-        QComboBox *chC = new QComboBox;
+        ChannelComboBox *chA = new ChannelComboBox;
+        ChannelComboBox *chB = new ChannelComboBox;
+        ChannelComboBox *chC = new ChannelComboBox;
         fill(chA);
         fill(chB);
         fill(chC);
@@ -682,7 +688,7 @@ void TransformerConfigDialog::createMvBranchGroups(int count)
         branchLayout->addWidget(dirCombo, 1, 5);
 
         QList<CurrentModuleChannelConfig> channels = DatabaseManager::instance()->getAllCurrentModuleChannelConfigs();
-        auto fill = [&](QComboBox *cb) {
+        auto fill = [&](ChannelComboBox *cb) {
             cb->setMinimumHeight(28);
             cb->setMinimumWidth(150);
             cb->clear();
@@ -693,9 +699,9 @@ void TransformerConfigDialog::createMvBranchGroups(int count)
             }
         };
 
-        QComboBox *chA = new QComboBox;
-        QComboBox *chB = new QComboBox;
-        QComboBox *chC = new QComboBox;
+        ChannelComboBox *chA = new ChannelComboBox;
+        ChannelComboBox *chB = new ChannelComboBox;
+        ChannelComboBox *chC = new ChannelComboBox;
         fill(chA);
         fill(chB);
         fill(chC);
@@ -768,7 +774,7 @@ void TransformerConfigDialog::createLvBranchGroups(int count)
         branchLayout->addWidget(dirCombo, 1, 5);
 
         QList<CurrentModuleChannelConfig> channels = DatabaseManager::instance()->getAllCurrentModuleChannelConfigs();
-        auto fill = [&](QComboBox *cb) {
+        auto fill = [&](ChannelComboBox *cb) {
             cb->setMinimumHeight(28);
             cb->setMinimumWidth(150);
             cb->clear();
@@ -779,9 +785,9 @@ void TransformerConfigDialog::createLvBranchGroups(int count)
             }
         };
 
-        QComboBox *chA = new QComboBox;
-        QComboBox *chB = new QComboBox;
-        QComboBox *chC = new QComboBox;
+        ChannelComboBox *chA = new ChannelComboBox;
+        ChannelComboBox *chB = new ChannelComboBox;
+        ChannelComboBox *chC = new ChannelComboBox;
         fill(chA);
         fill(chB);
         fill(chC);
@@ -1021,7 +1027,7 @@ void TransformerConfigDialog::setData(const QVariantMap &data)
     m_hvBranchCountSpin->setValue(hvBranchCount);
     m_hvConnectionCombo->setCurrentText(data["hv_connection"].toString());
 
-    auto setComboById = [](QComboBox* combo, int id) {
+    auto setComboById = [](ChannelComboBox* combo, int id) {
         if (id <= 0) combo->setCurrentIndex(0);
         else {
             int idx = combo->findData(id);

@@ -9,7 +9,14 @@
 #include <QSpinBox>
 #include <QDialogButtonBox>
 #include <QMessageBox>
+#include <QSignalBlocker>
+#include <QTimer>
+#include <QKeyEvent>
+#include <QEvent>
+#include <QListView>
+#include <QLineEdit>
 #include "../Database/databasemanager.h"
+#include "generatorconfigdialog.h"
 
 class ExciterConfigDialog : public QDialog
 {
@@ -39,22 +46,22 @@ private:
     QComboBox *m_relatedGeneratorCombo;
 
     // 电压通道
-    QComboBox *m_zeroSeqVoltageCombo;
-    QComboBox *m_terminalVoltageACombo;
-    QComboBox *m_terminalVoltageBCombo;
-    QComboBox *m_terminalVoltageCCombo;
+    ChannelComboBox *m_zeroSeqVoltageCombo;
+    ChannelComboBox *m_terminalVoltageACombo;
+    ChannelComboBox *m_terminalVoltageBCombo;
+    ChannelComboBox *m_terminalVoltageCCombo;
 
     // 机端电流
     QComboBox *m_terminalCurrentDirCombo;
-    QComboBox *m_terminalCurrentACombo;
-    QComboBox *m_terminalCurrentBCombo;
-    QComboBox *m_terminalCurrentCCombo;
+    ChannelComboBox *m_terminalCurrentACombo;
+    ChannelComboBox *m_terminalCurrentBCombo;
+    ChannelComboBox *m_terminalCurrentCCombo;
 
     // 中性点电流
     QComboBox *m_neutralCurrentDirCombo;
-    QComboBox *m_neutralCurrentACombo;
-    QComboBox *m_neutralCurrentBCombo;
-    QComboBox *m_neutralCurrentCCombo;
+    ChannelComboBox *m_neutralCurrentACombo;
+    ChannelComboBox *m_neutralCurrentBCombo;
+    ChannelComboBox *m_neutralCurrentCCombo;
 
     int m_componentId = -1;
     int m_configId = -1;

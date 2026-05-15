@@ -12,7 +12,13 @@
 #include <QMessageBox>
 #include <QTimer>
 #include <QFrame>
+#include <QSignalBlocker>
+#include <QKeyEvent>
+#include <QEvent>
+#include <QListView>
+#include <QLineEdit>
 #include "../Database/databasemanager.h"
+#include "generatorconfigdialog.h"
 
 class TransformerConfigDialog : public QDialog
 {
@@ -52,19 +58,19 @@ private:
     QDoubleSpinBox *m_hvSecondaryCurrentSpin;
     QSpinBox *m_hvBranchCountSpin;
     QComboBox *m_hvConnectionCombo;
-    QComboBox *m_hvZeroSeqCurrentCombo;
-    QComboBox *m_hvGapZeroSeqCurrentCombo;
-    QComboBox *m_hvZeroSeqVoltageCombo;
-    QComboBox *m_hvVoltageACombo;
-    QComboBox *m_hvVoltageBCombo;
-    QComboBox *m_hvVoltageCCombo;
+    ChannelComboBox *m_hvZeroSeqCurrentCombo;
+    ChannelComboBox *m_hvGapZeroSeqCurrentCombo;
+    ChannelComboBox *m_hvZeroSeqVoltageCombo;
+    ChannelComboBox *m_hvVoltageACombo;
+    ChannelComboBox *m_hvVoltageBCombo;
+    ChannelComboBox *m_hvVoltageCCombo;
     QWidget *m_hvBranchGroupWidget;
     QVBoxLayout *m_hvBranchLayout;
     struct BranchControls {
         QComboBox *directionCombo;
-        QComboBox *channelACombo;
-        QComboBox *channelBCombo;
-        QComboBox *channelCCombo;
+        ChannelComboBox *channelACombo;
+        ChannelComboBox *channelBCombo;
+        ChannelComboBox *channelCCombo;
         QDoubleSpinBox *primaryCurrentSpin;
         QDoubleSpinBox *secondaryCurrentSpin;
     };
@@ -78,12 +84,12 @@ private:
     QDoubleSpinBox *m_mvSecondaryCurrentSpin;
     QSpinBox *m_mvBranchCountSpin;
     QComboBox *m_mvConnectionCombo;
-    QComboBox *m_mvZeroSeqCurrentCombo;
-    QComboBox *m_mvGapZeroSeqCurrentCombo;
-    QComboBox *m_mvZeroSeqVoltageCombo;
-    QComboBox *m_mvVoltageACombo;
-    QComboBox *m_mvVoltageBCombo;
-    QComboBox *m_mvVoltageCCombo;
+    ChannelComboBox *m_mvZeroSeqCurrentCombo;
+    ChannelComboBox *m_mvGapZeroSeqCurrentCombo;
+    ChannelComboBox *m_mvZeroSeqVoltageCombo;
+    ChannelComboBox *m_mvVoltageACombo;
+    ChannelComboBox *m_mvVoltageBCombo;
+    ChannelComboBox *m_mvVoltageCCombo;
     QWidget *m_mvBranchGroupWidget;
     QVBoxLayout *m_mvBranchLayout;
     QList<BranchControls> m_mvBranches;
@@ -107,12 +113,12 @@ private:
     QDoubleSpinBox *m_lvSecondaryCurrentSpin;
     QSpinBox *m_lvBranchCountSpin;
     QComboBox *m_lvConnectionCombo;
-    QComboBox *m_lvZeroSeqCurrentCombo;
-    QComboBox *m_lvGapZeroSeqCurrentCombo;
-    QComboBox *m_lvZeroSeqVoltageCombo;
-    QComboBox *m_lvVoltageACombo;
-    QComboBox *m_lvVoltageBCombo;
-    QComboBox *m_lvVoltageCCombo;
+    ChannelComboBox *m_lvZeroSeqCurrentCombo;
+    ChannelComboBox *m_lvGapZeroSeqCurrentCombo;
+    ChannelComboBox *m_lvZeroSeqVoltageCombo;
+    ChannelComboBox *m_lvVoltageACombo;
+    ChannelComboBox *m_lvVoltageBCombo;
+    ChannelComboBox *m_lvVoltageCCombo;
     QWidget *m_lvBranchGroupWidget;
     QVBoxLayout *m_lvBranchLayout;
     QList<BranchControls> m_lvBranches;
