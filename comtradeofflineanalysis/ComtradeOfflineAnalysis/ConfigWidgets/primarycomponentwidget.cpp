@@ -30,6 +30,13 @@ void PrimaryComponentWidget::setupUI()
     m_tableView->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_tableView->setContextMenuPolicy(Qt::CustomContextMenu);
 
+    // 列宽：全局ID较窄，元件类型适中，名称最宽，备注次之
+    m_tableView->setColumnWidth(0, 80);   // 全局ID
+    m_tableView->setColumnWidth(1, 100);  // 元件类型
+    m_tableView->setColumnWidth(2, 250);  // 名称
+    m_tableView->setColumnWidth(3, 200);  // 备注
+    m_tableView->horizontalHeader()->setStretchLastSection(false);
+
     // 表头样式 - 文字加粗
     m_tableView->horizontalHeader()->setStyleSheet(
         "QHeaderView::section { font-weight: bold; padding: 4px; }"

@@ -23,8 +23,8 @@ WebSocketManager::WebSocketManager(const QString &url, QObject *parent)
 void WebSocketManager::connectToServer()
 {
     QAbstractSocket::SocketState state = m_webSocket.state();
-    qDebug() << "WebSocketManager: Opening connection to:" << m_url;
-    qDebug() << "WebSocketManager: Current state before open:" << state;
+//    qDebug() << "WebSocketManager: Opening connection to:" << m_url;
+//    qDebug() << "WebSocketManager: Current state before open:" << state;
     
     if (state == QAbstractSocket::ConnectedState || state == QAbstractSocket::ConnectingState) {
         qDebug() << "WebSocketManager: Already connected or connecting, skip open";
@@ -32,7 +32,7 @@ void WebSocketManager::connectToServer()
     }
     
     m_webSocket.open(QUrl(m_url));
-    qDebug() << "WebSocketManager: State after open:" << m_webSocket.state();
+//    qDebug() << "WebSocketManager: State after open:" << m_webSocket.state();
 }
 
 void WebSocketManager::onConnected()
@@ -47,15 +47,15 @@ void WebSocketManager::onConnected()
 
 void WebSocketManager::onDisconnected()
 {
-    qDebug() << "WebSocketManager: [断开连接]";
+//    qDebug() << "WebSocketManager: [断开连接]";
     emit disconnected();
     
     QAbstractSocket::SocketState state = m_webSocket.state();
-    qDebug() << "WebSocketManager: State after disconnect:" << state;
+//    qDebug() << "WebSocketManager: State after disconnect:" << state;
     
     if (state != QAbstractSocket::ConnectedState && state != QAbstractSocket::ConnectingState) {
         if (!m_reconnectTimer.isActive()) {
-            qDebug() << "WebSocketManager: Starting reconnect timer (3s)...";
+//            qDebug() << "WebSocketManager: Starting reconnect timer (3s)...";
             m_reconnectTimer.start();
         }
     }
@@ -73,7 +73,7 @@ void WebSocketManager::stopReconnect()
 {
     m_reconnectTimer.stop();
     m_reconnectAttempts = MAX_RECONNECT_ATTEMPTS;  // Prevent further reconnects
-    qDebug() << "WebSocketManager: Reconnect stopped";
+//    qDebug() << "WebSocketManager: Reconnect stopped";
 }
 
 void WebSocketManager::sendMessage(const QString &message)
@@ -81,24 +81,24 @@ void WebSocketManager::sendMessage(const QString &message)
     if (m_webSocket.state() == QAbstractSocket::ConnectedState) {
         m_webSocket.sendTextMessage(message);
     } else {
-        qDebug() << "WebSocketManager: Cannot send, not connected. State:" << m_webSocket.state();
+//        qDebug() << "WebSocketManager: Cannot send, not connected. State:" << m_webSocket.state();
     }
 }
 
 void WebSocketManager::onTextMessageReceived(const QString &message)
 {
-    qDebug() << "WebSocketManager: Received message, length:" << message.length() << "first 100 chars:" << message.left(100);
+//    qDebug() << "WebSocketManager: Received message, length:" << message.length() << "first 100 chars:" << message.left(100);
     emit textMessageReceived(message);
 }
 
 void WebSocketManager::onError(QAbstractSocket::SocketError error)
 {
-    qDebug() << "WebSocketManager: [错误]" << error << m_webSocket.errorString();
+//    qDebug() << "WebSocketManager: [错误]" << error << m_webSocket.errorString();
     
     QAbstractSocket::SocketState state = m_webSocket.state();
     if (state != QAbstractSocket::ConnectedState && state != QAbstractSocket::ConnectingState) {
         if (!m_reconnectTimer.isActive()) {
-            qDebug() << "WebSocketManager: Error occurred, starting reconnect timer (3s)...";
+//            qDebug() << "WebSocketManager: Error occurred, starting reconnect timer (3s)...";
             m_reconnectTimer.start();
         }
     }
@@ -115,7 +115,7 @@ void WebSocketManager::tryReconnect()
 
     m_reconnectAttempts++;
     if (MAX_RECONNECT_ATTEMPTS > 0 && m_reconnectAttempts > MAX_RECONNECT_ATTEMPTS) {
-        qDebug() << "WebSocketManager: Max reconnect attempts reached, stopping";
+//        qDebug() << "WebSocketManager: Max reconnect attempts reached, stopping";
         m_reconnectTimer.stop();
         return;
     }
@@ -127,7 +127,7 @@ void WebSocketManager::tryReconnect()
         m_reconnectTimer.setInterval(interval);
     }
 
-    qDebug() << "WebSocketManager: [重连中...] attempt" << m_reconnectAttempts
-             << "next retry in" << interval << "ms";
+//    qDebug() << "WebSocketManager: [重连中...] attempt" << m_reconnectAttempts
+//             << "next retry in" << interval << "ms";
     connectToServer();
 }

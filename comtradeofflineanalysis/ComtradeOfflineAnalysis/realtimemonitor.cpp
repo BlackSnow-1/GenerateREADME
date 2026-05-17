@@ -203,7 +203,7 @@ void RealTimeMonitor::clearAllSubplots()
 void RealTimeMonitor::start()
 {
     qDebug() << "RealTimeMonitor::start() called";
-    QString url = "ws://172.17.76.155:9004";
+    QString url = "ws://172.17.76.155:9005";
     qDebug() << "Creating WebSocketManager with URL:" << url;
     m_ws = new WebSocketManager(url, this);
     qDebug() << "Connecting signals...";
@@ -245,7 +245,7 @@ void RealTimeMonitor::onConnected()
 
 void RealTimeMonitor::onDisconnected()
 {
-    qDebug() << "RealTimeMonitor: WebSocket disconnected";
+//    qDebug() << "RealTimeMonitor: WebSocket disconnected";
     m_isConnected = false;
     m_seq = 0;
     m_serverId.clear();
