@@ -82,6 +82,7 @@ void BusConfigDialog::setupUI()
     basicLayout->addStretch();
 
     mainLayout->addWidget(basicGroup);
+    basicGroup->setFixedHeight(basicLayout->sizeHint().height() + 30);
 
     // ========== 相电压通道配置 ==========
     QGroupBox *phaseChannelGroup = new QGroupBox("相电压通道配置");

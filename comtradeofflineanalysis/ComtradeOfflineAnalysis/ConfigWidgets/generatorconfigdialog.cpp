@@ -128,8 +128,8 @@ void GeneratorConfigDialog::syncRatedGroupWidth()
 void GeneratorConfigDialog::setupUI()
 {
     setWindowTitle("发电机配置");
-    setMinimumWidth(1650);
-    setMinimumHeight(720);
+    setMinimumWidth(1700);
+    setMinimumHeight(750);
 
     // ========== 通用样式（与变压器界面完全一致）==========
     const QString groupBoxStyle = R"(
@@ -169,48 +169,46 @@ void GeneratorConfigDialog::setupUI()
     mainLayout->setSpacing(8);
     mainLayout->setContentsMargins(6, 6, 6, 6);
 
-    // ========== 基本信息（无GroupBox，直接嵌入主布局）==========
-    QFrame *basicFrame = new QFrame;
-    basicFrame->setObjectName("nestedFrame");
-    basicFrame->setStyleSheet(nestedFrameStyle);
-    QHBoxLayout *basicLayout = new QHBoxLayout(basicFrame);
-    basicLayout->setSpacing(12);
-    basicLayout->setContentsMargins(10, 6, 10, 6);
+    // ========== 基本信息（QGroupBox，与线路配置风格一致）==========
+    QGroupBox *basicGroup = new QGroupBox("基本信息");
+    basicGroup->setStyleSheet(groupBoxStyle);
+    QVBoxLayout *basicGroupLayout = new QVBoxLayout(basicGroup);
+    basicGroupLayout->setSpacing(0);
+    basicGroupLayout->setContentsMargins(4, 4, 4, 4);
 
-    QLabel *basicTitle = new QLabel("基本信息");
-    basicTitle->setStyleSheet("font-weight: bold; color: #333;");
-    basicLayout->addWidget(basicTitle);
-    basicLayout->addSpacing(6);
-    basicLayout->addWidget(new QLabel("名称:"));
+    QHBoxLayout *basicRow = new QHBoxLayout;
+    basicRow->setSpacing(8);
+    basicRow->setContentsMargins(0, 0, 0, 0);
+
+    basicRow->addWidget(new QLabel("名称:"));
     m_nameEdit = new QLineEdit(this);
     m_nameEdit->setMinimumHeight(22);
     m_nameEdit->setMinimumWidth(150);
     m_nameEdit->setAttribute(Qt::WA_InputMethodEnabled, true);
-    basicLayout->addWidget(m_nameEdit);
-    basicLayout->addSpacing(12);
-    basicLayout->addWidget(new QLabel("类别:"));
+    basicRow->addWidget(m_nameEdit);
+    basicRow->addWidget(new QLabel("类别:"));
     m_categoryCombo = new QComboBox(this);
     m_categoryCombo->setMinimumHeight(22);
     m_categoryCombo->setMinimumWidth(100);
     m_categoryCombo->addItems({"汽轮机", "水轮机"});
-    basicLayout->addWidget(m_categoryCombo);
-    basicLayout->addSpacing(12);
-    basicLayout->addWidget(new QLabel("机端电流方向:"));
+    basicRow->addWidget(m_categoryCombo);
+    basicRow->addWidget(new QLabel("机端电流方向:"));
     m_terminalCurrentDirectionCombo = new QComboBox(this);
     m_terminalCurrentDirectionCombo->setMinimumHeight(22);
     m_terminalCurrentDirectionCombo->setMinimumWidth(80);
     m_terminalCurrentDirectionCombo->addItem("流入", 0);
     m_terminalCurrentDirectionCombo->addItem("流出", 1);
-    basicLayout->addWidget(m_terminalCurrentDirectionCombo);
-    basicLayout->addSpacing(12);
-    basicLayout->addWidget(new QLabel("励磁方式:"));
+    basicRow->addWidget(m_terminalCurrentDirectionCombo);
+    basicRow->addWidget(new QLabel("励磁方式:"));
     m_excitationTypeCombo = new QComboBox(this);
     m_excitationTypeCombo->setMinimumHeight(22);
     m_excitationTypeCombo->setMinimumWidth(130);
     m_excitationTypeCombo->addItems({"励磁变静止励磁方式", "主副励磁机励磁方式", "励磁变+励磁机励磁方式"});
-    basicLayout->addWidget(m_excitationTypeCombo);
-    basicLayout->addStretch();
-    mainLayout->addWidget(basicFrame);
+    basicRow->addWidget(m_excitationTypeCombo);
+    basicRow->addStretch();
+    basicGroupLayout->addLayout(basicRow);
+    mainLayout->addWidget(basicGroup);
+    basicGroup->setFixedHeight(basicGroupLayout->sizeHint().height() + 20);
 
     // ========== 机端电压ABC通道初始化 ==========
     m_terminalVoltageACombo = new ChannelComboBox(this);

@@ -3,8 +3,7 @@
 #include <QGridLayout>
 #include <QLabel>
 #include <QFormLayout>
-#include <QFrame>
-#include <QFrame>
+#include <QGroupBox>
 
 LineConfigDialog::LineConfigDialog(QWidget *parent)
     : QDialog(parent)
@@ -38,21 +37,6 @@ void LineConfigDialog::setupUI()
         }
     )";
 
-    const QString subTitleStyle = "font-weight: bold; color: #333;";
-
-    const QString nestedFrameStyle = R"(
-        QFrame#nestedFrame {
-            border: 1px solid #bbb;
-            border-radius: 2px;
-            background-color: transparent;
-        }
-        QFrame#basicFrame {
-            border: 1px solid #bbb;
-            border-radius: 2px;
-            background-color: transparent;
-        }
-    )";
-
     const int ctrlHeight = 22;
     const int editMinW   = 160;
     const int spinMinW   = 90;
@@ -67,21 +51,16 @@ void LineConfigDialog::setupUI()
     mainLayout->setContentsMargins(6, 6, 6, 6);
 
     // ---------- 基本信息 ----------
-    QFrame *basicFrame = new QFrame;
-    basicFrame->setObjectName("basicFrame");
-    basicFrame->setStyleSheet(nestedFrameStyle);
-    QVBoxLayout *basicFrameLayout = new QVBoxLayout(basicFrame);
-    basicFrameLayout->setSpacing(0);
-    basicFrameLayout->setContentsMargins(4, 0, 4, 0);
+    QGroupBox *basicGroup = new QGroupBox("基本信息");
+    basicGroup->setStyleSheet(groupBoxStyle);
+    QVBoxLayout *basicGroupLayout = new QVBoxLayout(basicGroup);
+    basicGroupLayout->setSpacing(0);
+    basicGroupLayout->setContentsMargins(4, 4, 4, 4);
 
     QHBoxLayout *basicRow = new QHBoxLayout;
     basicRow->setSpacing(8);
     basicRow->setContentsMargins(0, 0, 0, 0);
 
-    QLabel *basicTitle = new QLabel("基本信息");
-    basicTitle->setStyleSheet(subTitleStyle);
-    basicRow->addWidget(basicTitle);
-    basicRow->addSpacing(6);
     basicRow->addWidget(new QLabel("线路名称:"));
     m_lineNameEdit = new QLineEdit(this);
     m_lineNameEdit->setMinimumHeight(ctrlHeight);
@@ -119,9 +98,9 @@ void LineConfigDialog::setupUI()
     basicRow->addWidget(m_secondaryCurrentSpin);
     basicRow->addStretch();
 
-    basicFrameLayout->addLayout(basicRow);
-    basicFrame->setFixedHeight(basicRow->sizeHint().height() + 60);
-    mainLayout->addWidget(basicFrame);
+    basicGroupLayout->addLayout(basicRow);
+    basicGroup->setFixedHeight(basicRow->sizeHint().height() + 50);
+    mainLayout->addWidget(basicGroup);
 
     // ---------- 电流分支配置 ----------
     QGroupBox *branchGroup = new QGroupBox("电流分支配置");

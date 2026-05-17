@@ -78,7 +78,7 @@ private:
     QList<QWidget*> m_hvBranchGroups;
 
     // 中压侧
-    QFrame *m_mvGroup;  // 中压侧分组容器（使用Frame代替GroupBox以统一风格）
+    QGroupBox *m_mvGroup;  // 中压侧分组容器（与线路配置风格一致）
     QDoubleSpinBox *m_mvPrimaryVoltageSpin;
     QDoubleSpinBox *m_mvPrimaryCurrentSpin;
     QDoubleSpinBox *m_mvSecondaryCurrentSpin;
