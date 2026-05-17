@@ -134,10 +134,6 @@ cmd /c 'D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflin
 
 ### 6.3 开发要点
 
-1. **修改协议** - 先阅读协议规范，确保前后兼容
-2. **修改 UI** - 确保麒麟系统字体和分辨率正常显示
-3. **性能测试** - 高采样率(1024Hz)多通道时检查 CPU 占用
-
 ---
 
 ## 7. 规则与注意事项
@@ -172,7 +168,7 @@ cmd /c 'D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflin
 | 2026-05-09 | 初始文档，定义 SSH 连接和编译流程 | Agent |
 | 2026-05-09 | 添加文档结构说明、实时监视模块开发指南 | Agent |
 | 2026-05-09 | 添加参数配置界面优化说明（表格列宽修复、样式统一） | Agent |
-| 2026-05-10 | 添加Kafka模块通道批量增加功能（电压/电流/开关量） | Agent |
+| 2026-05-10 | ~~添加Kafka模块通道批量增加功能（已移除）~~ | Agent |
 | 2026-05-10 | 列宽优化、斑马线样式、界面布局统一 | Agent |
 | 2026-05-10 | 修复对话框中文输入法支持问题 | Agent |
 | 2026-05-10 | 修复列宽手动调节功能，改为Interactive模式 | Agent |
@@ -180,6 +176,10 @@ cmd /c 'D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflin
 | 2026-05-10 | 所有列都改为Interactive模式，支持拖动调节列宽 | Agent |
 | 2026-05-10 | 三个模块表头样式统一加粗，列宽调整保证文字完整显示 | Agent |
 | 2026-05-10 | 实现电压/电流/开关量三个模块的CSV导入导出功能，含严格验证规则 | Agent |
+| 2026-05-11 | 移除过时的第10节Kafka模块通道批量增加功能，替换为CSV导入导出功能说明 | Agent |
+| 2026-05-11 | 变压器配置新增电流分支一次/二次额定电流配置项，保存到TransformerConfigTable，生成判据时channel_fields包含分支额定电流 | Agent |
+| 2026-05-12 | 1. 为电流/电压模块通道配置表新增一次值转换系数字段(primary_conversion_coefficient)<br>2. 电压/电流模块通道配置界面增加一次值转换系数输入控件<br>3. 电压/电流模块通道配置界面的转换系数顺序调整为：一次值转换系数在前，二次值转换系数在后<br>4. 电压/电流/开关量模块通道配置界面增加右键菜单，支持添加/编辑/删除/导入/导出 | Agent |
+| 2026-05-12 | 1. 一次元件配置界面右键菜单增加删除选项<br>2. 电压/电流/开关量模块通道配置界面右键菜单增加图标（添加/编辑/删除/导入/导出） | Agent |
 
 ---
 
@@ -233,53 +233,28 @@ plink.exe -batch -pw Coslight123 clea@172.17.75.127 "cd /home/clea/projects/Comt
 
 ---
 
-## 10. Kafka模块通道批量增加功能 (2026-05-10)
+## 10. CSV 导入导出功能 (2026-05-10)
 
-### 10.1 修改的文件清单
+### 10.1 功能概述
+
+电压/电流/开关量模块配置均支持 CSV 格式的导入导出功能。
+
+### 10.2 修改的文件
 
 | 文件 | 修改内容 |
 |------|---------|
-| `ConfigWidgets/voltagemoduleconfigwidget.h` | 添加批量增加相关声明 |
-| `ConfigWidgets/voltagemoduleconfigwidget.cpp` | 添加批量增加功能、列宽优化、斑马线 |
-| `ConfigWidgets/currentmoduleconfigwidget.h` | 添加批量增加相关声明 |
-| `ConfigWidgets/currentmoduleconfigwidget.cpp` | 添加批量增加功能、列宽优化、斑马线 |
-| `ConfigWidgets/digitalmoduleconfigwidget.h` | 添加批量增加相关声明 |
-| `ConfigWidgets/digitalmoduleconfigwidget.cpp` | 添加批量增加功能、列宽优化、斑马线 |
+| `voltageanalogconfigwidget.cpp` | 添加 CSV 导入导出 |
+| `currentanalogconfigwidget.cpp` | 添加 CSV 导入导出 |
+| `digitalchannelconfigwidget.cpp` | 添加 CSV 导入导出 |
 
-### 10.2 功能说明
+### 10.3 验证规则
 
-**批量增加功能**:
-- 公共参数设置：Kafka Topic名称、起始通道号、增加数量、二次值转换系数
-- 相别配置：可勾选要添加的相别（电压：ABC N Uab Ubc Uca；电流：ABC N；开关量：空 ABC N）
-- 通道名称模板：支持自定义命名格式
-- 唯一性约束：保证 `Kafka Topic名称 + 通道号` 组合唯一
-
-**列宽优化**:
-- 禁用最后一列自动拉伸
-- 固定列：全局ID(60)、设备内通道号(90)、通道类型(70)、相别(50)、Kafka通道号(100)、转换系数(110)
-- 拉伸列：通道名称、Kafka Topic名称
-- 添加斑马线样式提高可读性
-
-### 10.3 上传所有配置相关文件
-
-```bash
-# 上传Kafka模块配置相关文件
-pscp.exe -batch -pw Coslight123 voltagemoduleconfigwidget.h clea@172.17.75.127:/home/clea/projects/ComtradeOfflineAnalysis/ConfigWidgets/
-pscp.exe -batch -pw Coslight123 voltagemoduleconfigwidget.cpp clea@172.17.75.127:/home/clea/projects/ComtradeOfflineAnalysis/ConfigWidgets/
-pscp.exe -batch -pw Coslight123 currentmoduleconfigwidget.h clea@172.17.75.127:/home/clea/projects/ComtradeOfflineAnalysis/ConfigWidgets/
-pscp.exe -batch -pw Coslight123 currentmoduleconfigwidget.cpp clea@172.17.75.127:/home/clea/projects/ComtradeOfflineAnalysis/ConfigWidgets/
-pscp.exe -batch -pw Coslight123 digitalmoduleconfigwidget.h clea@172.17.75.127:/home/clea/projects/ComtradeOfflineAnalysis/ConfigWidgets/
-pscp.exe -batch -pw Coslight123 digitalmoduleconfigwidget.cpp clea@172.17.75.127:/home/clea/projects/ComtradeOfflineAnalysis/ConfigWidgets/
-```
-
-### 10.4 界面优化建议
-
-| 页面 | 优化建议 |
-|------|---------|
-| Kafka电压模块通道 | 可添加导出/导入Excel功能，方便批量配置 |
-| Kafka电流模块通道 | 可添加导出/导入Excel功能，方便批量配置 |
-| Kafka开关量模块通道 | 可添加导出/导入Excel功能，方便批量配置 |
-| 三个页面 | 统一添加搜索/过滤功能，方便快速定位通道 |
+- 全局ID：正整数
+- 通道名称：非空字符串
+- 通道号：正整数
+- 相别：在有效值范围内（电压:ABC/N/Uab/Ubc/Uca；电流:ABC/N；开关量:ABC/N）
+- Kafka Topic名称：非空
+- Kafka通道号：正整数
 
 ---
 
@@ -296,6 +271,189 @@ pscp.exe -batch -pw Coslight123 digitalmoduleconfigwidget.cpp clea@172.17.75.127
 ```bash
 cd /home/clea/projects/ComtradeOfflineAnalysis/
 ./ComtradeOfflineAnalysis
+```
+
+---
+
+## 12. 变压器配置电流分支额定电流功能 (2026-05-11)
+
+### 12.1 功能概述
+
+变压器配置的高压侧、中压侧、低压侧各电流分支新增"一次额定电流"和"二次额定电流"配置项。
+
+### 12.2 数据库变更
+
+**表**: `TransformerConfigTable`
+
+新增字段（通过 ALTER TABLE 自动添加）：
+
+| 字段名 | 类型 | 默认值 | 说明 |
+|--------|------|--------|------|
+| `hv_branch1_primary_current` | REAL | 1000 | 高压侧分支1一次额定电流(A) |
+| `hv_branch1_secondary_current` | REAL | 5 | 高压侧分支1二次额定电流(A) |
+| `hv_branch2_primary_current` | REAL | 1000 | 高压侧分支2一次额定电流(A) |
+| `hv_branch2_secondary_current` | REAL | 5 | 高压侧分支2二次额定电流(A) |
+| `mv_branch1_primary_current` | REAL | 1000 | 中压侧分支1一次额定电流(A) |
+| `mv_branch1_secondary_current` | REAL | 5 | 中压侧分支1二次额定电流(A) |
+| `mv_branch2_primary_current` | REAL | 1000 | 中压侧分支2一次额定电流(A) |
+| `mv_branch2_secondary_current` | REAL | 5 | 中压侧分支2二次额定电流(A) |
+| `lv_branch1_primary_current` | REAL | 1000 | 低压侧分支1一次额定电流(A) |
+| `lv_branch1_secondary_current` | REAL | 5 | 低压侧分支1二次额定电流(A) |
+| `lv_branch2_primary_current` | REAL | 1000 | 低压侧分支2一次额定电流(A) |
+| `lv_branch2_secondary_current` | REAL | 5 | 低压侧分支2二次额定电流(A) |
+| `lv_branch3_primary_current` | REAL | 1000 | 低压侧分支3一次额定电流(A) |
+| `lv_branch3_secondary_current` | REAL | 5 | 低压侧分支3二次额定电流(A) |
+
+### 12.3 判据 channel_fields 结构
+
+生成 `JudgmentTypeDefinitionTable` 判据时，每个电流分支的 JSON 对象中新增 `primary_current` 和 `secondary_current` 字段：
+
+```json
+{
+  "hv_side": {
+    "current": {
+      "branch1": {
+        "direction": 0,
+        "primary_current": 1000,
+        "secondary_current": 5,
+        "phase_A": <channel_id>,
+        "phase_B": <channel_id>,
+        "phase_C": <channel_id>
+      },
+      "branch2": { ... }
+    }
+  }
+}
+```
+
+### 12.4 修改的文件
+
+| 文件 | 修改内容 |
+|------|---------|
+| `ConfigWidgets/transformerconfigdialog.h` | BranchControls结构体新增primaryCurrentSpin、secondaryCurrentSpin |
+| `ConfigWidgets/transformerconfigdialog.cpp` | createHv/Mv/LvBranchGroups新增额定电流SpinBox；getData/setData新增字段读写 |
+| `Database/databasemanager.cpp` | createTransformerConfigTable新增ALTER TABLE列；save/loadTransformerConfig新增字段；syncTransformerJudgmentConfigs SELECT和buildChannelFields新增分支额定电流 |
+
+### 12.5 上传命令
+
+```bash
+# 上传变压器配置相关文件
+cmd /c 'D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\pscp.exe -batch -pw Coslight123 "D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\ComtradeOfflineAnalysis\ConfigWidgets\transformerconfigdialog.h" clea@172.17.75.127:/home/clea/projects/ComtradeOfflineAnalysis/ConfigWidgets/transformerconfigdialog.h'
+cmd /c 'D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\pscp.exe -batch -pw Coslight123 "D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\ComtradeOfflineAnalysis\ConfigWidgets\transformerconfigdialog.cpp" clea@172.17.75.127:/home/clea/projects/ComtradeOfflineAnalysis/ConfigWidgets/transformerconfigdialog.cpp'
+cmd /c 'D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\pscp.exe -batch -pw Coslight123 "D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\ComtradeOfflineAnalysis\Database\databasemanager.cpp" clea@172.17.75.127:/home/clea/projects/ComtradeOfflineAnalysis/Database/databasemanager.cpp'
+```
+
+### 12.6 编译命令
+
+```bash
+cmd /c 'D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\plink.exe -batch -pw Coslight123 clea@172.17.75.127 "cd /home/clea/projects/ComtradeOfflineAnalysis && /home/clea/Qt5.13.0/5.13.0/gcc_64/bin/qmake ComtradeOfflineAnalysis.pro -spec linux-clang && make -j2"'
+```
+
+---
+
+## 13. 一次值转换系数与右键菜单功能 (2026-05-12)
+
+### 13.1 功能概述
+
+1. 电压/电流模块通道配置新增"一次值转换系数"字段
+2. 三个模块通道配置界面（电压/电流/开关量）增加右键菜单
+
+### 13.2 数据库变更
+
+**表**: `CurrentModuleChannelConfigTable`
+
+新增字段：
+| 字段名 | 类型 | 默认值 | 说明 |
+|--------|------|--------|------|
+| `primary_conversion_coefficient` | REAL | 1.0 | 一次值转换系数 |
+
+**表**: `VoltageModuleChannelConfigTable`
+
+新增字段：
+| 字段名 | 类型 | 默认值 | 说明 |
+|--------|------|--------|------|
+| `primary_conversion_coefficient` | REAL | 1.0 | 一次值转换系数 |
+
+### 13.3 界面变更
+
+1. **转换系数顺序调整**：表格列和对话框中，一次值转换系数在前，二次值转换系数在后
+2. **右键菜单**：三个模块表格均支持右键菜单，包含添加/编辑/删除/导入/导出
+
+### 13.4 修改的文件
+
+| 文件 | 修改内容 |
+|------|---------|
+| `Database/databasemanager.h` | 结构体新增primaryConversionCoefficient字段 |
+| `Database/databasemanager.cpp` | CREATE TABLE新增字段、ALTER TABLE迁移、SELECT/INSERT/UPDATE |
+| `ConfigWidgets/voltagemoduleconfigwidget.h` | 新增onContextMenuRequested槽 |
+| `ConfigWidgets/voltagemoduleconfigwidget.cpp` | 表头/列宽/loadConfigs/对话框顺序、右键菜单实现 |
+| `ConfigWidgets/currentmoduleconfigwidget.h` | 新增onContextMenuRequested槽 |
+| `ConfigWidgets/currentmoduleconfigwidget.cpp` | 表头/列宽/loadConfigs/对话框顺序、右键菜单实现 |
+| `ConfigWidgets/digitalmoduleconfigwidget.h` | 新增onContextMenuRequested槽 |
+| `ConfigWidgets/digitalmoduleconfigwidget.cpp` | 右键菜单实现 |
+
+### 13.5 上传命令
+
+```bash
+# 上传数据库相关文件
+cmd /c 'D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\pscp.exe -batch -pw Coslight123 "D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\ComtradeOfflineAnalysis\Database\databasemanager.h" clea@172.17.75.127:/home/clea/projects/ComtradeOfflineAnalysis/Database/databasemanager.h'
+cmd /c 'D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\pscp.exe -batch -pw Coslight123 "D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\ComtradeOfflineAnalysis\Database\databasemanager.cpp" clea@172.17.75.127:/home/clea/projects/ComtradeOfflineAnalysis/Database/databasemanager.cpp'
+
+# 上传配置界面文件
+cmd /c 'D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\pscp.exe -batch -pw Coslight123 "D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\ComtradeOfflineAnalysis\ConfigWidgets\voltagemoduleconfigwidget.h" clea@172.17.75.127:/home/clea/projects/ComtradeOfflineAnalysis/ConfigWidgets/voltagemoduleconfigwidget.h'
+cmd /c 'D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\pscp.exe -batch -pw Coslight123 "D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\ComtradeOfflineAnalysis\ConfigWidgets\voltagemoduleconfigwidget.cpp" clea@172.17.75.127:/home/clea/projects/ComtradeOfflineAnalysis/ConfigWidgets/voltagemoduleconfigwidget.cpp'
+cmd /c 'D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\pscp.exe -batch -pw Coslight123 "D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\ComtradeOfflineAnalysis\ConfigWidgets\currentmoduleconfigwidget.h" clea@172.17.75.127:/home/clea/projects/ComtradeOfflineAnalysis/ConfigWidgets/currentmoduleconfigwidget.h'
+cmd /c 'D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\pscp.exe -batch -pw Coslight123 "D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\ComtradeOfflineAnalysis\ConfigWidgets\currentmoduleconfigwidget.cpp" clea@172.17.75.127:/home/clea/projects/ComtradeOfflineAnalysis/ConfigWidgets/currentmoduleconfigwidget.cpp'
+cmd /c 'D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\pscp.exe -batch -pw Coslight123 "D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\ComtradeOfflineAnalysis\ConfigWidgets\digitalmoduleconfigwidget.h" clea@172.17.75.127:/home/clea/projects/ComtradeOfflineAnalysis/ConfigWidgets/digitalmoduleconfigwidget.h'
+cmd /c 'D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\pscp.exe -batch -pw Coslight123 "D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\ComtradeOfflineAnalysis\ConfigWidgets\digitalmoduleconfigwidget.cpp" clea@172.17.75.127:/home/clea/projects/ComtradeOfflineAnalysis/ConfigWidgets/digitalmoduleconfigwidget.cpp'
+```
+
+### 13.6 编译命令
+
+```bash
+cmd /c 'D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\plink.exe -batch -pw Coslight123 clea@172.17.75.127 "cd /home/clea/projects/ComtradeOfflineAnalysis && /home/clea/Qt5.13.0/5.13.0/gcc_64/bin/qmake ComtradeOfflineAnalysis.pro -spec linux-clang && make -j2"'
+```
+
+---
+
+## 14. 右键菜单功能增强 (2026-05-12)
+
+### 14.1 功能概述
+
+1. 一次元件配置界面右键菜单增加删除选项
+2. 电压/电流/开关量模块通道配置界面右键菜单增加图标
+
+### 14.2 修改的文件
+
+| 文件 | 修改内容 |
+|------|---------|
+| `ConfigWidgets/primarycomponentwidget.cpp` | 右键菜单增加删除选项（红色X图标） |
+| `ConfigWidgets/voltagemoduleconfigwidget.h` | 新增QPixmap/QPainter头文件 |
+| `ConfigWidgets/voltagemoduleconfigwidget.cpp` | 右键菜单增加图标（添加/编辑/删除/导入/导出） |
+| `ConfigWidgets/currentmoduleconfigwidget.h` | 新增QPixmap/QPainter头文件 |
+| `ConfigWidgets/currentmoduleconfigwidget.cpp` | 右键菜单增加图标 |
+| `ConfigWidgets/digitalmoduleconfigwidget.h` | 新增QPixmap/QPainter头文件 |
+| `ConfigWidgets/digitalmoduleconfigwidget.cpp` | 右键菜单增加图标 |
+
+### 14.3 上传命令
+
+```bash
+# 上传一次元件配置界面文件
+cmd /c 'D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\pscp.exe -batch -pw Coslight123 "D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\ComtradeOfflineAnalysis\ConfigWidgets\primarycomponentwidget.cpp" clea@172.17.75.127:/home/clea/projects/ComtradeOfflineAnalysis/ConfigWidgets/primarycomponentwidget.cpp'
+
+# 上传配置界面文件
+cmd /c 'D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\pscp.exe -batch -pw Coslight123 "D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\ComtradeOfflineAnalysis\ConfigWidgets\voltagemoduleconfigwidget.h" clea@172.17.75.127:/home/clea/projects/ComtradeOfflineAnalysis/ConfigWidgets/voltagemoduleconfigwidget.h'
+cmd /c 'D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\pscp.exe -batch -pw Coslight123 "D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\ComtradeOfflineAnalysis\ConfigWidgets\voltagemoduleconfigwidget.cpp" clea@172.17.75.127:/home/clea/projects/ComtradeOfflineAnalysis/ConfigWidgets/voltagemoduleconfigwidget.cpp'
+cmd /c 'D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\pscp.exe -batch -pw Coslight123 "D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\ComtradeOfflineAnalysis\ConfigWidgets\currentmoduleconfigwidget.h" clea@172.17.75.127:/home/clea/projects/ComtradeOfflineAnalysis/ConfigWidgets/currentmoduleconfigwidget.h'
+cmd /c 'D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\pscp.exe -batch -pw Coslight123 "D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\ComtradeOfflineAnalysis\ConfigWidgets\currentmoduleconfigwidget.cpp" clea@172.17.75.127:/home/clea/projects/ComtradeOfflineAnalysis/ConfigWidgets/currentmoduleconfigwidget.cpp'
+cmd /c 'D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\pscp.exe -batch -pw Coslight123 "D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\ComtradeOfflineAnalysis\ConfigWidgets\digitalmoduleconfigwidget.h" clea@172.17.75.127:/home/clea/projects/ComtradeOfflineAnalysis/ConfigWidgets/digitalmoduleconfigwidget.h'
+cmd /c 'D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\pscp.exe -batch -pw Coslight123 "D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\ComtradeOfflineAnalysis\ConfigWidgets\digitalmoduleconfigwidget.cpp" clea@172.17.75.127:/home/clea/projects/ComtradeOfflineAnalysis/ConfigWidgets/digitalmoduleconfigwidget.cpp'
+```
+
+### 14.4 编译命令
+
+```bash
+cmd /c 'D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\plink.exe -batch -pw Coslight123 clea@172.17.75.127 "cd /home/clea/projects/ComtradeOfflineAnalysis && /home/clea/Qt5.13.0/5.13.0/gcc_64/bin/qmake ComtradeOfflineAnalysis.pro -spec linux-clang && make -j2"'
 ```
 
 ---
