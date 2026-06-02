@@ -380,7 +380,7 @@ void VersionManagerDialog::onProtectClicked()
     if (info.isProtected) {
         QString message = QString::fromUtf8(
             "确定要取消版本 %1 的保护吗？\n\n"
-            "取消后，该版本可能会被自动清理功能删除。").arg(m_selectedVersionId);
+            "取消后，该版本可以在版本历史中被手动删除。").arg(m_selectedVersionId);
 
         QMessageBox::StandardButton reply = QMessageBox::question(this,
             QString::fromUtf8("取消保护"),
@@ -402,7 +402,7 @@ void VersionManagerDialog::onProtectClicked()
     } else {
         QString message = QString::fromUtf8(
             "确定要保护版本 %1 吗？\n\n"
-            "保护后，该版本不会被自动清理功能删除。").arg(m_selectedVersionId);
+            "保护后，该版本不能直接删除，可用于防止误删。").arg(m_selectedVersionId);
 
         QMessageBox::StandardButton reply = QMessageBox::question(this,
             QString::fromUtf8("设置保护"),

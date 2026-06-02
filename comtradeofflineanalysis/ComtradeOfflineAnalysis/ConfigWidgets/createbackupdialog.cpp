@@ -56,8 +56,8 @@ void CreateBackupDialog::setupUI()
     descLayout->addWidget(m_descriptionEdit);
 
     // 保护选项
-    m_protectedCheckBox = new QCheckBox(QString::fromUtf8("设置为保护版本（不被自动清理）"), this);
-    m_protectedCheckBox->setToolTip(QString::fromUtf8("保护版本将不会被自动清理功能删除"));
+    m_protectedCheckBox = new QCheckBox(QString::fromUtf8("设置为保护版本（防止误删）"), this);
+    m_protectedCheckBox->setToolTip(QString::fromUtf8("保护版本不能直接删除，需要先在版本历史中取消保护"));
     descLayout->addWidget(m_protectedCheckBox);
 
     mainLayout->addWidget(descGroup);

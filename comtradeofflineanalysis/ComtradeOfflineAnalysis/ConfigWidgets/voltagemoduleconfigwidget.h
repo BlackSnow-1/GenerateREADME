@@ -28,6 +28,7 @@ class VoltageModuleConfigWidget : public QWidget
 
 public:
     explicit VoltageModuleConfigWidget(QWidget *parent = nullptr);
+    void refreshData();
 
 private slots:
     void onAddClicked();

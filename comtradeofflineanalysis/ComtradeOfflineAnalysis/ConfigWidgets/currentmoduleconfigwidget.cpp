@@ -22,6 +22,11 @@ CurrentModuleConfigWidget::CurrentModuleConfigWidget(QWidget *parent)
     loadConfigs();
 }
 
+void CurrentModuleConfigWidget::refreshData()
+{
+    loadConfigs();
+}
+
 void CurrentModuleConfigWidget::setupUI()
 {
     QVBoxLayout *mainLayout = new QVBoxLayout(this);

@@ -319,7 +319,7 @@ public:
 
     // 创建立定全库快照（直接复制.db文件）
     // description: 备份描述
-    // isProtected: 是否保护（不被自动清理）
+    // isProtected: 是否保护（防止手动误删）
     // 返回新版本ID，失败返回-1
     int createFullBackup(const QString& description = "", bool isProtected = false);
 
@@ -339,8 +339,7 @@ public:
     // 设置/取消版本保护
     bool setVersionProtected(int versionId, bool isProtected);
 
-    // 清理超过最大保留数的旧版本（自动清理）
-    // 删除最早的非保护版本直到版本数<=maxVersions
+    // 当前不自动清理备份版本，仅保留统计日志；备份文件只通过手动删除移除
     int cleanupOldBackups();
 
     // 清理失效的备份记录（文件不存在但数据库记录还在）
@@ -359,7 +358,7 @@ public:
     QString getDatabasePath() const { return m_currentDbPath; }
     QString getBackupDirectory() const;
 
-    // 获取/设置最大保留版本数（存储在 BackupSettingsTable 中）
+    // 兼容旧版本的保留字段，当前不参与自动清理逻辑
     int getMaxBackupVersions() const;
     void setMaxBackupVersions(int maxVersions);
 

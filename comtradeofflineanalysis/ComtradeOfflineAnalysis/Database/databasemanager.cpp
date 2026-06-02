@@ -5391,7 +5391,7 @@ QString DatabaseManager::getCurrentDbFilePath() const
     return m_currentDbPath;
 }
 
-// 创建备份设置表（用于存储最大版本数、自动备份开关）
+// 创建备份设置表（max_backup_versions 为兼容旧版本的保留字段，当前不用于自动清理）
 bool DatabaseManager::createBackupSettingsTable()
 {
     QSqlQuery query(m_database);
@@ -5495,7 +5495,7 @@ int DatabaseManager::createFullBackup(const QString& description, bool isProtect
 
     int versionId = query.lastInsertId().toInt();
 
-    // 自动清理超过最大保留数的旧版本
+    // 当前规则不自动删除任何备份文件，仅记录备份数量
     cleanupOldBackups();
 
     qDebug() << "Backup created successfully. Version ID:" << versionId << "File:" << backupFilePath;

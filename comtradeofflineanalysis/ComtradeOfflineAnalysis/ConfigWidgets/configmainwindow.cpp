@@ -173,6 +173,21 @@ void NetworkConfigWidget::loadCurrentConfig()
     }
 }
 
+void NetworkConfigWidget::refreshAllConfigs()
+{
+    loadCurrentConfig();
+
+    if (m_voltageModuleWidget) {
+        m_voltageModuleWidget->refreshData();
+    }
+    if (m_currentModuleWidget) {
+        m_currentModuleWidget->refreshData();
+    }
+    if (m_digitalModuleWidget) {
+        m_digitalModuleWidget->refreshData();
+    }
+}
+
 bool NetworkConfigWidget::isValidUrl(const QString& url)
 {
     // 简单的URL格式验证：IP:端口
@@ -406,7 +421,7 @@ void ConfigMainWindow::refreshAllFixedWidgets()
         m_systemConfigWidget->loadCurrentConfig();
     }
     if (m_networkConfigWidget) {
-        m_networkConfigWidget->loadCurrentConfig();
+        m_networkConfigWidget->refreshAllConfigs();
     }
     if (m_voltageAnalogWidget) {
         m_voltageAnalogWidget->loadChannelsFromModuleConfig();

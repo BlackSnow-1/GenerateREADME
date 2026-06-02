@@ -29,6 +29,7 @@ class CurrentModuleConfigWidget : public QWidget
 
 public:
     explicit CurrentModuleConfigWidget(QWidget *parent = nullptr);
+    void refreshData();
 
 private slots:
     void onAddClicked();

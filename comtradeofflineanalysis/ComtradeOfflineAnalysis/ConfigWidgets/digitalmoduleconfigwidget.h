@@ -28,6 +28,7 @@ class DigitalModuleConfigWidget : public QWidget
 
 public:
     explicit DigitalModuleConfigWidget(QWidget *parent = nullptr);
+    void refreshData();
 
 private slots:
     void onAddClicked();

@@ -2,7 +2,6 @@
 #define BACKUPSETTINGSDIALOG_H
 
 #include <QDialog>
-#include <QSpinBox>
 #include <QCheckBox>
 #include <QPushButton>
 #include <QVBoxLayout>
@@ -30,7 +29,6 @@ private:
     void setupUI();
     void loadSettings();
 
-    QSpinBox* m_maxVersionsSpinBox = nullptr;
     QCheckBox* m_autoBackupCheckBox = nullptr;
     QPushButton* m_saveButton = nullptr;
     QPushButton* m_cancelButton = nullptr;

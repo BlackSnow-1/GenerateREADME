@@ -37,6 +37,7 @@ class NetworkConfigWidget : public QWidget
 public:
     explicit NetworkConfigWidget(QWidget *parent = nullptr);
     void loadCurrentConfig();  // 公开供回滚后刷新使用
+    void refreshAllConfigs();
 
 private:
     void setupUI();

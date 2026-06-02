@@ -21,6 +21,11 @@ DigitalModuleConfigWidget::DigitalModuleConfigWidget(QWidget *parent)
     loadConfigs();
 }
 
+void DigitalModuleConfigWidget::refreshData()
+{
+    loadConfigs();
+}
+
 void DigitalModuleConfigWidget::setupUI()
 {
     QVBoxLayout *mainLayout = new QVBoxLayout(this);

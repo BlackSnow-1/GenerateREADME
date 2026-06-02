@@ -21,6 +21,11 @@ VoltageModuleConfigWidget::VoltageModuleConfigWidget(QWidget *parent)
     loadConfigs();
 }
 
+void VoltageModuleConfigWidget::refreshData()
+{
+    loadConfigs();
+}
+
 void VoltageModuleConfigWidget::setupUI()
 {
     QVBoxLayout *mainLayout = new QVBoxLayout(this);
