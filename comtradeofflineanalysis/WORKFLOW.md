@@ -180,6 +180,7 @@ cmd /c 'D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflin
 | 2026-05-11 | 变压器配置新增电流分支一次/二次额定电流配置项，保存到TransformerConfigTable，生成判据时channel_fields包含分支额定电流 | Agent |
 | 2026-05-12 | 1. 为电流/电压模块通道配置表新增一次值转换系数字段(primary_conversion_coefficient)<br>2. 电压/电流模块通道配置界面增加一次值转换系数输入控件<br>3. 电压/电流模块通道配置界面的转换系数顺序调整为：一次值转换系数在前，二次值转换系数在后<br>4. 电压/电流/开关量模块通道配置界面增加右键菜单，支持添加/编辑/删除/导入/导出 | Agent |
 | 2026-05-12 | 1. 一次元件配置界面右键菜单增加删除选项<br>2. 电压/电流/开关量模块通道配置界面右键菜单增加图标（添加/编辑/删除/导入/导出） | Agent |
+| 2026-05-19 | 实时监视模块新增 RMS 有效值曲线显示功能：工具栏新增"数据类型"下拉框（采样值/有效值），有效值模式下显示 RMS 曲线；新增 rms 消息解析；更新"实时监视通道标识重构方案.md"（新增第9节 RMS 扩展协议说明，面向服务端开发人员和测试人员） | Agent |
 
 ---
 
@@ -455,6 +456,38 @@ cmd /c 'D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflin
 ```bash
 cmd /c 'D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\plink.exe -batch -pw Coslight123 clea@172.17.75.127 "cd /home/clea/projects/ComtradeOfflineAnalysis && /home/clea/Qt5.13.0/5.13.0/gcc_64/bin/qmake ComtradeOfflineAnalysis.pro -spec linux-clang && make -j2"'
 ```
+
+---
+
+## 15. RMS 有效值曲线显示功能 (2026-05-19)
+
+### 15.1 功能概述
+
+实时监视模块工具栏新增"数据类型"下拉框，支持切换采样值/有效值两种显示模式。切换时子图结构不变，只切换曲线数据来源。
+
+### 15.2 修改的文件
+
+| 文件 | 修改内容 |
+|------|---------|
+| `realtimemonitor.h` | 新增 `DataDisplayMode` 枚举；`m_dataTypeCombo`；`m_dataDisplayMode`；`m_rmsDataBuffer`/`m_rmsMaxTime`；`processRms()`/`onDataTypeChanged()` 声明 |
+| `realtimemonitor.cpp` | 工具栏下拉框；rms 消息解析；updatePlots 分支逻辑；RMS 缓冲区同步清理 |
+
+### 15.3 上传命令
+
+```bash
+cmd /c 'D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\pscp.exe -batch -pw Coslight123 "D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\ComtradeOfflineAnalysis\realtimemonitor.h" clea@172.17.75.127:/home/clea/projects/ComtradeOfflineAnalysis/realtimemonitor.h'
+cmd /c 'D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\pscp.exe -batch -pw Coslight123 "D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\ComtradeOfflineAnalysis\realtimemonitor.cpp" clea@172.17.75.127:/home/clea/projects/ComtradeOfflineAnalysis/realtimemonitor.cpp'
+```
+
+### 15.4 编译命令
+
+```bash
+cmd /c 'D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflineanalysis\plink.exe -batch -pw Coslight123 clea@172.17.75.127 "cd /home/clea/projects/ComtradeOfflineAnalysis && /home/clea/Qt5.13.0/5.13.0/gcc_64/bin/qmake ComtradeOfflineAnalysis.pro -spec linux-clang && make -j2"'
+```
+
+### 15.5 服务端 rms 消息格式
+
+详见 `实时监视通道标识重构方案.md` 第 9 节（V2.1 协议扩展）。
 
 ---
 

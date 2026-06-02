@@ -23,6 +23,35 @@
 #include "Database/JudgmentNotificationManager.h"
 #include "Database/databasemanager.h"
 
+// 通道唯一标识：由 type + id 组合确定（V2.0 协议）
+struct ChannelKey {
+    QString type;  // "电流" / "电压" / "开关量"
+    int id;        // 通道编号（在同一 type 下唯一）
+
+    bool operator<(const ChannelKey &other) const {
+        if (type != other.type) return type < other.type;
+        return id < other.id;
+    }
+    bool operator==(const ChannelKey &other) const {
+        return type == other.type && id == other.id;
+    }
+};
+
+// ChannelKey 的 qHash 特化（用于 QSet）
+inline uint qHash(const ChannelKey &key, uint seed = 0) {
+    return qHash(key.type, seed) ^ static_cast<uint>(key.id);
+}
+
+// ChannelKey 序列化（用于 QDataStream，QListWidgetItem UserRole）
+inline QDataStream& operator<<(QDataStream &out, const ChannelKey &key) {
+    out << key.type << key.id;
+    return out;
+}
+inline QDataStream& operator>>(QDataStream &in, ChannelKey &key) {
+    in >> key.type >> key.id;
+    return in;
+}
+
 // 专业时间刻度生成器：根据时间窗口动态调整显示格式
 // - 0-5秒：显示 ss.mmm（秒.毫秒）
 // - 5秒-1分钟：显示 mm:ss（分:秒）
@@ -107,6 +136,12 @@ inline double getProfessionalLineWidth(int sampleRate)
     else if (sampleRate <= 256) return 1.5;
     else return 1.0;
 }
+// 数据类型：采样值或有效值
+enum class DataDisplayMode {
+    SampleValue,  // 采样值（默认）
+    RmsValue      // 有效值
+};
+
 class RealTimeMonitor : public QWidget
 {
     Q_OBJECT
@@ -119,7 +154,8 @@ public:
     WebSocketManager* getWebSocketManager() const { return m_ws; }
     // 调试管理接口
     struct ChannelInfoSimple {
-        int id;
+        ChannelKey key;     // 通道唯一标识
+        int displayId;      // 显示用 ID（同 type 下的序号，从 0 开始）
         QString name;
         QString unit;
         bool isDigital;
@@ -150,6 +186,7 @@ private slots:
     void onSampleRateChanged(int index);
     void onAutoScaleY();
     void onToggleLegend();
+    void onDataTypeChanged(int index);
     void onOpenRecordingFileRequested(const QString &cfgPath);
     void onPlottableClick(QCPAbstractPlottable *plottable, int dataIndex, QMouseEvent *event);
 
@@ -172,28 +209,37 @@ private:
 //    QAction *m_legendAction;
     QComboBox *m_timeWindowCombo;
     QComboBox *m_sampleRateCombo;
+    QComboBox *m_dataTypeCombo;  // 数据类型下拉框：采样值 / 有效值
+
+    // 数据类型切换
+    DataDisplayMode m_dataDisplayMode = DataDisplayMode::SampleValue;
 
     // WebSocket
     WebSocketManager *m_ws;
     JudgmentNotificationManager *m_judgmentNotifier;
 
-    // 通道信息
+    // 通道信息（V2.0: ChannelKey 唯一标识）
     struct ChannelInfo {
-        int id;
-        QString name;
-        QString unit;
-        bool isDigital;
+        ChannelKey key;         // 唯一标识（type + id）
+        int displayId;          // 显示用 ID（同 type 下的序号）
+        QString name;           // 通道名称
+        QString unit;           // 单位
+        bool isDigital;         // 是否为开关量
     };
     QList<ChannelInfo> m_channels;
-    QMap<int, int> m_channelIdToIndex;
-    QMap<int, QCPGraph*> m_channelGraphs;        // id -> 曲线对象
-    QMap<int, QQueue<QPointF>> m_dataBuffer;     // id -> 数据点队列
-    QSet<int> m_subscribedChannels;              // 当前订阅的通道ID
-    QSet<int> m_pausedChannels;                   // 单个通道暂停刷新的通道ID集合
+    QMap<ChannelKey, int> m_channelKeyToIndex;        // ChannelKey -> 列表索引
+    QMap<ChannelKey, QCPGraph*> m_channelGraphs;      // ChannelKey -> 曲线对象
+    QMap<ChannelKey, QQueue<QPointF>> m_dataBuffer;   // ChannelKey -> 数据点队列（采样值）
+
+    // RMS 有效值数据缓冲（与采样值完全对称）
+    QMap<ChannelKey, QQueue<QPointF>> m_rmsDataBuffer; // ChannelKey -> RMS 数据点队列
+    QMap<ChannelKey, double> m_rmsMaxTime;             // 各通道 RMS 数据的最大时间（纳秒）
+    QSet<ChannelKey> m_subscribedChannels;             // 当前订阅的通道集合
+    QSet<ChannelKey> m_pausedChannels;                // 单个通道暂停刷新的通道集合
 
     // 子图管理（独立 QCustomPlot）
-    QMap<int, QCustomPlot*> m_channelPlots;      // id -> 独立的 QCustomPlot 控件
-    QMap<int, QCPAxisRect*> m_channelAxisRects;  // id -> axisRect（用于同步 X 轴）
+    QMap<ChannelKey, QCustomPlot*> m_channelPlots;     // ChannelKey -> 独立的 QCustomPlot 控件
+    QMap<ChannelKey, QCPAxisRect*> m_channelAxisRects; // ChannelKey -> axisRect（用于同步 X 轴）
 
     double m_maxTime;
     bool m_isConnected;
@@ -220,7 +266,7 @@ private:
     void setupToolBar();
     void setupChannelListPlaceholder();
     void requestChannelList();
-    void subscribeChannels(const QSet<int> &channelIds);
+    void subscribeChannels(const QSet<ChannelKey> &channelKeys);
     void clearAllData();
     void rebuildSubplots();
     void clearAllSubplots();
@@ -228,15 +274,19 @@ private:
     void processHandshakeAck(const QJsonObject &obj);
     void processChannelList(const QJsonObject &obj);
     void processSample(const QJsonObject &obj);
+    void processRms(const QJsonObject &obj);
     void sendCommand(const QJsonObject &cmd);
     qint64 getCurrentTimeNs();
-    QColor getChannelColor(int channelId) const;
+    QColor getChannelColor(const ChannelKey &key) const;
     void updateConnectionStatus(bool connected);
     void updateDataRate();
     void updateChannelCount();
     int guessDigitalFromName(const QString &name) const;
     // 根据时间窗口获取刻度间隔（秒）
     static double getTickStepForWindow(double timeWindowSec);
+    // 从 Item 的 UserRole 反序列化 ChannelKey
+    static ChannelKey itemDataToChannelKey(const QVariant &data);
+    static QVariant channelKeyToItemData(const ChannelKey &key);
 };
 
 #endif // REALTIMEMONITOR_H
