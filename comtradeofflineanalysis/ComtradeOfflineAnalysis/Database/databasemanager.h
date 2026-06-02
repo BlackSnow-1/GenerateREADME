@@ -375,6 +375,7 @@ signals:
 
 private:
     explicit DatabaseManager(QObject *parent = nullptr);
+    QString resolveBackupFilePath(const QString& storedFilePath, int versionId = -1, bool updateRecord = false);
     static DatabaseManager* m_instance;
     QSqlDatabase m_database;
     bool m_initialized = false;

@@ -5391,6 +5391,60 @@ QString DatabaseManager::getCurrentDbFilePath() const
     return m_currentDbPath;
 }
 
+QString DatabaseManager::resolveBackupFilePath(const QString& storedFilePath, int versionId, bool updateRecord)
+{
+    QString trimmedStoredPath = storedFilePath.trimmed();
+    if (trimmedStoredPath.isEmpty()) {
+        qDebug() << "Backup file path is empty and cannot be resolved";
+        return QString();
+    }
+
+    QString cleanedStoredPath = QDir::cleanPath(trimmedStoredPath);
+    if (!cleanedStoredPath.isEmpty() && QFile::exists(cleanedStoredPath)) {
+        return cleanedStoredPath;
+    }
+
+    QString backupFileName = QFileInfo(trimmedStoredPath).fileName();
+    if (backupFileName.isEmpty()) {
+        qDebug() << "Backup file path is empty and cannot be resolved:" << storedFilePath;
+        return QString();
+    }
+
+    QStringList candidateDirs;
+    candidateDirs << m_backupDir;
+    candidateDirs << QDir(QFileInfo(m_currentDbPath).absolutePath()).filePath("backups");
+    candidateDirs << QDir(QApplication::applicationDirPath()).filePath("backups");
+    candidateDirs.removeDuplicates();
+
+    for (const QString& dirPath : candidateDirs) {
+        if (dirPath.isEmpty()) {
+            continue;
+        }
+
+        QString candidatePath = QDir::cleanPath(QDir(dirPath).filePath(backupFileName));
+        if (QFile::exists(candidatePath)) {
+            qDebug() << "Resolved backup file path from" << storedFilePath << "to" << candidatePath;
+
+            if (updateRecord && versionId > 0 && candidatePath != cleanedStoredPath) {
+                QSqlQuery updateQuery(m_database);
+                updateQuery.prepare("UPDATE BackupVersionTable SET file_path = :file_path WHERE id = :id");
+                updateQuery.bindValue(":file_path", candidatePath);
+                updateQuery.bindValue(":id", versionId);
+                if (!updateQuery.exec()) {
+                    qDebug() << "Failed to update resolved backup path for version"
+                             << versionId << ":" << updateQuery.lastError().text();
+                }
+            }
+
+            return candidatePath;
+        }
+    }
+
+    qDebug() << "Backup file does not exist and no same-name file was found in current backup directories:"
+             << storedFilePath << "searched dirs:" << candidateDirs;
+    return QString();
+}
+
 // 创建备份设置表（max_backup_versions 为兼容旧版本的保留字段，当前不用于自动清理）
 bool DatabaseManager::createBackupSettingsTable()
 {
@@ -5549,11 +5603,11 @@ bool DatabaseManager::rollbackToVersion(int versionId)
         qDebug() << "Backup version not found:" << versionId;
         return false;
     }
-    QString backupFilePath = query.value("file_path").toString();
+    QString backupFilePath = resolveBackupFilePath(query.value("file_path").toString(), versionId, true);
 
     // 检查备份文件是否存在
-    if (!QFile::exists(backupFilePath)) {
-        qDebug() << "Backup file does not exist:" << backupFilePath;
+    if (backupFilePath.isEmpty() || !QFile::exists(backupFilePath)) {
+        qDebug() << "Backup file does not exist for version:" << versionId;
         return false;
     }
 
@@ -5577,18 +5631,25 @@ bool DatabaseManager::rollbackToVersion(int versionId)
         backupTables.append(listQuery.value(0).toString());
     }
 
-    // 3. 开始事务
+    // 3. 禁用外键约束（必须在事务开始前执行，否则 SQLite 不会在当前事务中生效）
+    {
+        QSqlQuery pragmaQuery(m_database);
+        if (!pragmaQuery.exec("PRAGMA foreign_keys = OFF")) {
+            qDebug() << "Failed to disable foreign keys for rollback:" << pragmaQuery.lastError().text();
+            backupDb.close();
+            QSqlDatabase::removeDatabase(backupConnName);
+            return false;
+        }
+    }
+
+    // 4. 开始事务
     if (!m_database.transaction()) {
         qDebug() << "Failed to start transaction for rollback";
+        QSqlQuery pragmaQuery(m_database);
+        pragmaQuery.exec("PRAGMA foreign_keys = ON");
         backupDb.close();
         QSqlDatabase::removeDatabase(backupConnName);
         return false;
-    }
-
-    // 4. 禁用外键约束（允许清空有外键关系的表）
-    {
-        QSqlQuery pragmaQuery(m_database);
-        pragmaQuery.exec("PRAGMA foreign_keys = OFF");
     }
 
     // 5. 清空所有配置表（保留版本历史表）
@@ -5599,10 +5660,9 @@ bool DatabaseManager::rollbackToVersion(int versionId)
         QSqlQuery clearQuery(m_database);
         if (!clearQuery.exec(QString("DELETE FROM %1").arg(table))) {
             qDebug() << "Failed to clear table" << table << ":" << clearQuery.lastError().text();
-            // 重新启用外键约束
+            m_database.rollback();
             QSqlQuery pragmaQuery(m_database);
             pragmaQuery.exec("PRAGMA foreign_keys = ON");
-            m_database.commit();
             backupDb.close();
             QSqlDatabase::removeDatabase(backupConnName);
             return false;
@@ -5618,7 +5678,12 @@ bool DatabaseManager::rollbackToVersion(int versionId)
         QSqlQuery selectQuery(backupDb);
         if (!selectQuery.exec(QString("SELECT * FROM %1").arg(table))) {
             qDebug() << "Failed to select from backup table" << table << ":" << selectQuery.lastError().text();
-            continue;
+            m_database.rollback();
+            QSqlQuery pragmaQuery(m_database);
+            pragmaQuery.exec("PRAGMA foreign_keys = ON");
+            backupDb.close();
+            QSqlDatabase::removeDatabase(backupConnName);
+            return false;
         }
 
         QSqlRecord record = selectQuery.record();
@@ -5646,23 +5711,33 @@ bool DatabaseManager::rollbackToVersion(int versionId)
 
             if (!insertQuery.exec()) {
                 qDebug() << "Failed to insert into" << table << ":" << insertQuery.lastError().text();
+                m_database.rollback();
+                QSqlQuery pragmaQuery(m_database);
+                pragmaQuery.exec("PRAGMA foreign_keys = ON");
+                backupDb.close();
+                QSqlDatabase::removeDatabase(backupConnName);
+                return false;
             }
         }
     }
 
-    // 7. 重新启用外键约束
-    {
-        QSqlQuery pragmaQuery(m_database);
-        pragmaQuery.exec("PRAGMA foreign_keys = ON");
-    }
-
-    // 8. 提交事务
+    // 7. 提交事务
     if (!m_database.commit()) {
         qDebug() << "Failed to commit rollback transaction:" << m_database.lastError().text();
         m_database.rollback();
+        QSqlQuery pragmaQuery(m_database);
+        pragmaQuery.exec("PRAGMA foreign_keys = ON");
         backupDb.close();
         QSqlDatabase::removeDatabase(backupConnName);
         return false;
+    }
+
+    // 8. 重新启用外键约束
+    {
+        QSqlQuery pragmaQuery(m_database);
+        if (!pragmaQuery.exec("PRAGMA foreign_keys = ON")) {
+            qDebug() << "Failed to re-enable foreign keys after rollback:" << pragmaQuery.lastError().text();
+        }
     }
 
     // 9. 关闭备份数据库连接
@@ -5702,12 +5777,29 @@ void DatabaseManager::cleanupStaleBackupRecords()
     query.exec("SELECT id, file_path FROM BackupVersionTable");
 
     QList<int> staleIds;
+    QList<QPair<int, QString>> resolvedPaths;
     while (query.next()) {
         int id = query.value("id").toInt();
         QString filePath = query.value("file_path").toString();
-        if (!QFile::exists(filePath)) {
+        QString resolvedPath = resolveBackupFilePath(filePath, id, false);
+        if (resolvedPath.isEmpty() || !QFile::exists(resolvedPath)) {
             staleIds.append(id);
             qDebug() << "Found stale backup record:" << id << "file not found:" << filePath;
+        } else if (QDir::cleanPath(filePath) != resolvedPath) {
+            resolvedPaths.append(qMakePair(id, resolvedPath));
+        }
+    }
+
+    for (const auto& item : resolvedPaths) {
+        QSqlQuery updateQuery(m_database);
+        updateQuery.prepare("UPDATE BackupVersionTable SET file_path = :file_path WHERE id = :id");
+        updateQuery.bindValue(":file_path", item.second);
+        updateQuery.bindValue(":id", item.first);
+        if (updateQuery.exec()) {
+            qDebug() << "Updated moved backup record path:" << item.first << item.second;
+        } else {
+            qDebug() << "Failed to update moved backup record path:" << item.first
+                     << updateQuery.lastError().text();
         }
     }
 
@@ -5760,7 +5852,7 @@ bool DatabaseManager::deleteBackupVersion(int versionId)
         return false;
     }
 
-    QString filePath = query.value("file_path").toString();
+    QString filePath = resolveBackupFilePath(query.value("file_path").toString(), versionId, true);
 
     // 删除数据库记录
     query.prepare("DELETE FROM BackupVersionTable WHERE id = :id");
@@ -5770,7 +5862,7 @@ bool DatabaseManager::deleteBackupVersion(int versionId)
     }
 
     // 删除备份文件
-    if (QFile::exists(filePath)) {
+    if (!filePath.isEmpty() && QFile::exists(filePath)) {
         if (!QFile::remove(filePath)) {
             qDebug() << "Warning: Failed to remove backup file:" << filePath;
         }
