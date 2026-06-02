@@ -57,7 +57,7 @@ void ChannelComboBox::resetFilter()
     if (!m) return;
     int total = m->rowCount();
     for (int i = 0; i < total; ++i) {
-        listView->setRowHidden(i, false);
+        listView->setRowHidden(i, hasValidSelection() && isNoneItem(i));
     }
 }
 
@@ -71,9 +71,12 @@ void ChannelComboBox::onEditTextChanged(const QString &text)
     for (int i = 0; i < total; ++i) {
         QString itemText = m->index(i, 0).data().toString();
         bool match = text.isEmpty() || itemText.toLower().contains(text.toLower());
+        if (text.trimmed().isEmpty() && hasValidSelection() && isNoneItem(i)) {
+            match = false;
+        }
         listView->setRowHidden(i, !match);
     }
-    if (!text.isEmpty()) {
+    if (!text.isEmpty() && lineEdit()->hasFocus()) {
         showPopup();
     }
 }
@@ -92,6 +95,19 @@ void ChannelComboBox::onActivated(int index)
     QTimer::singleShot(0, this, [this]() {
         resetFilter();
     });
+}
+
+bool ChannelComboBox::hasValidSelection() const
+{
+    return currentIndex() >= 0 && currentData().toInt() > 0;
+}
+
+bool ChannelComboBox::isNoneItem(int row) const
+{
+    return row >= 0
+        && row < count()
+        && itemData(row).toInt() <= 0
+        && itemText(row).trimmed() == QStringLiteral("无");
 }
 
 GeneratorConfigDialog::GeneratorConfigDialog(QWidget *parent)

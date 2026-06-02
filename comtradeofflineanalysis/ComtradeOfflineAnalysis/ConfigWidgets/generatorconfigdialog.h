@@ -33,6 +33,8 @@ private slots:
 
 private:
     bool eventFilter(QObject *watched, QEvent *event) override;
+    bool hasValidSelection() const;
+    bool isNoneItem(int row) const;
 };
 
 class GeneratorConfigDialog : public QDialog
