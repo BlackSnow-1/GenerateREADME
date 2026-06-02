@@ -5100,10 +5100,13 @@ bool DatabaseManager::syncTransformerJudgmentConfigs(const QString &stationName,
 
     auto buildChannelFields = [&](const QSqlQuery &row) -> QString {
         // ========== component_info ==========
+        QString windingType = row.value("winding_type").toString();
+        bool isThreeWinding = (windingType == "三卷变");
+
         QJsonObject componentInfo;
         componentInfo["name"] = row.value("name").toString();
         componentInfo["transformer_type"] = row.value("transformer_type").toString();
-        componentInfo["winding_type"] = row.value("winding_type").toString();
+        componentInfo["winding_type"] = windingType;
         componentInfo["rated_capacity"] = row.value("rated_capacity").toDouble();
 
         // ========== helper: 构建某一侧的 side 对象 ==========
@@ -5159,17 +5162,18 @@ bool DatabaseManager::syncTransformerJudgmentConfigs(const QString &stationName,
             return side;
         };
 
-        // ========== 构建三侧对象 ==========
+        // ========== 按绕组类型构建侧对象 ==========
         QJsonObject hvSide = buildSideObject("hv");
-        QJsonObject mvSide = buildSideObject("mv");
         QJsonObject lvSide = buildSideObject("lv");
 
         // ========== 组装根对象 ==========
         QJsonObject root;
         root["component_info"] = componentInfo;
         root["hv_side"] = hvSide;
-        root["mv_side"] = mvSide;
         root["lv_side"] = lvSide;
+        if (isThreeWinding) {
+            root["mv_side"] = buildSideObject("mv");
+        }
 
         return QJsonDocument(root).toJson(QJsonDocument::Compact);
     };
