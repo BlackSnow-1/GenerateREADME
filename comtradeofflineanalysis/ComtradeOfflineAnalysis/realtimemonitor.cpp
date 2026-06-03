@@ -9,6 +9,8 @@
 #include <QWheelEvent>
 #include <QDebug>
 #include <QByteArray>
+#include <QSettings>
+#include <QUrl>
 #include <algorithm>
 
 ChannelKey RealTimeMonitor::itemDataToChannelKey(const QVariant &data)
@@ -34,12 +36,17 @@ RealTimeMonitor::RealTimeMonitor(QWidget *parent)
     , m_judgmentNotifier(nullptr)
     , m_isConnected(false)
     , m_paused(false)
+    , m_isConnecting(false)
+    , m_manualDisconnect(true)
+    , m_connectionConfigReady(false)
     , m_timeWindowSeconds(10)
     , m_autoScaleY(true)
     , m_legendVisible(true)
+    , m_longRecordEnabled(true)
     , m_pointsReceived(0)
     , m_plotTimer(nullptr)
     , m_rateTimer(nullptr)
+    , m_connectionRestartTimer(nullptr)
     , m_seq(0)
     , m_sampleRate(64)
     , m_baseTimeNs(0)
@@ -65,6 +72,8 @@ void RealTimeMonitor::setupUI()
     mainLayout->setSpacing(0);
 
     setupToolBar();
+    loadConnectionSettings();
+    updateConnectionControls(false);
     mainLayout->addWidget(m_toolBar);
 
     // 水平分割
@@ -139,6 +148,7 @@ void RealTimeMonitor::setupUI()
 
     setMouseTracking(true);
     setupChannelListPlaceholder();
+    m_connectionConfigReady = true;
 }
 
 void RealTimeMonitor::setupToolBar()
@@ -146,6 +156,41 @@ void RealTimeMonitor::setupToolBar()
     m_toolBar = new QToolBar(this);
     m_toolBar->setIconSize(QSize(24, 24));
     m_toolBar->setStyleSheet("QToolBar { border: none; background: #f0f0f0; spacing: 5px; }");
+
+    m_toolBar->addWidget(new QLabel("服务端IP: "));
+    m_wsIpEdit = new QLineEdit(this);
+    m_wsIpEdit->setPlaceholderText("172.17.76.155");
+    m_wsIpEdit->setMinimumWidth(120);
+    m_wsIpEdit->setMaximumWidth(150);
+    m_toolBar->addWidget(m_wsIpEdit);
+
+    m_toolBar->addWidget(new QLabel("端口: "));
+    m_wsPortSpin = new QSpinBox(this);
+    m_wsPortSpin->setRange(1, 65535);
+    m_wsPortSpin->setValue(9010);
+    m_wsPortSpin->setMaximumWidth(90);
+    m_toolBar->addWidget(m_wsPortSpin);
+
+    m_connectButton = new QPushButton("连接", this);
+    m_connectButton->setMinimumWidth(70);
+    connect(m_connectButton, &QPushButton::clicked, this, &RealTimeMonitor::onConnectButtonClicked);
+    m_toolBar->addWidget(m_connectButton);
+
+    m_disconnectButton = new QPushButton("断开", this);
+    m_disconnectButton->setMinimumWidth(70);
+    connect(m_disconnectButton, &QPushButton::clicked, this, &RealTimeMonitor::onDisconnectButtonClicked);
+    m_toolBar->addWidget(m_disconnectButton);
+    m_toolBar->addSeparator();
+
+    m_connectionRestartTimer = new QTimer(this);
+    m_connectionRestartTimer->setSingleShot(true);
+    m_connectionRestartTimer->setInterval(1000);
+    connect(m_connectionRestartTimer, &QTimer::timeout,
+            this, &RealTimeMonitor::connectToConfiguredServer);
+    connect(m_wsIpEdit, &QLineEdit::textChanged,
+            this, &RealTimeMonitor::onConnectionConfigChanged);
+    connect(m_wsPortSpin, QOverload<int>::of(&QSpinBox::valueChanged),
+            this, &RealTimeMonitor::onConnectionConfigChanged);
 
     m_pauseAction = m_toolBar->addAction("⏸ 暂停");
     m_pauseAction->setCheckable(true);
@@ -230,26 +275,156 @@ void RealTimeMonitor::clearAllSubplots()
 void RealTimeMonitor::start()
 {
     qDebug() << "RealTimeMonitor::start() called";
-    QString url = "ws://172.17.76.155:9008";
+    updateConnectionStatus(false);
+    m_manualDisconnect = false;
+    connectToConfiguredServer();
+}
+
+void RealTimeMonitor::loadConnectionSettings()
+{
+    QSettings settings("ComtradeOfflineAnalysis", "RealTimeMonitor");
+    m_wsIpEdit->setText(settings.value("websocket/ip", "172.17.76.155").toString());
+    m_wsPortSpin->setValue(settings.value("websocket/port", 9010).toInt());
+    m_longRecordEnabled = settings.value("debug/long_record_enabled", true).toBool();
+}
+
+void RealTimeMonitor::saveConnectionSettings() const
+{
+    QSettings settings("ComtradeOfflineAnalysis", "RealTimeMonitor");
+    settings.setValue("websocket/ip", m_wsIpEdit->text().trimmed());
+    settings.setValue("websocket/port", m_wsPortSpin->value());
+    settings.setValue("debug/long_record_enabled", m_longRecordEnabled);
+}
+
+QString RealTimeMonitor::buildWebSocketUrl() const
+{
+    QString host = m_wsIpEdit->text().trimmed();
+    if (host.isEmpty()) {
+        host = "172.17.76.155";
+    }
+
+    if (host.startsWith("ws://") || host.startsWith("wss://")) {
+        QUrl url(host);
+        url.setPort(m_wsPortSpin->value());
+        return url.toString();
+    }
+
+    return QString("ws://%1:%2").arg(host).arg(m_wsPortSpin->value());
+}
+
+void RealTimeMonitor::connectToConfiguredServer()
+{
+    if (m_manualDisconnect) {
+        return;
+    }
+
+    QString url = buildWebSocketUrl();
+    saveConnectionSettings();
     qDebug() << "Creating WebSocketManager with URL:" << url;
+
+    cleanupWebSocket();
+    if (m_judgmentNotifier) {
+        m_judgmentNotifier->deleteLater();
+        m_judgmentNotifier = nullptr;
+    }
+
+    m_isConnected = false;
+    m_isConnecting = true;
     m_ws = new WebSocketManager(url, this);
     qDebug() << "Connecting signals...";
     connect(m_ws, &WebSocketManager::connected, this, &RealTimeMonitor::onConnected);
     connect(m_ws, &WebSocketManager::disconnected, this, &RealTimeMonitor::onDisconnected);
     connect(m_ws, &WebSocketManager::textMessageReceived, this, &RealTimeMonitor::onDataReceived);
+    connect(m_ws, &WebSocketManager::errorOccurred, this, [this](const QString &error) {
+        qWarning() << "RealTimeMonitor: WebSocket error:" << error;
+        if (!m_isConnected) {
+            m_isConnecting = false;
+            m_connStatusLabel->setText(QString("连接状态: 重连中 %1").arg(buildWebSocketUrl()));
+            m_connStatusLabel->setStyleSheet("color: orange;");
+            updateConnectionControls(false);
+        }
+    });
     qDebug() << "Creating JudgmentNotificationManager...";
     m_judgmentNotifier = new JudgmentNotificationManager(DatabaseManager::instance(), m_ws, this);
     qDebug() << "Calling connectToServer()...";
+    m_connectButton->setEnabled(false);
+    m_connectButton->setText("连接中...");
+    m_disconnectButton->setEnabled(true);
+    m_connStatusLabel->setText(QString("连接状态: 连接中 %1").arg(url));
+    m_connStatusLabel->setStyleSheet("color: orange;");
+    updateConnectionControls(false);
     m_ws->connectToServer();
     qDebug() << "connectToServer() returned";
+}
+
+void RealTimeMonitor::disconnectFromServer()
+{
+    cleanupWebSocket();
+    onDisconnected();
+}
+
+void RealTimeMonitor::cleanupWebSocket()
+{
+    if (!m_ws) {
+        return;
+    }
+
+    m_ws->disconnect(this);
+    m_ws->disconnectFromServer();
+    m_ws->deleteLater();
+    m_ws = nullptr;
+}
+
+void RealTimeMonitor::scheduleReconnectToConfiguredServer()
+{
+    if (m_connectionRestartTimer) {
+        m_connectionRestartTimer->stop();
+        m_connectionRestartTimer->start(1000);
+    }
+    m_connStatusLabel->setText(QString("连接状态: 1秒后重连 %1").arg(buildWebSocketUrl()));
+    m_connStatusLabel->setStyleSheet("color: orange;");
+    updateConnectionControls(false);
+}
+
+void RealTimeMonitor::onConnectButtonClicked()
+{
+    m_manualDisconnect = false;
+    connectToConfiguredServer();
+}
+
+void RealTimeMonitor::onDisconnectButtonClicked()
+{
+    m_manualDisconnect = true;
+    if (m_connectionRestartTimer) {
+        m_connectionRestartTimer->stop();
+    }
+    disconnectFromServer();
+}
+
+void RealTimeMonitor::onConnectionConfigChanged()
+{
+    if (!m_connectionConfigReady) {
+        return;
+    }
+
+    saveConnectionSettings();
+    if (m_manualDisconnect) {
+        m_manualDisconnect = false;
+    }
+    m_isConnected = false;
+    m_isConnecting = true;
+    scheduleReconnectToConfiguredServer();
 }
 
 void RealTimeMonitor::onConnected()
 {
     qDebug() << "RealTimeMonitor: WebSocket connected";
     m_isConnected = true;
+    m_isConnecting = false;
+    m_manualDisconnect = false;
     m_seq = 0;
     updateConnectionStatus(true);
+    updateConnectionControls(true);
 
     // 延迟 200ms 发送握手请求，确保 WebSocket 完全就绪
     QTimer::singleShot(200, this, [this]() {
@@ -264,6 +439,7 @@ void RealTimeMonitor::onConnected()
         handshake["seq"] = ++m_seq;
         handshake["client_id"] = "ComtradeOfflineAnalysis";
         handshake["protocol_ver"] = 1;
+        handshake["long_record_enabled"] = m_longRecordEnabled;
         QString msg = QJsonDocument(handshake).toJson(QJsonDocument::Compact);
         qDebug() << "RealTimeMonitor: Sending handshake:" << msg;
         sendCommand(handshake);
@@ -274,9 +450,16 @@ void RealTimeMonitor::onDisconnected()
 {
 //    qDebug() << "RealTimeMonitor: WebSocket disconnected";
     m_isConnected = false;
+    m_isConnecting = false;
     m_seq = 0;
     m_serverId.clear();
-    updateConnectionStatus(false);
+    if (m_manualDisconnect) {
+        updateConnectionStatus(false);
+    } else {
+        m_connStatusLabel->setText(QString("连接状态: 重连中 %1").arg(buildWebSocketUrl()));
+        m_connStatusLabel->setStyleSheet("color: orange;");
+    }
+    updateConnectionControls(false);
     clearAllData();
     clearAllSubplots();
     m_rmsDataBuffer.clear();
@@ -320,6 +503,7 @@ void RealTimeMonitor::processHandshakeAck(const QJsonObject &obj)
     m_serverId = obj.value("server_id").toString();
     int protocolVer = obj.value("protocol_ver").toInt();
     qDebug() << "握手成功 - server_id:" << m_serverId << "protocol_ver:" << protocolVer;
+    sendLongRecordConfig();
 
     // 处理通道列表（V2.0: type + id 组合唯一确定通道）
     QJsonArray channels = obj.value("channels").toArray();
@@ -976,10 +1160,40 @@ QColor RealTimeMonitor::getChannelColor(const ChannelKey &key) const
     return QColor::fromHsv(hue, 255, 200);
 }
 
+void RealTimeMonitor::sendLongRecordConfig()
+{
+    if (!m_isConnected) {
+        return;
+    }
+
+    QJsonObject cmd;
+    cmd["type"] = "long_record_config";
+    cmd["timestamp_ns"] = getCurrentTimeNs();
+    cmd["seq"] = ++m_seq;
+    cmd["enabled"] = m_longRecordEnabled;
+    cmd["long_record_enabled"] = m_longRecordEnabled;
+    sendCommand(cmd);
+    qDebug() << "Sent long record config, enabled:" << m_longRecordEnabled;
+}
+
 void RealTimeMonitor::updateConnectionStatus(bool connected)
 {
     m_connStatusLabel->setText(connected ? "连接状态: 已连接" : "连接状态: 未连接");
     m_connStatusLabel->setStyleSheet(connected ? "color: green;" : "color: red;");
+}
+
+void RealTimeMonitor::updateConnectionControls(bool connected)
+{
+    if (!m_connectButton || !m_disconnectButton || !m_wsIpEdit || !m_wsPortSpin) {
+        return;
+    }
+
+    bool autoConnecting = !m_manualDisconnect;
+    m_connectButton->setText(m_isConnecting ? "连接中..." : "连接");
+    m_connectButton->setEnabled(m_manualDisconnect && !connected && !m_isConnecting);
+    m_disconnectButton->setEnabled(autoConnecting || connected || m_isConnecting);
+    m_wsIpEdit->setEnabled(true);
+    m_wsPortSpin->setEnabled(true);
 }
 
 void RealTimeMonitor::updateDataRate()
@@ -1314,6 +1528,17 @@ QList<RealTimeMonitor::ChannelInfoSimple> RealTimeMonitor::getChannelList() cons
 bool RealTimeMonitor::isWebSocketConnected() const
 {
     return m_isConnected;
+}
+
+void RealTimeMonitor::setLongRecordEnabled(bool enabled)
+{
+    if (m_longRecordEnabled == enabled) {
+        return;
+    }
+
+    m_longRecordEnabled = enabled;
+    saveConnectionSettings();
+    sendLongRecordConfig();
 }
 
 void RealTimeMonitor::sendDebugCommand(const QString &json)

@@ -14,6 +14,8 @@
 #include <QStatusBar>
 #include <QToolBar>
 #include <QComboBox>
+#include <QLineEdit>
+#include <QSpinBox>
 #include "mainwindow.h"
 #include <QAction>
 
@@ -163,6 +165,8 @@ public:
     QList<ChannelInfoSimple> getChannelList() const;
     bool isWebSocketConnected() const;
     void sendDebugCommand(const QString &json);
+    bool isLongRecordEnabled() const { return m_longRecordEnabled; }
+    void setLongRecordEnabled(bool enabled);
 
 signals:
     void recordingComplete(const QString &recordingId, const QString &filePath);
@@ -187,6 +191,9 @@ private slots:
     void onAutoScaleY();
     void onToggleLegend();
     void onDataTypeChanged(int index);
+    void onConnectButtonClicked();
+    void onDisconnectButtonClicked();
+    void onConnectionConfigChanged();
     void onOpenRecordingFileRequested(const QString &cfgPath);
     void onPlottableClick(QCPAbstractPlottable *plottable, int dataIndex, QMouseEvent *event);
 
@@ -210,6 +217,11 @@ private:
     QComboBox *m_timeWindowCombo;
     QComboBox *m_sampleRateCombo;
     QComboBox *m_dataTypeCombo;  // 数据类型下拉框：采样值 / 有效值
+    QLineEdit *m_wsIpEdit;
+    QSpinBox *m_wsPortSpin;
+    QPushButton *m_connectButton;
+    QPushButton *m_disconnectButton;
+    QTimer *m_connectionRestartTimer;
 
     // 数据类型切换
     DataDisplayMode m_dataDisplayMode = DataDisplayMode::SampleValue;
@@ -244,9 +256,13 @@ private:
     double m_maxTime;
     bool m_isConnected;
     bool m_paused;
+    bool m_isConnecting;
+    bool m_manualDisconnect;
+    bool m_connectionConfigReady;
     int m_timeWindowSeconds;
     bool m_autoScaleY;
     bool m_legendVisible;
+    bool m_longRecordEnabled;
 
     // 协议相关
     int m_seq;                    // 消息序号
@@ -265,6 +281,14 @@ private:
     void setupUI();
     void setupToolBar();
     void setupChannelListPlaceholder();
+    void loadConnectionSettings();
+    void saveConnectionSettings() const;
+    QString buildWebSocketUrl() const;
+    void connectToConfiguredServer();
+    void disconnectFromServer();
+    void cleanupWebSocket();
+    void scheduleReconnectToConfiguredServer();
+    void updateConnectionControls(bool connected);
     void requestChannelList();
     void subscribeChannels(const QSet<ChannelKey> &channelKeys);
     void clearAllData();
@@ -275,6 +299,7 @@ private:
     void processChannelList(const QJsonObject &obj);
     void processSample(const QJsonObject &obj);
     void processRms(const QJsonObject &obj);
+    void sendLongRecordConfig();
     void sendCommand(const QJsonObject &cmd);
     qint64 getCurrentTimeNs();
     QColor getChannelColor(const ChannelKey &key) const;

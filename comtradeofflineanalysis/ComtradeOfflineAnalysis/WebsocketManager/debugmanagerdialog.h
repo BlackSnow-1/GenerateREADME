@@ -10,6 +10,7 @@
 #include <QPushButton>
 #include <QLabel>
 #include <QButtonGroup>
+#include <QCheckBox>
 
 class RealTimeMonitor;
 
@@ -25,6 +26,7 @@ private slots:
     void onStopRecording();
     void onApplyTimeSync();
     void onSyncNow();
+    void onLongRecordToggled(bool checked);
     void onRecordingComplete(const QString &recordingId, const QString &filePath);
     void onWebSocketError(const QString &error);
 
@@ -55,6 +57,7 @@ private:
     QLineEdit *m_ntpPortEdit;
     QPushButton *m_applyConfigBtn;
     QPushButton *m_syncNowBtn;
+    QCheckBox *m_longRecordCheckBox;
 };
 
 #endif // DEBUGMANAGERDIALOG_H
