@@ -877,6 +877,7 @@ VoltageModuleChannelConfig DatabaseManager::loadVoltageModuleChannelConfig(int i
         config.kafkaChannelNumber = query.value("kafka_channel_number").toInt();
         config.conversionCoefficient = query.value("conversion_coefficient").toDouble();
         config.primaryConversionCoefficient = query.value("primary_conversion_coefficient").toDouble();
+        config.scaleFactor = query.value("scale_factor").toDouble();
     }
 
     return config;
