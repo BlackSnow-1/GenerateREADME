@@ -99,6 +99,7 @@ HEADERS += \
     ConfigWidgets/busconfigdialog.h \
     ConfigWidgets/busvoltagegroupwidget.h \
     ConfigWidgets/configmainwindow.h \
+    ConfigWidgets/kafkamodulecsvimporthelper.h \
     ConfigWidgets/currentanalogconfigwidget.h \
     ConfigWidgets/currentmoduleconfigwidget.h \
     ConfigWidgets/digitalchannelconfigwidget.h \

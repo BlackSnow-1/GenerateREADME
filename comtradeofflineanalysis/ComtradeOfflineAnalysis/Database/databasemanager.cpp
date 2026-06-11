@@ -6,11 +6,14 @@
 #include <stdexcept>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QJsonArray>
 #include <QFile>
 #include <QFileInfo>
 #include <QDateTime>
 #include <QProcess>
 #include <QUuid>
+#include <QSet>
+#include <functional>
 
 struct JudgmentMapping {
     QString sourceTable;
@@ -5237,6 +5240,135 @@ bool DatabaseManager::resetAutoIncrement(const QString& tableName) {
     }
 
     return true;
+}
+
+bool DatabaseManager::beginTransaction()
+{
+    return m_database.transaction();
+}
+
+bool DatabaseManager::commitTransaction()
+{
+    return m_database.commit();
+}
+
+void DatabaseManager::rollbackTransaction()
+{
+    m_database.rollback();
+}
+
+bool DatabaseManager::hasReferencesTo(const QString& referencedTable, int referencedId) const
+{
+    auto hasEnabledConfig = [&](const QString& tableName, const QStringList& enabledColumns) -> bool {
+        QSqlQuery query(m_database);
+        query.prepare(QString("SELECT * FROM %1 WHERE channel_id = ?").arg(tableName));
+        query.addBindValue(referencedId);
+        if (!query.exec() || !query.next()) {
+            return false;
+        }
+
+        for (const QString& column : enabledColumns) {
+            if (query.value(column).toInt() != 0) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    if (referencedTable == "VoltageModuleChannelConfigTable" &&
+        hasEnabledConfig("VoltageAnalogChannelConfigTable",
+                         {"high_limit_enabled", "low_limit_enabled", "sudden_change_enabled",
+                          "harmonic_2nd_enabled", "harmonic_3rd_enabled",
+                          "harmonic_5th_enabled", "harmonic_7th_enabled"})) {
+        return true;
+    }
+
+    if (referencedTable == "CurrentModuleChannelConfigTable" &&
+        hasEnabledConfig("CurrentAnalogChannelConfigTable",
+                         {"high_limit_enabled", "low_limit_enabled", "sudden_change_enabled",
+                          "current_difference_enabled"})) {
+        return true;
+    }
+
+    if (referencedTable == "DigitalModuleChannelConfigTable" &&
+        hasEnabledConfig("DigitalChannelConfigTable", {"enabled"})) {
+        return true;
+    }
+
+    QSqlQuery judgmentQuery(m_database);
+    if (judgmentQuery.exec("SELECT channel_fields FROM JudgmentTypeDefinitionTable")) {
+        std::function<bool(const QJsonValue&)> containsChannelId = [&](const QJsonValue& value) -> bool {
+            if (value.isDouble()) {
+                return value.toInt() == referencedId;
+            }
+            if (value.isObject()) {
+                const QJsonObject obj = value.toObject();
+                for (auto it = obj.begin(); it != obj.end(); ++it) {
+                    if (containsChannelId(it.value())) {
+                        return true;
+                    }
+                }
+            }
+            if (value.isArray()) {
+                const QJsonArray array = value.toArray();
+                for (const QJsonValue& item : array) {
+                    if (containsChannelId(item)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        };
+
+        while (judgmentQuery.next()) {
+            const QString fields = judgmentQuery.value(0).toString();
+            QJsonParseError parseError;
+            QJsonDocument doc = QJsonDocument::fromJson(fields.toUtf8(), &parseError);
+            if (parseError.error == QJsonParseError::NoError && containsChannelId(doc.object())) {
+                return true;
+            }
+        }
+    }
+
+    const QSet<QString> ignoredTables = {
+        "VoltageAnalogChannelConfigTable",
+        "CurrentAnalogChannelConfigTable",
+        "DigitalChannelConfigTable"
+    };
+
+    QSqlQuery tableQuery(m_database);
+    if (!tableQuery.exec("SELECT name FROM sqlite_master WHERE type='table'")) {
+        qDebug() << "Failed to list tables for reference check:" << tableQuery.lastError().text();
+        return false;
+    }
+
+    while (tableQuery.next()) {
+        const QString tableName = tableQuery.value(0).toString();
+        if (tableName == referencedTable || tableName == "sqlite_sequence" || ignoredTables.contains(tableName)) {
+            continue;
+        }
+
+        QSqlQuery fkQuery(m_database);
+        if (!fkQuery.exec(QString("PRAGMA foreign_key_list(%1)").arg(tableName))) {
+            continue;
+        }
+
+        while (fkQuery.next()) {
+            if (fkQuery.value("table").toString() != referencedTable) {
+                continue;
+            }
+
+            const QString fromColumn = fkQuery.value("from").toString();
+            QSqlQuery refQuery(m_database);
+            refQuery.prepare(QString("SELECT 1 FROM %1 WHERE %2 = ? LIMIT 1").arg(tableName, fromColumn));
+            refQuery.addBindValue(referencedId);
+            if (refQuery.exec() && refQuery.next()) {
+                return true;
+            }
+        }
+    }
+
+    return false;
 }
 
 // 获取电流模块通道的所有引用

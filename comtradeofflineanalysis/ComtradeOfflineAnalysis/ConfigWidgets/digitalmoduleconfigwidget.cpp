@@ -1,5 +1,6 @@
 #include "../Database/databasemanager.h"
 #include "GlobalSignals.h"
+#include "kafkamodulecsvimporthelper.h"
 #include "digitalmoduleconfigwidget.h"
 #include <QFormLayout>
 #include <QLineEdit>
@@ -13,6 +14,7 @@
 #include <QGridLayout>
 #include <QRegularExpression>
 #include <QSet>
+#include <QHash>
 
 DigitalModuleConfigWidget::DigitalModuleConfigWidget(QWidget *parent)
     : QWidget(parent)
@@ -409,12 +411,13 @@ bool DigitalModuleConfigWidget::exportToCSV(const QString& filePath)
     QByteArray utf8Data;
 
     // 表头
-    utf8Data.append("设备内通道号,通道名称,相别,Kafka Topic名称,Kafka Topic通道号\n");
+    utf8Data.append("全局ID,设备内通道号,通道名称,相别,Kafka Topic名称,Kafka Topic通道号\n");
 
     // 数据行
     QList<DigitalModuleChannelConfig> configs = DatabaseManager::instance()->getAllDigitalModuleChannelConfigs();
     for (const auto& config : configs) {
-        QString line = QString("%1,%2,%3,%4,%5\n")
+        QString line = QString("%1,%2,%3,%4,%5,%6\n")
+               .arg(config.id)
                .arg(config.deviceChannelNumber)
                .arg(escapeCSV(config.channelName))
                .arg(config.phase)
@@ -459,16 +462,83 @@ void DigitalModuleConfigWidget::onImportClicked()
 
     QString errorMsg;
     if (!importFromCSV(filePath, errorMsg)) {
-        QMessageBox::warning(this, "导入失败", errorMsg);
+        if (!errorMsg.isEmpty()) {
+            QMessageBox::warning(this, QString::fromUtf8("导入失败"), errorMsg);
+        }
         return;
     }
 
     loadConfigs();
-    QMessageBox::information(this, "提示", "导入成功！");
+    QMessageBox::information(this, QString::fromUtf8("提示"), errorMsg);
 }
 
 bool DigitalModuleConfigWidget::importFromCSV(const QString& filePath, QString& errorMsg)
 {
+    auto parseRow = [](const QStringList& fields, bool hasId, int lineNumber,
+                       DigitalModuleChannelConfig& config, QString& error) -> bool {
+        int index = 0;
+        if (hasId) {
+            bool idOk = true;
+            QString idText = fields[index++].trimmed();
+            if (!idText.isEmpty()) {
+                config.id = idText.toInt(&idOk);
+            }
+            if (!idOk || config.id < 0) {
+                error = QString::fromUtf8("第%1行：全局ID格式不正确。").arg(lineNumber);
+                return false;
+            }
+        }
+
+        bool ok = true;
+        config.deviceChannelNumber = fields[index++].trimmed().toInt(&ok);
+        if (!ok || config.deviceChannelNumber < 0) {
+            error = QString::fromUtf8("第%1行：设备内通道号格式不正确，应为非负整数。").arg(lineNumber);
+            return false;
+        }
+
+        config.channelName = fields[index++].trimmed();
+        config.phase = fields[index++].trimmed();
+        config.kafkaTopicName = fields[index++].trimmed();
+        config.kafkaChannelNumber = fields[index++].trimmed().toInt(&ok);
+        if (!ok || config.kafkaChannelNumber < 0) {
+            error = QString::fromUtf8("第%1行：Kafka Topic通道号格式不正确，应为非负整数。").arg(lineNumber);
+            return false;
+        }
+
+        if (config.channelName.isEmpty() || config.kafkaTopicName.isEmpty()) {
+            error = QString::fromUtf8("第%1行：通道名称和Kafka Topic名称不能为空。").arg(lineNumber);
+            return false;
+        }
+
+        config.channelType = QString::fromUtf8("开关量");
+        return true;
+    };
+
+    auto syncAfterImport = [](QString& warning) -> bool {
+        if (!DatabaseManager::instance()->syncDigitalChannelsFromModuleConfig()) {
+            warning = QString::fromUtf8("开关量基础通道同步失败，请手动刷新开关量通道配置。");
+            return false;
+        }
+        if (!DatabaseManager::instance()->syncJudgmentConfigs("DigitalChannelConfigTable")) {
+            warning = QString::fromUtf8("开关量判据定义同步失败，请在开关量通道配置中重新保存判据。");
+            return false;
+        }
+        return true;
+    };
+
+    return KafkaModuleCsvImport::safeImport<DigitalModuleChannelConfig>(
+        this,
+        filePath,
+        errorMsg,
+        QString::fromUtf8("Kafka 开关量模块通道配置"),
+        "DigitalModuleChannelConfigTable",
+        5,
+        DatabaseManager::instance()->getAllDigitalModuleChannelConfigs(),
+        parseRow,
+        [](const DigitalModuleChannelConfig& config) { return DatabaseManager::instance()->saveDigitalModuleChannelConfig(config); },
+        [](int id) { return DatabaseManager::instance()->deleteDigitalModuleChannelConfig(id); },
+        syncAfterImport);
+
     QFile file(filePath);
     if (!file.open(QIODevice::ReadOnly)) {
         errorMsg = "无法打开文件！";

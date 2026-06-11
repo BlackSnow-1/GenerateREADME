@@ -302,6 +302,10 @@ public:
 
     // 重置表的auto_increment值
     bool resetAutoIncrement(const QString& tableName);
+    bool beginTransaction();
+    bool commitTransaction();
+    void rollbackTransaction();
+    bool hasReferencesTo(const QString& referencedTable, int referencedId) const;
 
     // 通知判据配置已更新（供外部/内部调用以触发 WebSocket 广播）
     void notifyJudgmentConfigUpdated(const QString& sourceTable);

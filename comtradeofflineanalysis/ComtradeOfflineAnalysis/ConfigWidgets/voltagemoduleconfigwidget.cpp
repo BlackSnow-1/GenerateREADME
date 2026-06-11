@@ -1,5 +1,6 @@
 #include "../Database/databasemanager.h"
 #include "GlobalSignals.h"
+#include "kafkamodulecsvimporthelper.h"
 #include "voltagemoduleconfigwidget.h"
 #include <QFormLayout>
 #include <QLineEdit>
@@ -13,6 +14,7 @@
 #include <QGroupBox>
 #include <QRegularExpression>
 #include <QSet>
+#include <QHash>
 
 VoltageModuleConfigWidget::VoltageModuleConfigWidget(QWidget *parent)
     : QWidget(parent)
@@ -466,12 +468,13 @@ bool VoltageModuleConfigWidget::exportToCSV(const QString& filePath)
     QByteArray utf8Data;
 
     // 表头
-    utf8Data.append("设备内通道号,通道名称,相别,Kafka Topic名称,Kafka Topic通道号,二次值转换系数,一次值转换系数,标度因子\n");
+    utf8Data.append("全局ID,设备内通道号,通道名称,相别,Kafka Topic名称,Kafka Topic通道号,二次值转换系数,一次值转换系数,标度因子\n");
 
     // 数据行
     QList<VoltageModuleChannelConfig> configs = DatabaseManager::instance()->getAllVoltageModuleChannelConfigs();
     for (const auto& config : configs) {
-        QString line = QString("%1,%2,%3,%4,%5,%6,%7,%8\n")
+        QString line = QString("%1,%2,%3,%4,%5,%6,%7,%8,%9\n")
+               .arg(config.id)
                .arg(config.deviceChannelNumber)
                .arg(escapeCSV(config.channelName))
                .arg(config.phase)
@@ -519,16 +522,105 @@ void VoltageModuleConfigWidget::onImportClicked()
 
     QString errorMsg;
     if (!importFromCSV(filePath, errorMsg)) {
-        QMessageBox::warning(this, "导入失败", errorMsg);
+        if (!errorMsg.isEmpty()) {
+            QMessageBox::warning(this, QString::fromUtf8("导入失败"), errorMsg);
+        }
         return;
     }
 
     loadConfigs();
-    QMessageBox::information(this, "提示", "导入成功！");
+    QMessageBox::information(this, QString::fromUtf8("提示"), errorMsg);
 }
 
 bool VoltageModuleConfigWidget::importFromCSV(const QString& filePath, QString& errorMsg)
 {
+    auto parseRow = [](const QStringList& fields, bool hasId, int lineNumber,
+                       VoltageModuleChannelConfig& config, QString& error) -> bool {
+        int index = 0;
+        if (hasId) {
+            bool idOk = true;
+            QString idText = fields[index++].trimmed();
+            if (!idText.isEmpty()) {
+                config.id = idText.toInt(&idOk);
+            }
+            if (!idOk || config.id < 0) {
+                error = QString::fromUtf8("第%1行：全局ID格式不正确。").arg(lineNumber);
+                return false;
+            }
+        }
+
+        bool ok = true;
+        config.deviceChannelNumber = fields[index++].trimmed().toInt(&ok);
+        if (!ok || config.deviceChannelNumber < 0) {
+            error = QString::fromUtf8("第%1行：设备内通道号格式不正确，应为非负整数。").arg(lineNumber);
+            return false;
+        }
+
+        config.channelName = fields[index++].trimmed();
+        config.phase = fields[index++].trimmed();
+        config.kafkaTopicName = fields[index++].trimmed();
+        config.kafkaChannelNumber = fields[index++].trimmed().toInt(&ok);
+        if (!ok || config.kafkaChannelNumber < 0) {
+            error = QString::fromUtf8("第%1行：Kafka Topic通道号格式不正确，应为非负整数。").arg(lineNumber);
+            return false;
+        }
+
+        config.conversionCoefficient = fields[index++].trimmed().toDouble(&ok);
+        if (!ok || config.conversionCoefficient <= 0) {
+            error = QString::fromUtf8("第%1行：二次值转换系数格式不正确，应为正数。").arg(lineNumber);
+            return false;
+        }
+
+        config.primaryConversionCoefficient = fields[index++].trimmed().toDouble(&ok);
+        if (!ok || config.primaryConversionCoefficient <= 0) {
+            error = QString::fromUtf8("第%1行：一次值转换系数格式不正确，应为正数。").arg(lineNumber);
+            return false;
+        }
+
+        config.scaleFactor = fields[index++].trimmed().toDouble(&ok);
+        if (!ok || config.scaleFactor <= 0) {
+            error = QString::fromUtf8("第%1行：标度因子格式不正确，应为正数。").arg(lineNumber);
+            return false;
+        }
+
+        if (config.channelName.isEmpty() || config.kafkaTopicName.isEmpty()) {
+            error = QString::fromUtf8("第%1行：通道名称和Kafka Topic名称不能为空。").arg(lineNumber);
+            return false;
+        }
+        if (!QStringList({"A", "B", "C", "N", "Uab", "Ubc", "Uca"}).contains(config.phase)) {
+            error = QString::fromUtf8("第%1行：相别不正确，应为 A/B/C/N/Uab/Ubc/Uca 之一。").arg(lineNumber);
+            return false;
+        }
+
+        config.channelType = QString::fromUtf8("电压");
+        return true;
+    };
+
+    auto syncAfterImport = [](QString& warning) -> bool {
+        if (!DatabaseManager::instance()->syncVoltageAnalogChannelsFromModuleConfig()) {
+            warning = QString::fromUtf8("电压模拟量基础通道同步失败，请手动刷新电压模拟量配置。");
+            return false;
+        }
+        if (!DatabaseManager::instance()->syncJudgmentConfigs("VoltageAnalogChannelConfigTable")) {
+            warning = QString::fromUtf8("电压判据定义同步失败，请在电压模拟量配置中重新保存判据。");
+            return false;
+        }
+        return true;
+    };
+
+    return KafkaModuleCsvImport::safeImport<VoltageModuleChannelConfig>(
+        this,
+        filePath,
+        errorMsg,
+        QString::fromUtf8("Kafka 电压模块通道配置"),
+        "VoltageModuleChannelConfigTable",
+        8,
+        DatabaseManager::instance()->getAllVoltageModuleChannelConfigs(),
+        parseRow,
+        [](const VoltageModuleChannelConfig& config) { return DatabaseManager::instance()->saveVoltageModuleChannelConfig(config); },
+        [](int id) { return DatabaseManager::instance()->deleteVoltageModuleChannelConfig(id); },
+        syncAfterImport);
+
     QFile file(filePath);
     if (!file.open(QIODevice::ReadOnly)) {
         errorMsg = "无法打开文件！";
