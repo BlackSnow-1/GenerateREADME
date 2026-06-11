@@ -144,6 +144,7 @@ cmd /c 'D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflin
 3. **使用 `-batch` 参数** - plink/pscp 必须加 `-batch` 参数避免交互提示
 4. **检查编译错误** - 编译后检查输出是否有 `error:` 字样
 5. **备份重要修改** - 重大修改前建议在麒麟上备份原文件
+6. **程序修改必须部署验证** - 每次修改 `.cpp`、`.h`、`.ui`、`.pro` 或资源文件后，必须上传到麒麟 `/home/clea/projects/ComtradeOfflineAnalysis/` 并执行 qmake + make，直到编译成功且可执行文件更新；纯文档修改除外
 
 ### 编码注意事项
 - 源文件编码：`UTF-8`
@@ -181,6 +182,7 @@ cmd /c 'D:\new-comtrade\故障录波资料\comtradeanalysis-kylin\comtradeofflin
 | 2026-05-12 | 1. 为电流/电压模块通道配置表新增一次值转换系数字段(primary_conversion_coefficient)<br>2. 电压/电流模块通道配置界面增加一次值转换系数输入控件<br>3. 电压/电流模块通道配置界面的转换系数顺序调整为：一次值转换系数在前，二次值转换系数在后<br>4. 电压/电流/开关量模块通道配置界面增加右键菜单，支持添加/编辑/删除/导入/导出 | Agent |
 | 2026-05-12 | 1. 一次元件配置界面右键菜单增加删除选项<br>2. 电压/电流/开关量模块通道配置界面右键菜单增加图标（添加/编辑/删除/导入/导出） | Agent |
 | 2026-05-19 | 实时监视模块新增 RMS 有效值曲线显示功能：工具栏新增"数据类型"下拉框（采样值/有效值），有效值模式下显示 RMS 曲线；新增 rms 消息解析；更新"实时监视通道标识重构方案.md"（新增第9节 RMS 扩展协议说明，面向服务端开发人员和测试人员） | Agent |
+| 2026-06-02 | 明确程序修改后的强制部署验证规则：上传到麒麟 `/home/clea/projects/ComtradeOfflineAnalysis/`，执行 qmake + make -j2，检查无 `error:` 并确认可执行文件更新 | Codex |
 
 ---
 
