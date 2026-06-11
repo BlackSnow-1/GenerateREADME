@@ -130,7 +130,7 @@ void CurrentModuleConfigWidget::loadConfigs()
         rowItems << new QStandardItem(QString::number(config.kafkaChannelNumber));
         rowItems << new QStandardItem(QString::number(config.primaryConversionCoefficient, 'f', 7));
         rowItems << new QStandardItem(QString::number(config.conversionCoefficient, 'f', 7));
-        rowItems << new QStandardItem(QString::number(config.scaleFactor, 'f', 7));
+        rowItems << new QStandardItem(QString::number(config.scaleFactor, 'f', 8));
 
         m_model->appendRow(rowItems);
     }
@@ -343,9 +343,9 @@ void CurrentModuleConfigWidget::showEditDialog(const CurrentModuleChannelConfig&
     formLayout->addRow("二次值转换系数:", coefficientSpin);
 
     QDoubleSpinBox *scaleFactorSpin = new QDoubleSpinBox(&dialog);
-    scaleFactorSpin->setRange(0.0000001, 999999.0);
-    scaleFactorSpin->setDecimals(7);
-    scaleFactorSpin->setSingleStep(0.0000001);
+    scaleFactorSpin->setRange(0.00000001, 999999.0);
+    scaleFactorSpin->setDecimals(8);
+    scaleFactorSpin->setSingleStep(0.00000001);
     scaleFactorSpin->setValue(config.scaleFactor > 0 ? config.scaleFactor : 1.0);
     scaleFactorSpin->setAttribute(Qt::WA_InputMethodEnabled, false);
     formLayout->addRow("标度因子:", scaleFactorSpin);
@@ -480,7 +480,7 @@ bool CurrentModuleConfigWidget::exportToCSV(const QString& filePath)
                .arg(config.kafkaChannelNumber)
                .arg(config.conversionCoefficient, 0, 'f', 7)
                .arg(config.primaryConversionCoefficient, 0, 'f', 7)
-               .arg(config.scaleFactor, 0, 'f', 7);
+               .arg(config.scaleFactor, 0, 'f', 8);
         utf8Data.append(line.toUtf8());
     }
 
