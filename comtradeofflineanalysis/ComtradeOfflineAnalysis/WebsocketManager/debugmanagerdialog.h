@@ -18,8 +18,16 @@ class DebugManagerDialog : public QDialog
 {
     Q_OBJECT
 public:
+    enum Page {
+        ManualRecordingPage = 0,
+        TimeCalibrationPage = 1,
+        RecordingServicePage = 2
+    };
+
     explicit DebugManagerDialog(RealTimeMonitor *monitor, QWidget *parent = nullptr);
     ~DebugManagerDialog();
+    void setCurrentPage(Page page);
+    void setSinglePage(Page page);
 
 private slots:
     void onStartRecording();
@@ -39,7 +47,7 @@ private:
     RealTimeMonitor *m_monitor;
     QTabWidget *m_tabWidget;
 
-    // 录波控制页
+    // 手动录波页
     QListWidget *m_channelList;
     QSpinBox *m_durationSpin;
     QSpinBox *m_preTriggerSpin;
@@ -48,7 +56,7 @@ private:
     QLabel *m_statusLabel;
     bool m_recordingActive;
 
-    // 时间同步页
+    // 校时管理页
     QButtonGroup *m_timeSourceGroup;
     QRadioButton *m_gpsRadio;
     QRadioButton *m_ntpRadio;

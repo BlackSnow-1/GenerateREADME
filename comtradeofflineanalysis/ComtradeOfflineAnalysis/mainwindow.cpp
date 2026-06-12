@@ -18,6 +18,7 @@
 #include <QMessageBox>
 #include <QMenu>
 #include <QMenuBar>
+#include <QShortcut>
 #include <QInputDialog>
 #include "Dialog/myprogessbardlg.h"
 #include "Database/databasemanager.h"
@@ -116,7 +117,7 @@ MainWindow::MainWindow(QWidget *parent) :
     // 找到 Help 菜单位置，在其前面插入 Config 菜单
     for (int i = 0; i < menuBar->actions().size(); ++i) {
         if (menuBar->actions()[i]->text().contains(QString::fromUtf8("帮助")) ||
-            menuBar->actions()[i]->menu() != nullptr && menuBar->actions()[i]->menu()->title().contains(QString::fromUtf8("帮助"))) {
+            (menuBar->actions()[i]->menu() != nullptr && menuBar->actions()[i]->menu()->title().contains(QString::fromUtf8("帮助")))) {
             helpMenuAction = menuBar->actions()[i];
             break;
         }
@@ -125,19 +126,26 @@ MainWindow::MainWindow(QWidget *parent) :
     QMenu *configMenu = new QMenu(QString::fromUtf8("配置管理(&C)"), menuBar);
     menuBar->insertMenu(helpMenuAction, configMenu);
 
-    QAction *createBackupAction = new QAction(QIcon(), QString::fromUtf8("创建备份版本..."), this);
+    auto registerWindowAction = [this](QAction *action) {
+        action->setShortcutContext(Qt::WindowShortcut);
+        this->addAction(action);
+    };
+
+    QAction *createBackupAction = new QAction(QIcon(QPixmap(":res/Icon/Insert.ico")), QString::fromUtf8("创建备份版本..."), this);
     createBackupAction->setShortcut(QKeySequence(Qt::CTRL + Qt::SHIFT + Qt::Key_B));
+    registerWindowAction(createBackupAction);
     connect(createBackupAction, &QAction::triggered, this, &MainWindow::onCreateBackup);
     configMenu->addAction(createBackupAction);
 
-    QAction *versionMgrAction = new QAction(QIcon(), QString::fromUtf8("版本历史..."), this);
+    QAction *versionMgrAction = new QAction(QIcon(QPixmap(":res/Icon/Note.ico")), QString::fromUtf8("版本历史..."), this);
     versionMgrAction->setShortcut(QKeySequence(Qt::CTRL + Qt::SHIFT + Qt::Key_H));
+    registerWindowAction(versionMgrAction);
     connect(versionMgrAction, &QAction::triggered, this, &MainWindow::onOpenVersionManager);
     configMenu->addAction(versionMgrAction);
 
     configMenu->addSeparator();
 
-    QAction *backupSettingsAction = new QAction(QIcon(), QString::fromUtf8("备份设置..."), this);
+    QAction *backupSettingsAction = new QAction(QIcon(QPixmap(":res/Icon/Setting.ico")), QString::fromUtf8("备份设置..."), this);
     connect(backupSettingsAction, &QAction::triggered, this, &MainWindow::onBackupSettings);
     configMenu->addAction(backupSettingsAction);
 
@@ -145,13 +153,71 @@ MainWindow::MainWindow(QWidget *parent) :
     QMenu *recordMenu = new QMenu(QString::fromUtf8("录波管理(&R)"), menuBar);
     menuBar->insertMenu(helpMenuAction, recordMenu);
 
-    QAction *recordMgrAction = new QAction(QIcon(QPixmap(":res/Icon/ASet.ico")), QString::fromUtf8("录波管理..."), this);
-    recordMgrAction->setShortcut(QKeySequence(Qt::CTRL + Qt::SHIFT + Qt::Key_R));
+    QAction *recordMgrAction = new QAction(QIcon(QPixmap(":res/Icon/File.ico")), QString::fromUtf8("录波文件管理..."), this);
     connect(recordMgrAction, &QAction::triggered, this, [this]() {
         RecordManagerDialog dlg(this);
         dlg.exec();
     });
     recordMenu->addAction(recordMgrAction);
+
+    QAction *manualRecordAction = new QAction(QIcon(QPixmap(":res/Icon/ASet.ico")), QString::fromUtf8("手动录波..."), this);
+    manualRecordAction->setShortcut(QKeySequence(Qt::CTRL + Qt::SHIFT + Qt::Key_R));
+    registerWindowAction(manualRecordAction);
+    connect(manualRecordAction, &QAction::triggered, this, [this]() {
+        if (!m_realTimeMonitor)
+            return;
+
+        DebugManagerDialog dlg(m_realTimeMonitor, this);
+        dlg.setSinglePage(DebugManagerDialog::ManualRecordingPage);
+        dlg.exec();
+    });
+    recordMenu->addAction(manualRecordAction);
+
+    QAction *recordServiceAction = new QAction(QIcon(QPixmap(":res/Icon/Setting.ico")), QString::fromUtf8("录波服务参数..."), this);
+    connect(recordServiceAction, &QAction::triggered, this, [this]() {
+        if (!m_realTimeMonitor)
+            return;
+
+        DebugManagerDialog dlg(m_realTimeMonitor, this);
+        dlg.setSinglePage(DebugManagerDialog::RecordingServicePage);
+        dlg.exec();
+    });
+    recordMenu->addAction(recordServiceAction);
+
+    recordMenu->addSeparator();
+
+    QAction *timeCalibrationAction = new QAction(QIcon(QPixmap(":res/Icon/T0.ico")), QString::fromUtf8("校时管理..."), this);
+    connect(timeCalibrationAction, &QAction::triggered, this, [this]() {
+        if (!m_realTimeMonitor)
+            return;
+
+        DebugManagerDialog dlg(m_realTimeMonitor, this);
+        dlg.setSinglePage(DebugManagerDialog::TimeCalibrationPage);
+        dlg.exec();
+    });
+    recordMenu->addAction(timeCalibrationAction);
+
+    auto addMenuShortcut = [this](QMenu *menu, const QKeySequence &shortcut) {
+        QShortcut *menuShortcut = new QShortcut(shortcut, this);
+        menuShortcut->setContext(Qt::WindowShortcut);
+
+        auto showMenu = [this, menu]() {
+            if (!menu)
+                return;
+
+            QRect actionRect = this->menuBar()->actionGeometry(menu->menuAction());
+            QPoint popupPos = this->menuBar()->mapToGlobal(QPoint(actionRect.left(), actionRect.bottom()));
+            menu->popup(popupPos);
+        };
+
+        connect(menuShortcut, &QShortcut::activated, this, showMenu);
+        connect(menuShortcut, &QShortcut::activatedAmbiguously, this, showMenu);
+    };
+
+    addMenuShortcut(ui->menuFile_F, QKeySequence(Qt::ALT + Qt::Key_F));
+    addMenuShortcut(configMenu, QKeySequence(Qt::ALT + Qt::Key_C));
+    addMenuShortcut(recordMenu, QKeySequence(Qt::ALT + Qt::Key_R));
+    addMenuShortcut(ui->menuHelp_H, QKeySequence(Qt::ALT + Qt::Key_H));
 }
 
 void MainWindow::setupUI()
@@ -167,11 +233,12 @@ void MainWindow::setupUI()
     m_tabWidget = new QTabWidget(centralWidget);
     m_tabWidget->setTabPosition(QTabWidget::North);
     m_tabWidget->setTabShape(QTabWidget::Rounded);
+    m_tabWidget->setIconSize(QSize(18, 18));
 
     // 创建实时监视页面
     m_realTimeMonitor = new RealTimeMonitor(this);
     m_realTimeMonitor->start();
-    m_tabWidget->addTab(m_realTimeMonitor, QIcon(":/res/Icon/Wave.ico"), "实时监视");
+    m_tabWidget->addTab(m_realTimeMonitor, QIcon(":/res/Icon/Play.ico"), "实时监视");
 
     // 参数配置页面
     m_configWindow = new ConfigMainWindow(centralWidget);
@@ -193,7 +260,7 @@ void MainWindow::setupUI()
     m_waveMdiArea->setBackground(Qt::NoBrush);
     m_waveMdiArea->setStyleSheet("QMdiArea{border-image: url(./image/bkgnd.png);}");
     waveLayout->addWidget(m_waveMdiArea);
-    m_tabWidget->addTab(waveTab, QIcon(":/res/Icon/Wave.ico"), "波形显示");
+    m_tabWidget->addTab(waveTab, QIcon(":/res/Icon/CutWave.ico"), "波形显示");
 
     // 默认显示实时监视页面（Tab 0）
     m_tabWidget->setCurrentIndex(0);
@@ -237,7 +304,8 @@ void MainWindow::closeEvent(QCloseEvent *e)
 void MainWindow::SetMenu()
 {
     ui->menuFile_F->clear();
-    QAction *pAction = new QAction(QIcon(QPixmap(":res/Icon/Open.ico")), tr("Open File"));
+    QAction *pAction = new QAction(QIcon(QPixmap(":res/Icon/Open.ico")), tr("Open File"), this);
+    pAction->setShortcut(QKeySequence::Open);
     ui->menuFile_F->addAction(pAction);
     connect(pAction, SIGNAL(triggered()), this, SLOT(slotOpenFile()));
 
@@ -267,7 +335,7 @@ void MainWindow::SetMenu()
         }
 
         QString menuText = QString("%1 - %2").arg(fileName).arg(displayPath);
-        QAction *pA = new QAction(QIcon(QPixmap(":res/Icon/File.ico")), menuText);
+        QAction *pA = new QAction(QIcon(QPixmap(":res/Icon/File.ico")), menuText, this);
         pA->setData(filePath);
         connect(pA, SIGNAL(triggered()), this, SLOT(slotOpenLast()));
         ui->menuFile_F->addAction(pA);
@@ -276,9 +344,11 @@ void MainWindow::SetMenu()
     if(m_LastOpenList.size() != 0)
         ui->menuFile_F->addSeparator();
 
-    QAction *pSet = new QAction(QIcon(QPixmap(":res/Icon/Setting.ico")), tr("Options"));
+    QAction *pSet = new QAction(QIcon(QPixmap(":res/Icon/Setting.ico")), tr("Options"), this);
+    pSet->setShortcut(QKeySequence(Qt::CTRL + Qt::Key_Comma));
     connect(pSet, SIGNAL(triggered()), this, SLOT(slotOptions()));
-    QAction *pESC = new QAction(QIcon(QPixmap(":res/Icon/Exit.ico")), tr("Exit"));
+    QAction *pESC = new QAction(QIcon(QPixmap(":res/Icon/Exit.ico")), tr("Exit"), this);
+    pESC->setShortcut(QKeySequence(Qt::CTRL + Qt::Key_Q));
     connect(pESC, SIGNAL(triggered()), this, SLOT(slotESC()));
     ui->menuFile_F->addAction(pSet);
     ui->menuFile_F->addAction(pESC);

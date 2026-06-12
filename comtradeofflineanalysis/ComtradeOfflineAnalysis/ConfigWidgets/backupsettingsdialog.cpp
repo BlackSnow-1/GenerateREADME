@@ -1,9 +1,11 @@
 #include "backupsettingsdialog.h"
+#include <QIcon>
 
 BackupSettingsDialog::BackupSettingsDialog(QWidget* parent)
     : QDialog(parent)
 {
     setWindowTitle(QString::fromUtf8("备份设置"));
+    setWindowIcon(QIcon(":/res/Icon/Setting.ico"));
     setMinimumWidth(400);
     setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
 

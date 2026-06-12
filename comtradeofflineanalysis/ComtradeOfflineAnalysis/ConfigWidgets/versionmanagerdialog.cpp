@@ -3,6 +3,7 @@
 #include <QDateTime>
 #include <QFileInfo>
 #include <QHeaderView>
+#include <QIcon>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include "ConfigWidgets/configstylehelper.h"
@@ -13,6 +14,7 @@ VersionManagerDialog::VersionManagerDialog(QWidget* parent)
     , m_ws(nullptr)
 {
     setWindowTitle(QString::fromUtf8("版本历史管理"));
+    setWindowIcon(QIcon(":/res/Icon/Note.ico"));
     setMinimumSize(1000, 520);
     setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
 

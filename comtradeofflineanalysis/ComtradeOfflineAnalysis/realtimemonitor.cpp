@@ -471,13 +471,6 @@ void RealTimeMonitor::setupToolBar()
     m_statisticsAction = m_toolBar->addAction("数据验证");
     connect(m_statisticsAction, &QAction::triggered, this, &RealTimeMonitor::onShowStatistics);
 
-    m_toolBar->addSeparator();
-    QAction *debugAction = m_toolBar->addAction("🔧 调试管理");
-    connect(debugAction, &QAction::triggered, this, [this](){
-        DebugManagerDialog dlg(this, this);
-        dlg.exec();
-    });
-
 //    m_legendAction = m_toolBar->addAction("📊 隐藏图例");
 //    m_legendAction->setCheckable(true);
 //    m_legendAction->setChecked(true);

@@ -4,12 +4,14 @@
 #include <QFont>
 #include <QApplication>
 #include <QDateTime>
+#include <QIcon>
 
 CreateBackupDialog::CreateBackupDialog(QWidget* parent)
     : QDialog(parent)
     , m_createdVersionId(-1)
 {
     setWindowTitle(QString::fromUtf8("创建备份版本"));
+    setWindowIcon(QIcon(":/res/Icon/Insert.ico"));
     setMinimumWidth(500);
     setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
 

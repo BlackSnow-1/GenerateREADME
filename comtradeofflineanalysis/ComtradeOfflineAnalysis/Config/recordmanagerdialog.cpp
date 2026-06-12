@@ -12,6 +12,41 @@
 #include <QDateTime>
 #include <QDebug>
 #include <QCoreApplication>
+#include <QSizePolicy>
+
+namespace {
+
+void configureTransientTableColumns(QTableWidget *table)
+{
+    QHeaderView *header = table->horizontalHeader();
+    header->setStretchLastSection(false);
+    header->setMinimumSectionSize(48);
+    header->setSectionResizeMode(QHeaderView::Interactive);
+
+    table->setColumnWidth(0, 55);
+    table->setColumnWidth(1, 175);
+    table->setColumnWidth(2, 90);
+    table->setColumnWidth(4, 105);
+    table->setColumnWidth(5, 110);
+    header->setSectionResizeMode(3, QHeaderView::Stretch);
+}
+
+void configureSteadyTableColumns(QTableWidget *table)
+{
+    QHeaderView *header = table->horizontalHeader();
+    header->setStretchLastSection(false);
+    header->setMinimumSectionSize(48);
+    header->setSectionResizeMode(QHeaderView::Interactive);
+
+    table->setColumnWidth(0, 55);
+    table->setColumnWidth(2, 105);
+    table->setColumnWidth(3, 110);
+    table->setColumnWidth(4, 175);
+    header->setSectionResizeMode(1, QHeaderView::Stretch);
+}
+
+}
+
 RecordManagerDialog::RecordManagerDialog(QWidget *parent)
     : QDialog(parent)
 {
@@ -39,9 +74,9 @@ static QString getRecordingsBasePath()
 
 void RecordManagerDialog::setupUI()
 {
-    setWindowTitle("录波管理");
-    setWindowIcon(QIcon(":/res/Icon/ASet.ico"));
-    resize(900, 600);
+    setWindowTitle("录波文件管理");
+    setWindowIcon(QIcon(":/res/Icon/File.ico"));
+    resize(1000, 620);
 
     m_tabWidget = new QTabWidget(this);
     QVBoxLayout *mainLayout = new QVBoxLayout(this);
@@ -75,7 +110,9 @@ void RecordManagerDialog::setupUI()
     filterLayout->addWidget(new QLabel("文件名:"));
     m_nameFilter = new QLineEdit();
     m_nameFilter->setPlaceholderText("模糊搜索");
-    filterLayout->addWidget(m_nameFilter);
+    m_nameFilter->setMinimumWidth(180);
+    m_nameFilter->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    filterLayout->addWidget(m_nameFilter, 1);
 
     QPushButton *searchBtn = new QPushButton("查询");
     connect(searchBtn, &QPushButton::clicked, this, &RecordManagerDialog::refreshTransient);
@@ -90,7 +127,7 @@ void RecordManagerDialog::setupUI()
     m_tableTransient = new QTableWidget();
     m_tableTransient->setColumnCount(6);
     m_tableTransient->setHorizontalHeaderLabels({"序号", "时刻", "启动类型", "文件名称", "持续时间(s)", "文件大小(KB)"});
-    m_tableTransient->horizontalHeader()->setStretchLastSection(true);
+    configureTransientTableColumns(m_tableTransient);
     m_tableTransient->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_tableTransient->setEditTriggers(QAbstractItemView::NoEditTriggers);
     connect(m_tableTransient, &QTableWidget::doubleClicked, this, &RecordManagerDialog::onOpenFile);
@@ -138,7 +175,7 @@ void RecordManagerDialog::setupUI()
     m_tableSteady = new QTableWidget();
     m_tableSteady->setColumnCount(5);
     m_tableSteady->setHorizontalHeaderLabels({"序号", "文件名描述", "持续时间(s)", "文件大小(KB)", "开始时间"});
-    m_tableSteady->horizontalHeader()->setStretchLastSection(true);
+    configureSteadyTableColumns(m_tableSteady);
     m_tableSteady->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_tableSteady->setEditTriggers(QAbstractItemView::NoEditTriggers);
     connect(m_tableSteady, &QTableWidget::doubleClicked, this, &RecordManagerDialog::onOpenFile);
@@ -444,8 +481,6 @@ void RecordManagerDialog::loadRecords(bool isTransient)
             table->item(i, 1)->setData(Qt::UserRole, rec["filePath"].toString());
         }
     }
-    table->resizeColumnsToContents();
-
 }
 
 void RecordManagerDialog::onOpenFile()
