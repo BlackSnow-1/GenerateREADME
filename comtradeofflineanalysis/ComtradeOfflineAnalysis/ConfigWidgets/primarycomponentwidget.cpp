@@ -7,6 +7,43 @@
 #include <QIcon>
 #include <QPixmap>
 #include <QPainter>
+
+namespace {
+
+bool syncRelatedJudgmentConfigs(const QString &componentType, QWidget *parent)
+{
+    bool ok = true;
+    QString warningName;
+
+    if (componentType == QStringLiteral("母线")) {
+        ok = DatabaseManager::instance()->syncBusJudgmentConfigs();
+        warningName = QStringLiteral("母线判据");
+    } else if (componentType == QStringLiteral("线路")) {
+        ok = DatabaseManager::instance()->syncLineJudgmentConfigs();
+        warningName = QStringLiteral("线路判据");
+    } else if (componentType == QStringLiteral("变压器")) {
+        ok = DatabaseManager::instance()->syncTransformerJudgmentConfigs();
+        warningName = QStringLiteral("变压器判据");
+    } else if (componentType == QStringLiteral("发电机")) {
+        ok = DatabaseManager::instance()->syncGeneratorJudgmentConfigs();
+        warningName = QStringLiteral("发电机判据");
+    } else if (componentType == QStringLiteral("励磁机")) {
+        ok = DatabaseManager::instance()->syncExciterJudgmentConfigs();
+        warningName = QStringLiteral("励磁机判据");
+    } else {
+        return true;
+    }
+
+    if (!ok) {
+        QMessageBox::warning(parent, QStringLiteral("警告"),
+                             QStringLiteral("%1同步失败！一次元件配置已保存，请进入对应判据配置界面手动保存。").arg(warningName));
+    }
+
+    return ok;
+}
+
+}
+
 PrimaryComponentWidget::PrimaryComponentWidget(QWidget *parent)
     : QWidget(parent)
 {
@@ -157,8 +194,11 @@ void PrimaryComponentWidget::onAddBus()
             // 插入母线配置表
             busData["component_id"] = componentId;
             if (DatabaseManager::instance()->saveBusConfig(busData)) {
+                const bool synced = syncRelatedJudgmentConfigs(component["type"].toString(), this);
                 loadComponents();
-                QMessageBox::information(this, "提示", "母线添加成功！");
+                if (synced) {
+                    QMessageBox::information(this, "提示", "母线添加成功！");
+                }
                 emit dataChanged();
             } else {
                 // 如果母线配置失败，删除刚才插入的一次元件记录
@@ -190,8 +230,11 @@ void PrimaryComponentWidget::onAddLine()
             }
             lineData["component_id"] = componentId;
             if (DatabaseManager::instance()->saveLineConfig(lineData)) {
+                const bool synced = syncRelatedJudgmentConfigs(component["type"].toString(), this);
                 loadComponents();
-                QMessageBox::information(this, "提示", "线路添加成功！");
+                if (synced) {
+                    QMessageBox::information(this, "提示", "线路添加成功！");
+                }
                 emit dataChanged();
             } else {
                 DatabaseManager::instance()->deletePrimaryComponent(componentId);
@@ -221,8 +264,11 @@ void PrimaryComponentWidget::onAddTransformerTwoWinding()
             }
             transData["component_id"] = componentId;
             if (DatabaseManager::instance()->saveTransformerConfig(transData)) {
+                const bool synced = syncRelatedJudgmentConfigs(component["type"].toString(), this);
                 loadComponents();
-                QMessageBox::information(this, "提示", "变压器添加成功！");
+                if (synced) {
+                    QMessageBox::information(this, "提示", "变压器添加成功！");
+                }
                 emit dataChanged();
             } else {
                 DatabaseManager::instance()->deletePrimaryComponent(componentId);
@@ -257,8 +303,11 @@ void PrimaryComponentWidget::onAddGenerator()
             }
             genData["component_id"] = componentId;
             if (DatabaseManager::instance()->saveGeneratorConfig(genData)) {
+                const bool synced = syncRelatedJudgmentConfigs(component["type"].toString(), this);
                 loadComponents();
-                QMessageBox::information(this, "提示", "发电机添加成功！");
+                if (synced) {
+                    QMessageBox::information(this, "提示", "发电机添加成功！");
+                }
                 emit dataChanged();
             } else {
                 DatabaseManager::instance()->deletePrimaryComponent(componentId);
@@ -288,8 +337,11 @@ void PrimaryComponentWidget::onAddExciter()
             }
             exciterData["component_id"] = componentId;
             if (DatabaseManager::instance()->saveExciterConfig(exciterData)) {
+                const bool synced = syncRelatedJudgmentConfigs(component["type"].toString(), this);
                 loadComponents();
-                QMessageBox::information(this, "提示", "励磁机添加成功！");
+                if (synced) {
+                    QMessageBox::information(this, "提示", "励磁机添加成功！");
+                }
                 emit dataChanged();
             } else {
                 DatabaseManager::instance()->deletePrimaryComponent(componentId);
@@ -351,8 +403,11 @@ void PrimaryComponentWidget::onTableDoubleClicked(const QModelIndex &index)
             updatedData["id"] = busConfig["id"]; // 保留配置表自身的id
 
             if (DatabaseManager::instance()->saveBusConfig(updatedData)) {
+                const bool synced = syncRelatedJudgmentConfigs(type, this);
                 loadComponents(); // 刷新列表
-                QMessageBox::information(this, "提示", "母线修改成功！");
+                if (synced) {
+                    QMessageBox::information(this, "提示", "母线修改成功！");
+                }
                 emit dataChanged();
             } else {
                 QMessageBox::warning(this, "警告", "母线修改失败！");
@@ -375,8 +430,11 @@ void PrimaryComponentWidget::onTableDoubleClicked(const QModelIndex &index)
             updatedData["id"] = lineConfig["id"];
 
             if (DatabaseManager::instance()->saveLineConfig(updatedData)) {
+                const bool synced = syncRelatedJudgmentConfigs(type, this);
                 loadComponents();
-                QMessageBox::information(this, "提示", "线路修改成功！");
+                if (synced) {
+                    QMessageBox::information(this, "提示", "线路修改成功！");
+                }
                 emit dataChanged();
             } else {
                 QMessageBox::warning(this, "警告", "线路修改失败！");
@@ -403,8 +461,11 @@ void PrimaryComponentWidget::onTableDoubleClicked(const QModelIndex &index)
                 component["remark"] = updatedData["winding_type"];
                 DatabaseManager::instance()->savePrimaryComponent(component);
                 if (DatabaseManager::instance()->saveTransformerConfig(updatedData)) {
+                    const bool synced = syncRelatedJudgmentConfigs(type, this);
                     loadComponents();
-                    QMessageBox::information(this, "提示", "变压器修改成功！");
+                    if (synced) {
+                        QMessageBox::information(this, "提示", "变压器修改成功！");
+                    }
                     emit dataChanged();
                 } else {
                     QMessageBox::warning(this, "警告", "变压器修改失败！");
@@ -424,8 +485,11 @@ void PrimaryComponentWidget::onTableDoubleClicked(const QModelIndex &index)
             updatedData["component_id"] = id;
             updatedData["id"] = genConfig["id"];
             if (DatabaseManager::instance()->saveGeneratorConfig(updatedData)) {
+                const bool synced = syncRelatedJudgmentConfigs(type, this);
                 loadComponents();
-                QMessageBox::information(this, "提示", "发电机修改成功！");
+                if (synced) {
+                    QMessageBox::information(this, "提示", "发电机修改成功！");
+                }
                 emit dataChanged();
             } else {
                 QMessageBox::warning(this, "警告", "发电机修改失败！");
@@ -448,8 +512,11 @@ void PrimaryComponentWidget::onTableDoubleClicked(const QModelIndex &index)
             updatedData["id"] = exciterConfig["id"];
 
             if (DatabaseManager::instance()->saveExciterConfig(updatedData)) {
+                const bool synced = syncRelatedJudgmentConfigs(type, this);
                 loadComponents();
-                QMessageBox::information(this, "提示", "励磁机修改成功！");
+                if (synced) {
+                    QMessageBox::information(this, "提示", "励磁机修改成功！");
+                }
                 emit dataChanged();
             } else {
                 QMessageBox::warning(this, "警告", "励磁机修改失败！");
@@ -461,4 +528,3 @@ void PrimaryComponentWidget::onTableDoubleClicked(const QModelIndex &index)
         QMessageBox::information(this, "提示", QString("编辑%1功能待开发").arg(type));
     }
 }
-

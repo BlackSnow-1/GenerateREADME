@@ -192,6 +192,7 @@ public:
     void sendDebugCommand(const QString &json);
     bool isLongRecordEnabled() const { return m_longRecordEnabled; }
     void setLongRecordEnabled(bool enabled);
+    void setRealtimePageActive(bool active);
 
 signals:
     void recordingComplete(const QString &recordingId, const QString &filePath);
@@ -290,6 +291,9 @@ private:
     bool m_isConnecting;
     bool m_manualDisconnect;
     bool m_connectionConfigReady;
+    bool m_realtimePageActive;
+    bool m_subscriptionSuspendedByPage;
+    QSet<ChannelKey> m_suspendedSubscribedChannels;
     int m_timeWindowSeconds;
     bool m_autoScaleY;
     bool m_legendVisible;
@@ -327,6 +331,10 @@ private:
     void updateConnectionControls(bool connected);
     void requestChannelList();
     void subscribeChannels(const QSet<ChannelKey> &channelKeys);
+    void suspendRealtimeSubscription();
+    void resumeRealtimeSubscription();
+    void sendSubscribeCommand(const QSet<ChannelKey> &channelKeys);
+    void sendUnsubscribeCommand();
     void clearAllData();
     void rebuildSubplots();
     void clearAllSubplots();

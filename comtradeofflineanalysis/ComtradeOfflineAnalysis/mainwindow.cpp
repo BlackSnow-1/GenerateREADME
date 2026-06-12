@@ -207,6 +207,10 @@ void MainWindow::setupUI()
 
 void MainWindow::onTabChanged(int index)
 {
+    if (m_realTimeMonitor) {
+        m_realTimeMonitor->setRealtimePageActive(index == 0);
+    }
+
     qDebug() << "切换到标签页:" << index;
     if (index == 0) {
         qDebug() << "显示实时监视页面";

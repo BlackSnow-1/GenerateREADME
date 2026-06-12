@@ -260,6 +260,8 @@ RealTimeMonitor::RealTimeMonitor(QWidget *parent)
     , m_isConnecting(false)
     , m_manualDisconnect(true)
     , m_connectionConfigReady(false)
+    , m_realtimePageActive(true)
+    , m_subscriptionSuspendedByPage(false)
     , m_timeWindowSeconds(10)
     , m_autoScaleY(true)
     , m_legendVisible(true)
@@ -520,6 +522,20 @@ void RealTimeMonitor::start()
     connectToConfiguredServer();
 }
 
+void RealTimeMonitor::setRealtimePageActive(bool active)
+{
+    if (m_realtimePageActive == active) {
+        return;
+    }
+
+    m_realtimePageActive = active;
+    if (active) {
+        resumeRealtimeSubscription();
+    } else {
+        suspendRealtimeSubscription();
+    }
+}
+
 void RealTimeMonitor::loadConnectionSettings()
 {
     QSettings settings("ComtradeOfflineAnalysis", "RealTimeMonitor");
@@ -715,6 +731,14 @@ void RealTimeMonitor::onDataReceived(const QString &message)
     if (!doc.isObject()) return;
     QJsonObject obj = doc.object();
     QString type = obj.value("type").toString();
+    if ((!m_realtimePageActive || m_subscriptionSuspendedByPage) &&
+        type != "handshake_ack" &&
+        type != "channel_list" &&
+        type != "subscribe_ack" &&
+        type != "unsubscribe_ack" &&
+        type != "error") {
+        return;
+    }
 
     if (type == "sample" || type == "电流" || type == "电压" || type == "开关量") {
         processSample(obj);
@@ -1370,31 +1394,137 @@ void RealTimeMonitor::requestChannelList()
 
 void RealTimeMonitor::subscribeChannels(const QSet<ChannelKey> &channelKeys)
 {
+    QSet<ChannelKey> desiredChannelKeys = channelKeys;
+    if (m_subscriptionSuspendedByPage && !m_suspendedSubscribedChannels.isEmpty()) {
+        desiredChannelKeys = m_suspendedSubscribedChannels;
+    }
+    if (!m_channelKeyToIndex.isEmpty()) {
+        QSet<ChannelKey> validChannelKeys;
+        for (const ChannelKey &key : desiredChannelKeys) {
+            if (m_channelKeyToIndex.contains(key)) {
+                validChannelKeys.insert(key);
+            }
+        }
+        desiredChannelKeys = validChannelKeys;
+    }
+
+    m_subscribedChannels = desiredChannelKeys;
+    updateChannelCount();
+
+    if (!m_realtimePageActive || m_subscriptionSuspendedByPage) {
+        return;
+    }
+
     if (!m_isConnected) return;
 
     // 如果在全局暂停模式下，只更新订阅列表，不清空数据和重建子图
     if (m_paused) {
-        m_subscribedChannels = channelKeys;
+        m_subscribedChannels = desiredChannelKeys;
         updateChannelCount();
         return;
     }
 
-    m_subscribedChannels = channelKeys;
+    m_subscribedChannels = desiredChannelKeys;
     clearAllData();
     rebuildSubplots();
 
     // 如果没有订阅通道，发送 unsubscribe 消息让服务端停止推送
-    if (channelKeys.isEmpty()) {
-        QJsonObject cmd;
-        cmd["type"] = "unsubscribe";
-        cmd["timestamp_ns"] = getCurrentTimeNs();
-        cmd["seq"] = ++m_seq;
-        sendCommand(cmd);
+    if (desiredChannelKeys.isEmpty()) {
+        sendUnsubscribeCommand();
         updateChannelCount();
         return;
     }
 
     // 发送 V2.0 格式订阅消息：channels 数组包含 {type, id} 对象
+    sendSubscribeCommand(desiredChannelKeys);
+    updateChannelCount();
+}
+
+void RealTimeMonitor::suspendRealtimeSubscription()
+{
+    if (m_subscriptionSuspendedByPage) {
+        return;
+    }
+
+    m_subscriptionSuspendedByPage = true;
+    m_suspendedSubscribedChannels = m_subscribedChannels;
+    m_pointsReceived = 0;
+
+    if (m_plotTimer) {
+        m_plotTimer->stop();
+    }
+    if (m_rateTimer) {
+        m_rateTimer->stop();
+    }
+
+    sendUnsubscribeCommand();
+}
+
+void RealTimeMonitor::resumeRealtimeSubscription()
+{
+    if (m_plotTimer && !m_plotTimer->isActive()) {
+        m_plotTimer->start(50);
+    }
+    if (m_rateTimer && !m_rateTimer->isActive()) {
+        m_rateTimer->start(1000);
+    }
+
+    if (!m_subscriptionSuspendedByPage) {
+        return;
+    }
+
+    m_subscriptionSuspendedByPage = false;
+    m_subscribedChannels = m_suspendedSubscribedChannels;
+    m_suspendedSubscribedChannels.clear();
+    if (!m_channelKeyToIndex.isEmpty()) {
+        QSet<ChannelKey> validChannelKeys;
+        for (const ChannelKey &key : m_subscribedChannels) {
+            if (m_channelKeyToIndex.contains(key)) {
+                validChannelKeys.insert(key);
+            }
+        }
+        m_subscribedChannels = validChannelKeys;
+    }
+
+    if (m_channelList) {
+        const bool wasBlocked = m_channelList->blockSignals(true);
+        for (int i = 0; i < m_channelList->count(); ++i) {
+            QListWidgetItem *item = m_channelList->item(i);
+            if (!item || !(item->flags() & Qt::ItemIsUserCheckable)) {
+                continue;
+            }
+            const ChannelKey key = itemDataToChannelKey(item->data(Qt::UserRole));
+            item->setCheckState(m_subscribedChannels.contains(key) ? Qt::Checked : Qt::Unchecked);
+        }
+        m_channelList->blockSignals(wasBlocked);
+    }
+
+    if (m_paused) {
+        if (!m_subscribedChannels.isEmpty() && m_channelGraphs.isEmpty()) {
+            rebuildSubplots();
+        }
+        if (m_subscribedChannels.isEmpty()) {
+            sendUnsubscribeCommand();
+        } else {
+            sendSubscribeCommand(m_subscribedChannels);
+        }
+        updateChannelCount();
+        return;
+    }
+
+    subscribeChannels(m_subscribedChannels);
+}
+
+void RealTimeMonitor::sendSubscribeCommand(const QSet<ChannelKey> &channelKeys)
+{
+    if (!m_isConnected) {
+        return;
+    }
+    if (channelKeys.isEmpty()) {
+        sendUnsubscribeCommand();
+        return;
+    }
+
     QJsonObject cmd;
     cmd["type"] = "subscribe";
     cmd["timestamp_ns"] = getCurrentTimeNs();
@@ -1409,7 +1539,19 @@ void RealTimeMonitor::subscribeChannels(const QSet<ChannelKey> &channelKeys)
     }
     cmd["channels"] = arr;
     sendCommand(cmd);
-    updateChannelCount();
+}
+
+void RealTimeMonitor::sendUnsubscribeCommand()
+{
+    if (!m_isConnected) {
+        return;
+    }
+
+    QJsonObject cmd;
+    cmd["type"] = "unsubscribe";
+    cmd["timestamp_ns"] = getCurrentTimeNs();
+    cmd["seq"] = ++m_seq;
+    sendCommand(cmd);
 }
 
 void RealTimeMonitor::clearAllData()
