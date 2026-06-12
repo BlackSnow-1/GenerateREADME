@@ -177,7 +177,7 @@ void VoltageAnalogConfigWidget::loadConfigs()
         highLimitEnabledItem->setCheckable(true);
         highLimitEnabledItem->setCheckState(config.highLimitEnabled ? Qt::Checked : Qt::Unchecked);
         highLimitEnabledItem->setTextAlignment(Qt::AlignCenter);
-        highLimitEnabledItem->setEditable(true);
+        highLimitEnabledItem->setEditable(false);
         m_model->setItem(row, 5, highLimitEnabledItem);
 
         // 低越限值
@@ -190,7 +190,7 @@ void VoltageAnalogConfigWidget::loadConfigs()
         lowLimitEnabledItem->setCheckable(true);
         lowLimitEnabledItem->setCheckState(config.lowLimitEnabled ? Qt::Checked : Qt::Unchecked);
         lowLimitEnabledItem->setTextAlignment(Qt::AlignCenter);
-        lowLimitEnabledItem->setEditable(true);
+        lowLimitEnabledItem->setEditable(false);
         m_model->setItem(row, 7, lowLimitEnabledItem);
 
         // 突变量
@@ -203,7 +203,7 @@ void VoltageAnalogConfigWidget::loadConfigs()
         suddenChangeEnabledItem->setCheckable(true);
         suddenChangeEnabledItem->setCheckState(config.suddenChangeEnabled ? Qt::Checked : Qt::Unchecked);
         suddenChangeEnabledItem->setTextAlignment(Qt::AlignCenter);
-        suddenChangeEnabledItem->setEditable(true);
+        suddenChangeEnabledItem->setEditable(false);
         m_model->setItem(row, 9, suddenChangeEnabledItem);
 
         // 2次谐波
@@ -216,7 +216,7 @@ void VoltageAnalogConfigWidget::loadConfigs()
         harmonic2ndEnabledItem->setCheckable(true);
         harmonic2ndEnabledItem->setCheckState(config.harmonic2ndEnabled ? Qt::Checked : Qt::Unchecked);
         harmonic2ndEnabledItem->setTextAlignment(Qt::AlignCenter);
-        harmonic2ndEnabledItem->setEditable(true);
+        harmonic2ndEnabledItem->setEditable(false);
         m_model->setItem(row, 11, harmonic2ndEnabledItem);
 
         // 3次谐波
@@ -229,7 +229,7 @@ void VoltageAnalogConfigWidget::loadConfigs()
         harmonic3rdEnabledItem->setCheckable(true);
         harmonic3rdEnabledItem->setCheckState(config.harmonic3rdEnabled ? Qt::Checked : Qt::Unchecked);
         harmonic3rdEnabledItem->setTextAlignment(Qt::AlignCenter);
-        harmonic3rdEnabledItem->setEditable(true);
+        harmonic3rdEnabledItem->setEditable(false);
         m_model->setItem(row, 13, harmonic3rdEnabledItem);
 
         // 5次谐波
@@ -242,7 +242,7 @@ void VoltageAnalogConfigWidget::loadConfigs()
         harmonic5thEnabledItem->setCheckable(true);
         harmonic5thEnabledItem->setCheckState(config.harmonic5thEnabled ? Qt::Checked : Qt::Unchecked);
         harmonic5thEnabledItem->setTextAlignment(Qt::AlignCenter);
-        harmonic5thEnabledItem->setEditable(true);
+        harmonic5thEnabledItem->setEditable(false);
         m_model->setItem(row, 15, harmonic5thEnabledItem);
 
         // 7次谐波
@@ -255,7 +255,7 @@ void VoltageAnalogConfigWidget::loadConfigs()
         harmonic7thEnabledItem->setCheckable(true);
         harmonic7thEnabledItem->setCheckState(config.harmonic7thEnabled ? Qt::Checked : Qt::Unchecked);
         harmonic7thEnabledItem->setTextAlignment(Qt::AlignCenter);
-        harmonic7thEnabledItem->setEditable(true);
+        harmonic7thEnabledItem->setEditable(false);
         m_model->setItem(row, 17, harmonic7thEnabledItem);
 
         m_configCache[config.channelId] = config;

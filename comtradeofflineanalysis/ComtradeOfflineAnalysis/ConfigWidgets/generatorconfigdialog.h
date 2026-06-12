@@ -26,6 +26,7 @@ public:
     explicit ChannelComboBox(QWidget *parent = nullptr);
     void setSearchable(bool on);
     void resetFilter();
+    void showPopup() override;
 
 private slots:
     void onEditTextChanged(const QString &text);

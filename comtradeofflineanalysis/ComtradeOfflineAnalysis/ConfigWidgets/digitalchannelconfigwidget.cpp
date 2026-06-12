@@ -187,7 +187,7 @@ void DigitalChannelConfigWidget::loadConfigs()
         enabledItem->setCheckable(true);
         enabledItem->setCheckState(config.enabled ? Qt::Checked : Qt::Unchecked);
         enabledItem->setTextAlignment(Qt::AlignCenter);
-        enabledItem->setEditable(true);
+        enabledItem->setEditable(false);
         m_model->setItem(row, 3, enabledItem);
 
         // 触发方式

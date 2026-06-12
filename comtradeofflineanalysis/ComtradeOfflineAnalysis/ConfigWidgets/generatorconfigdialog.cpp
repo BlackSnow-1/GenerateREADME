@@ -17,6 +17,7 @@
 #include <QSignalBlocker>
 #include <QLineEdit>
 #include <QStandardItemModel>
+#include <QCompleter>
 
 // ========== ChannelComboBox：支持输入即过滤的通道下拉框 ==========
 ChannelComboBox::ChannelComboBox(QWidget *parent)
@@ -26,6 +27,30 @@ ChannelComboBox::ChannelComboBox(QWidget *parent)
     setInsertPolicy(QComboBox::NoInsert);
     lineEdit()->setPlaceholderText("输入关键字搜索...");
     lineEdit()->installEventFilter(this);
+
+    QCompleter *popupCompleter = new QCompleter(model(), this);
+    popupCompleter->setCompletionMode(QCompleter::PopupCompletion);
+    popupCompleter->setCaseSensitivity(Qt::CaseInsensitive);
+    popupCompleter->setFilterMode(Qt::MatchContains);
+    popupCompleter->setCompletionColumn(0);
+    popupCompleter->setCompletionRole(Qt::DisplayRole);
+    setCompleter(popupCompleter);
+    connect(popupCompleter, QOverload<const QString &>::of(&QCompleter::activated),
+            this, [this](const QString &text) {
+        int index = findText(text);
+        if (index < 0) {
+            return;
+        }
+        hidePopup();
+        QSignalBlocker blockerLineEdit(lineEdit());
+        QSignalBlocker blockerCombo(this);
+        Q_UNUSED(blockerLineEdit);
+        Q_UNUSED(blockerCombo);
+        setCurrentIndex(index);
+        lineEdit()->setText(itemText(index));
+        resetFilter();
+    });
+
     connect(lineEdit(), &QLineEdit::textChanged, this, &ChannelComboBox::onEditTextChanged);
     connect(this, QOverload<int>::of(&QComboBox::activated), this, &ChannelComboBox::onActivated);
 }
@@ -76,9 +101,6 @@ void ChannelComboBox::onEditTextChanged(const QString &text)
         }
         listView->setRowHidden(i, !match);
     }
-    if (!text.isEmpty() && lineEdit()->hasFocus()) {
-        showPopup();
-    }
 }
 
 void ChannelComboBox::onActivated(int index)
@@ -108,6 +130,18 @@ bool ChannelComboBox::isNoneItem(int row) const
         && row < count()
         && itemData(row).toInt() <= 0
         && itemText(row).trimmed() == QStringLiteral("无");
+}
+
+void ChannelComboBox::showPopup()
+{
+    QString editText = lineEdit() ? lineEdit()->text().trimmed() : QString();
+    QString selectedText = currentIndex() >= 0 ? itemText(currentIndex()).trimmed() : QString();
+    if (hasValidSelection() && editText == selectedText) {
+        resetFilter();
+    } else {
+        onEditTextChanged(editText);
+    }
+    QComboBox::showPopup();
 }
 
 GeneratorConfigDialog::GeneratorConfigDialog(QWidget *parent)

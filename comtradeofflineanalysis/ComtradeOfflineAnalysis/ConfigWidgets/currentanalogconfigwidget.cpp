@@ -158,7 +158,7 @@ void CurrentAnalogConfigWidget::loadConfigs()
         highLimitEnabledItem->setCheckable(true);
         highLimitEnabledItem->setCheckState(config.highLimitEnabled ? Qt::Checked : Qt::Unchecked);
         highLimitEnabledItem->setTextAlignment(Qt::AlignCenter);
-        highLimitEnabledItem->setEditable(true);
+        highLimitEnabledItem->setEditable(false);
         m_model->setItem(row, 5, highLimitEnabledItem);
 
         // 低越限值
@@ -171,7 +171,7 @@ void CurrentAnalogConfigWidget::loadConfigs()
         lowLimitEnabledItem->setCheckable(true);
         lowLimitEnabledItem->setCheckState(config.lowLimitEnabled ? Qt::Checked : Qt::Unchecked);
         lowLimitEnabledItem->setTextAlignment(Qt::AlignCenter);
-        lowLimitEnabledItem->setEditable(true);
+        lowLimitEnabledItem->setEditable(false);
         m_model->setItem(row, 7, lowLimitEnabledItem);
 
         // 突变量
@@ -184,7 +184,7 @@ void CurrentAnalogConfigWidget::loadConfigs()
         suddenChangeEnabledItem->setCheckable(true);
         suddenChangeEnabledItem->setCheckState(config.suddenChangeEnabled ? Qt::Checked : Qt::Unchecked);
         suddenChangeEnabledItem->setTextAlignment(Qt::AlignCenter);
-        suddenChangeEnabledItem->setEditable(true);
+        suddenChangeEnabledItem->setEditable(false);
         m_model->setItem(row, 9, suddenChangeEnabledItem);
 
         // 电流变差
@@ -197,7 +197,7 @@ void CurrentAnalogConfigWidget::loadConfigs()
         currentDifferenceEnabledItem->setCheckable(true);
         currentDifferenceEnabledItem->setCheckState(config.currentDifferenceEnabled ? Qt::Checked : Qt::Unchecked);
         currentDifferenceEnabledItem->setTextAlignment(Qt::AlignCenter);
-        currentDifferenceEnabledItem->setEditable(true);
+        currentDifferenceEnabledItem->setEditable(false);
         m_model->setItem(row, 11, currentDifferenceEnabledItem);
 
         m_configCache[config.channelId] = config;
