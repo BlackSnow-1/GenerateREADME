@@ -12,10 +12,58 @@
 #include <QSettings>
 #include <QUrl>
 #include <QDateTime>
+#include <QLocale>
+#include <QStringList>
 #include <QtMath>
+#include <QElapsedTimer>
+#include <QSignalBlocker>
 #include <algorithm>
 
 namespace {
+const int kMinSampleRate = 1;
+const int kMaxSampleRate = 12800;
+
+QList<int> supportedSampleRates()
+{
+    return QList<int>() << 64 << 128 << 256 << 512 << 1024 << 2048 << 4096 << 6400 << 12800;
+}
+
+int parseSampleRateText(QString text, bool *ok)
+{
+    text = text.trimmed().toLower();
+    text.remove(' ');
+    bool multiplierK = false;
+    if (text.endsWith("khz")) {
+        multiplierK = true;
+        text.chop(3);
+    } else if (text.endsWith('k')) {
+        multiplierK = true;
+        text.chop(1);
+    } else if (text.endsWith("hz")) {
+        text.chop(2);
+    }
+
+    bool parsed = false;
+    double value = text.toDouble(&parsed);
+    if (multiplierK) {
+        value *= 1000.0;
+    }
+
+    int rate = parsed ? static_cast<int>(qRound(value)) : 0;
+    if (!parsed || rate < kMinSampleRate || rate > kMaxSampleRate) {
+        if (ok) *ok = false;
+        return 0;
+    }
+
+    if (ok) *ok = true;
+    return rate;
+}
+
+QString formatSampleRateText(int sampleRate)
+{
+    return QString("%1 Hz").arg(sampleRate);
+}
+
 QString formatCount(qint64 value)
 {
     QString text = QLocale().toString(value);
@@ -49,6 +97,60 @@ qint64 readTimestampUs(const QJsonObject &obj)
         return raw;
     }
     return 0;
+}
+
+bool hasTimestampField(const QJsonObject &obj)
+{
+    return obj.contains("timestamp_us") ||
+           obj.contains("timestamp_ns") ||
+           obj.contains("first_timestamp_us") ||
+           obj.contains("firstTimestamp") ||
+           obj.contains("t");
+}
+
+int readSampleRateField(const QJsonObject &obj)
+{
+    const QStringList names = {
+        "sample_rate",
+        "sampleRate",
+        "accepted_sample_rate",
+        "acceptedSampleRate",
+        "actual_sample_rate",
+        "actualSampleRate",
+        "confirmed_sample_rate",
+        "confirmedSampleRate",
+        "effective_sample_rate",
+        "effectiveSampleRate",
+        "server_sample_rate",
+        "serverSampleRate"
+    };
+    for (const QString &name : names) {
+        if (obj.contains(name)) {
+            const int value = obj.value(name).toInt();
+            if (value > 0) {
+                return value;
+            }
+        }
+    }
+    return 0;
+}
+
+qint64 readPacketSequence(const QJsonObject &obj)
+{
+    const QStringList names = {
+        "packet_seq",
+        "packetSeq",
+        "sequence",
+        "seq",
+        "packet_id",
+        "packetId"
+    };
+    for (const QString &name : names) {
+        if (obj.contains(name)) {
+            return obj.value(name).toVariant().toLongLong();
+        }
+    }
+    return -1;
 }
 
 QString normalizeChannelType(QString type)
@@ -115,6 +217,18 @@ qint64 RealtimeRingBuffer::latestTimestampUs() const
     return m_points[index].timestampUs;
 }
 
+int RealtimeRingBuffer::countSince(double minEpochSec) const
+{
+    int count = 0;
+    for (int i = 0; i < m_count; ++i) {
+        const RealtimeSamplePoint &point = m_points[(m_start + i) % m_points.size()];
+        if (point.timestampUs / 1000000.0 >= minEpochSec) {
+            ++count;
+        }
+    }
+    return count;
+}
+
 void RealtimeRingBuffer::toVectors(double minEpochSec, QVector<double> &times, QVector<double> &values) const
 {
     times.clear();
@@ -136,13 +250,25 @@ void RealtimeRingBuffer::toVectors(double minEpochSec, QVector<double> &times, Q
 void DataStatistics::reset()
 {
     receivedPoints = 0;
+    packetCount = 0;
+    droppedPackets = 0;
+    outOfOrderPackets = 0;
+    packetSampleCountSum = 0;
+    serverTimestampPoints = 0;
+    estimatedTimestampPoints = 0;
     droppedPoints = 0;
     outOfOrderPoints = 0;
     timeRollbackPoints = 0;
     intervalCount = 0;
+    latencyCount = 0;
+    lastPacketSampleCount = 0;
+    maxPacketSampleCount = 0;
     intervalSumUs = 0.0;
     minIntervalUs = 0.0;
     maxIntervalUs = 0.0;
+    lastLatencyMs = 0.0;
+    latencySumMs = 0.0;
+    maxLatencyMs = 0.0;
 }
 
 DataStatisticsWidget::DataStatisticsWidget(QWidget *parent)
@@ -178,6 +304,21 @@ DataStatisticsWidget::DataStatisticsWidget(QWidget *parent)
     addRow(11, QStringLiteral("乱序数量"), m_outOfOrderLabel);
     addRow(12, QStringLiteral("时间回退"), m_rollbackLabel);
 
+    addRow(13, QStringLiteral("每秒接收点数"), m_pointsPerSecondLabel);
+    addRow(14, QStringLiteral("窗口绘制点数"), m_plotPointCountLabel);
+    addRow(15, QStringLiteral("最近绘图耗时"), m_plotElapsedLabel);
+    addRow(16, QStringLiteral("平均绘图耗时"), m_averagePlotElapsedLabel);
+
+    addRow(17, QStringLiteral("通道数"), m_channelCountValueLabel);
+    addRow(18, QStringLiteral("每秒数据包数"), m_packetsPerSecondLabel);
+    addRow(19, QStringLiteral("总数据包数"), m_packetCountLabel);
+    addRow(20, QStringLiteral("单包样本数"), m_packetSamplesLabel);
+    addRow(21, QStringLiteral("丢包估算"), m_packetDropLabel);
+    addRow(22, QStringLiteral("包乱序"), m_packetOutOfOrderLabel);
+    addRow(23, QStringLiteral("网络延迟"), m_latencyLabel);
+    addRow(24, QStringLiteral("界面刷新耗时"), m_refreshElapsedLabel);
+    addRow(25, QStringLiteral("平均刷新耗时"), m_averageRefreshElapsedLabel);
+
     mainLayout->addLayout(layout);
 
     m_statusLabel = new QLabel(this);
@@ -191,7 +332,7 @@ DataStatisticsWidget::DataStatisticsWidget(QWidget *parent)
     buttonLayout->addWidget(m_resetButton);
     mainLayout->addLayout(buttonLayout);
 
-    updateStatistics(256, 0, 0, 256, 2560, DataStatistics());
+    updateStatistics(256, 0, 0, 256, 2560, 0, 0, 0, 0, 0.0, 0.0, 0.0, 0.0, DataStatistics());
 }
 
 void DataStatisticsWidget::updateStatistics(int configuredSampleRate,
@@ -199,17 +340,58 @@ void DataStatisticsWidget::updateStatistics(int configuredSampleRate,
                                             int detectedSampleRate,
                                             int effectiveSampleRate,
                                             int cacheCapacity,
+                                            int pointsPerSecond,
+                                            int packetsPerSecond,
+                                            int channelCount,
+                                            int plottedPointCount,
+                                            double lastPlotElapsedMs,
+                                            double averagePlotElapsedMs,
+                                            double lastRefreshElapsedMs,
+                                            double averageRefreshElapsedMs,
                                             const DataStatistics &stats)
 {
     const double theoreticalMs = effectiveSampleRate > 0 ? 1000.0 / effectiveSampleRate : 0.0;
     const double avgMs = stats.intervalCount > 0 ? (stats.intervalSumUs / stats.intervalCount) / 1000.0 : 0.0;
     const double minMs = stats.intervalCount > 0 ? stats.minIntervalUs / 1000.0 : 0.0;
     const double maxMs = stats.intervalCount > 0 ? stats.maxIntervalUs / 1000.0 : 0.0;
+    const double avgPacketSamples = stats.packetCount > 0
+        ? static_cast<double>(stats.packetSampleCountSum) / stats.packetCount
+        : 0.0;
+    const double avgLatencyMs = stats.latencyCount > 0
+        ? stats.latencySumMs / stats.latencyCount
+        : 0.0;
 
     m_configuredSampleRateLabel->setText(QString("%1 Hz").arg(configuredSampleRate));
     m_serverSampleRateLabel->setText(serverSampleRate > 0 ? QString("%1 Hz").arg(serverSampleRate) : "-");
     m_detectedSampleRateLabel->setText(detectedSampleRate > 0 ? QString("%1 Hz").arg(detectedSampleRate) : "-");
     m_effectiveSampleRateLabel->setText(QString("%1 Hz").arg(effectiveSampleRate));
+    if (m_channelCountValueLabel) {
+        m_channelCountValueLabel->setText(QString::number(channelCount));
+    }
+    m_pointsPerSecondLabel->setText(QString("%1 点/秒").arg(formatCount(pointsPerSecond)));
+    if (m_packetsPerSecondLabel) {
+        m_packetsPerSecondLabel->setText(QString("%1 包/秒").arg(formatCount(packetsPerSecond)));
+    }
+    if (m_packetCountLabel) {
+        m_packetCountLabel->setText(formatCount(stats.packetCount));
+    }
+    if (m_packetSamplesLabel) {
+        m_packetSamplesLabel->setText(stats.packetCount > 0
+            ? QString("最近 %1 / 平均 %2 / 最大 %3")
+                  .arg(stats.lastPacketSampleCount)
+                  .arg(avgPacketSamples, 0, 'f', 1)
+                  .arg(stats.maxPacketSampleCount)
+            : "-");
+    }
+    m_plotPointCountLabel->setText(formatCount(plottedPointCount));
+    m_plotElapsedLabel->setText(QString("%1 ms").arg(lastPlotElapsedMs, 0, 'f', 2));
+    m_averagePlotElapsedLabel->setText(QString("%1 ms").arg(averagePlotElapsedMs, 0, 'f', 2));
+    if (m_refreshElapsedLabel) {
+        m_refreshElapsedLabel->setText(QString("%1 ms").arg(lastRefreshElapsedMs, 0, 'f', 2));
+    }
+    if (m_averageRefreshElapsedLabel) {
+        m_averageRefreshElapsedLabel->setText(QString("%1 ms").arg(averageRefreshElapsedMs, 0, 'f', 2));
+    }
     m_cacheCapacityLabel->setText(QString("%1 点/通道").arg(formatCount(cacheCapacity)));
     m_receivedLabel->setText(formatCount(stats.receivedPoints));
     m_theoreticalIntervalLabel->setText(QString("%1 ms").arg(theoreticalMs, 0, 'f', 5));
@@ -217,8 +399,22 @@ void DataStatisticsWidget::updateStatistics(int configuredSampleRate,
     m_maxIntervalLabel->setText(stats.intervalCount > 0 ? QString("%1 ms").arg(maxMs, 0, 'f', 5) : "-");
     m_minIntervalLabel->setText(stats.intervalCount > 0 ? QString("%1 ms").arg(minMs, 0, 'f', 5) : "-");
     m_dropLabel->setText(QString::number(stats.droppedPoints));
+    if (m_packetDropLabel) {
+        m_packetDropLabel->setText(QString::number(stats.droppedPackets));
+    }
+    if (m_packetOutOfOrderLabel) {
+        m_packetOutOfOrderLabel->setText(QString::number(stats.outOfOrderPackets));
+    }
     m_outOfOrderLabel->setText(QString::number(stats.outOfOrderPoints));
     m_rollbackLabel->setText(QString::number(stats.timeRollbackPoints));
+    if (m_latencyLabel) {
+        m_latencyLabel->setText(stats.latencyCount > 0
+            ? QString("最近 %1 ms / 平均 %2 ms / 最大 %3 ms")
+                  .arg(stats.lastLatencyMs, 0, 'f', 1)
+                  .arg(avgLatencyMs, 0, 'f', 1)
+                  .arg(stats.maxLatencyMs, 0, 'f', 1)
+            : "-");
+    }
 
     QStringList statusItems;
     if (serverSampleRate > 0 && qAbs(serverSampleRate - configuredSampleRate) > qMax(1, configuredSampleRate / 20)) {
@@ -229,6 +425,13 @@ void DataStatisticsWidget::updateStatistics(int configuredSampleRate,
     }
     if (statusItems.isEmpty()) {
         statusItems.append(QStringLiteral("采样率匹配状态正常。"));
+    }
+    if (stats.estimatedTimestampPoints > 0) {
+        statusItems.append(QString("服务端未给出逐点时间戳的点数: %1；这部分只能按帧采样率估算。")
+            .arg(formatCount(stats.estimatedTimestampPoints)));
+    }
+    if (stats.serverTimestampPoints == 0 && stats.receivedPoints > 0) {
+        statusItems.append(QStringLiteral("当前没有服务端逐点时间戳，不能严谨证明服务端真实采样率。"));
     }
     m_statusLabel->setText(statusItems.join("\n"));
 }
@@ -272,7 +475,17 @@ RealTimeMonitor::RealTimeMonitor(QWidget *parent)
     , m_detectedSampleRate(0)
     , m_effectiveSampleRate(256)
     , m_latestTimestampUs(0)
+    , m_lastPacketSequence(-1)
+    , m_autoScaleFrameCounter(0)
     , m_pointsReceived(0)
+    , m_packetsReceived(0)
+    , m_lastPointsPerSecond(0)
+    , m_lastPacketsPerSecond(0)
+    , m_lastPlottedPointCount(0)
+    , m_lastPlotElapsedMs(0.0)
+    , m_averagePlotElapsedMs(0.0)
+    , m_lastRefreshElapsedMs(0.0)
+    , m_averageRefreshElapsedMs(0.0)
     , m_rateTimer(nullptr)
     , m_plotTimer(nullptr)
 {
@@ -356,6 +569,10 @@ void RealTimeMonitor::setupUI()
     m_connStatusLabel->setStyleSheet("color: red;");
     m_dataRateLabel = new QLabel("数据速率: 0 点/秒");
     m_dataRateLabel->setFixedWidth(130);
+    m_sampleRateStatusLabel = new QLabel(QStringLiteral("采样率: 请求 256 Hz / 实测 -"), this);
+    m_sampleRateStatusLabel->setFixedWidth(210);
+    m_plotCostStatusLabel = new QLabel(QStringLiteral("绘图: 0.00 ms"), this);
+    m_plotCostStatusLabel->setFixedWidth(120);
     m_channelCountLabel = new QLabel("通道数: 0");
     m_channelCountLabel->setFixedWidth(80);
     m_mousePosLabel = new QLabel("");
@@ -363,6 +580,8 @@ void RealTimeMonitor::setupUI()
     m_statusBar->addWidget(m_connStatusLabel);
     m_statusBar->addWidget(new QWidget(), 1);
     m_statusBar->addPermanentWidget(m_dataRateLabel);
+    m_statusBar->addPermanentWidget(m_sampleRateStatusLabel);
+    m_statusBar->addPermanentWidget(m_plotCostStatusLabel);
     m_statusBar->addPermanentWidget(m_channelCountLabel);
     m_statusBar->addPermanentWidget(m_mousePosLabel);
     mainLayout->addWidget(m_statusBar);
@@ -446,7 +665,18 @@ void RealTimeMonitor::setupToolBar()
 
     m_toolBar->addWidget(new QLabel("采样率: "));
     m_sampleRateCombo = new QComboBox(this);
-    m_sampleRateCombo->addItems({"64 Hz", "128 Hz", "256 Hz", "512 Hz", "1024 Hz"});
+    for (int rate : supportedSampleRates()) {
+        m_sampleRateCombo->addItem(formatSampleRateText(rate), rate);
+    }
+    m_sampleRateCombo->setEditable(true);
+    m_sampleRateCombo->setMinimumWidth(110);
+    m_sampleRateCombo->setMaximumWidth(130);
+    m_sampleRateCombo->setInsertPolicy(QComboBox::NoInsert);
+    if (m_sampleRateCombo->lineEdit()) {
+        m_sampleRateCombo->lineEdit()->setPlaceholderText(QStringLiteral("1-12800 Hz"));
+        connect(m_sampleRateCombo->lineEdit(), &QLineEdit::editingFinished,
+                this, &RealTimeMonitor::onSampleRateEditingFinished);
+    }
     m_sampleRateCombo->setCurrentIndex(2);
     connect(m_sampleRateCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &RealTimeMonitor::onSampleRateChanged);
@@ -499,6 +729,9 @@ void RealTimeMonitor::clearAllSubplots()
     m_channelPlots.clear();
     m_channelGraphs.clear();
     m_channelAxisRects.clear();
+    m_plotTimeScratch.clear();
+    m_plotValueScratch.clear();
+    m_dirtyChannels.clear();
 
     QLayoutItem *child;
     while ((child = m_scrollLayout->takeAt(0)) != nullptr) {
@@ -724,6 +957,10 @@ void RealTimeMonitor::onDataReceived(const QString &message)
     if (!doc.isObject()) return;
     QJsonObject obj = doc.object();
     QString type = obj.value("type").toString();
+    if (type == "subscribe_ack") {
+        processSubscribeAck(obj);
+        return;
+    }
     if ((!m_realtimePageActive || m_subscriptionSuspendedByPage) &&
         type != "handshake_ack" &&
         type != "channel_list" &&
@@ -761,7 +998,7 @@ void RealTimeMonitor::processHandshakeAck(const QJsonObject &obj)
 
     m_serverId = obj.value("server_id").toString();
     int protocolVer = obj.value("protocol_ver").toInt();
-    applyServerSampleRate(obj.value("sampleRate").toInt(obj.value("sample_rate").toInt(0)));
+    applyServerSampleRate(readSampleRateField(obj));
     qDebug() << "握手成功 - server_id:" << m_serverId << "protocol_ver:" << protocolVer;
     sendLongRecordConfig();
 
@@ -995,6 +1232,8 @@ void RealTimeMonitor::onResetStatistics()
     QMutexLocker locker(&m_bufferMutex);
     m_statistics.reset();
     m_lastTimestampByChannel.clear();
+    m_lastPacketSequence = -1;
+    m_dirtyChannels.clear();
     m_detectedSampleRate = 0;
     m_effectiveSampleRate = effectiveSampleRate();
     updateRingBufferCapacities();
@@ -1034,18 +1273,39 @@ void RealTimeMonitor::onTimeWindowChanged(int index)
 
 void RealTimeMonitor::onSampleRateChanged(int index)
 {
-    static const int rates[] = {64, 128, 256, 512, 1024};
-    if (index >= 0 && index < 5) {
-        m_sampleRate = rates[index];
-        qDebug() << "采样率切换为:" << m_sampleRate << "Hz";
-        m_effectiveSampleRate = effectiveSampleRate();
-        updateRingBufferCapacities();
-        updateStatisticsWidget();
-        // 重新订阅以应用新采样率
-        if (!m_subscribedChannels.isEmpty()) {
-            subscribeChannels(m_subscribedChannels);
-        }
+    if (index < 0 || !m_sampleRateCombo) {
+        return;
     }
+
+    bool ok = false;
+    int sampleRate = m_sampleRateCombo->itemData(index).toInt(&ok);
+    if (!ok) {
+        sampleRate = parseSampleRateText(m_sampleRateCombo->itemText(index), &ok);
+    }
+    if (!ok) {
+        return;
+    }
+
+    applySampleRate(sampleRate, true);
+}
+
+void RealTimeMonitor::onSampleRateEditingFinished()
+{
+    if (!m_sampleRateCombo) {
+        return;
+    }
+
+    bool ok = false;
+    const int sampleRate = parseSampleRateText(m_sampleRateCombo->currentText(), &ok);
+    if (!ok) {
+        updateSampleRateComboText();
+        if (m_statusBar) {
+            m_statusBar->showMessage(QStringLiteral("采样率范围为 1-12800 Hz"), 3000);
+        }
+        return;
+    }
+
+    applySampleRate(sampleRate, true);
 }
 
 void RealTimeMonitor::onAutoScaleY()
@@ -1082,14 +1342,26 @@ void RealTimeMonitor::updatePlots()
         return;
     }
 
+    QElapsedTimer plotTimer;
+    plotTimer.start();
     bool dataUpdated = false;
+    int plottedPointCount = 0;
     const double xMin = m_maxTime > 0 ? m_maxTime - m_timeWindowSeconds : 0.0;
+    QSet<ChannelKey> dirtyChannels;
     {
         QMutexLocker locker(&m_bufferMutex);
+        if (m_dirtyChannels.isEmpty()) {
+            return;
+        }
+        dirtyChannels = m_dirtyChannels;
+        m_dirtyChannels.clear();
 
         if (m_dataDisplayMode == DataDisplayMode::SampleValue) {
             // ===== 采样值模式 =====
-            for (const ChannelKey &channelKey : m_subscribedChannels) {
+            for (const ChannelKey &channelKey : dirtyChannels) {
+                if (!m_subscribedChannels.contains(channelKey)) {
+                    continue;
+                }
                 if (m_pausedChannels.contains(channelKey)) {
                     continue;
                 }
@@ -1098,8 +1370,10 @@ void RealTimeMonitor::updatePlots()
                 const auto &buffer = m_dataBuffer[channelKey];
                 if (buffer.isEmpty()) continue;
 
-                QVector<double> times, values;
+                QVector<double> &times = m_plotTimeScratch[channelKey];
+                QVector<double> &values = m_plotValueScratch[channelKey];
                 buffer.toVectors(xMin, times, values);
+                plottedPointCount += times.size();
                 QCPGraph *graph = m_channelGraphs.value(channelKey);
                 if (graph) {
                     graph->setData(times, values, true);
@@ -1108,7 +1382,10 @@ void RealTimeMonitor::updatePlots()
             }
         } else {
             // ===== 有效值模式 =====
-            for (const ChannelKey &channelKey : m_subscribedChannels) {
+            for (const ChannelKey &channelKey : dirtyChannels) {
+                if (!m_subscribedChannels.contains(channelKey)) {
+                    continue;
+                }
                 if (m_pausedChannels.contains(channelKey)) {
                     continue;
                 }
@@ -1117,8 +1394,10 @@ void RealTimeMonitor::updatePlots()
                 const auto &buffer = m_rmsDataBuffer[channelKey];
                 if (buffer.isEmpty()) continue;
 
-                QVector<double> times, values;
+                QVector<double> &times = m_plotTimeScratch[channelKey];
+                QVector<double> &values = m_plotValueScratch[channelKey];
                 buffer.toVectors(xMin, times, values);
+                plottedPointCount += times.size();
                 QCPGraph *graph = m_channelGraphs.value(channelKey);
                 if (graph) {
                     graph->setData(times, values, true);
@@ -1130,9 +1409,16 @@ void RealTimeMonitor::updatePlots()
     }
 
     if (dataUpdated) {
+        m_lastPlotElapsedMs = plotTimer.nsecsElapsed() / 1000000.0;
+        QElapsedTimer refreshTimer;
+        refreshTimer.start();
         updateAllXAxes();
-        if (m_autoScaleY) {
-            for (const ChannelKey &channelKey : m_subscribedChannels) {
+        ++m_autoScaleFrameCounter;
+        if (m_autoScaleY && (m_autoScaleFrameCounter % 10 == 0)) {
+            for (const ChannelKey &channelKey : dirtyChannels) {
+                if (!m_subscribedChannels.contains(channelKey)) {
+                    continue;
+                }
                 const auto &info = m_channels[m_channelKeyToIndex[channelKey]];
                 if (!info.isDigital) {
                     QCPAxisRect *rect = m_channelAxisRects.value(channelKey);
@@ -1147,9 +1433,25 @@ void RealTimeMonitor::updatePlots()
                 }
             }
         }
-        for (auto it = m_channelPlots.begin(); it != m_channelPlots.end(); ++it) {
-            if (it.value()) it.value()->replot(QCustomPlot::rpQueuedReplot);
+        for (const ChannelKey &channelKey : dirtyChannels) {
+            QCustomPlot *plot = m_channelPlots.value(channelKey, nullptr);
+            if (plot) {
+                plot->replot(QCustomPlot::rpQueuedReplot);
+            }
         }
+        m_lastPlottedPointCount = plottedPointCount;
+        m_lastRefreshElapsedMs = refreshTimer.nsecsElapsed() / 1000000.0;
+        if (m_averagePlotElapsedMs <= 0.0) {
+            m_averagePlotElapsedMs = m_lastPlotElapsedMs;
+        } else {
+            m_averagePlotElapsedMs = m_averagePlotElapsedMs * 0.85 + m_lastPlotElapsedMs * 0.15;
+        }
+        if (m_averageRefreshElapsedMs <= 0.0) {
+            m_averageRefreshElapsedMs = m_lastRefreshElapsedMs;
+        } else {
+            m_averageRefreshElapsedMs = m_averageRefreshElapsedMs * 0.85 + m_lastRefreshElapsedMs * 0.15;
+        }
+        updateStatisticsWidget();
     }
 }
 
@@ -1441,7 +1743,20 @@ void RealTimeMonitor::suspendRealtimeSubscription()
 
     m_subscriptionSuspendedByPage = true;
     m_suspendedSubscribedChannels = m_subscribedChannels;
+    m_lastPointsPerSecond = m_pointsReceived;
+    m_lastPacketsPerSecond = m_packetsReceived;
+    if (m_sampleRateStatusLabel) {
+        m_sampleRateStatusLabel->setText(QString("采样率: 请求 %1 Hz / 确认 %2 / 实测 %3")
+            .arg(m_sampleRate)
+            .arg(m_serverSampleRate > 0 ? QString("%1 Hz").arg(m_serverSampleRate) : QString("-"))
+            .arg(m_detectedSampleRate > 0 ? QString("%1 Hz").arg(m_detectedSampleRate) : QString("-")));
+    }
+    if (m_plotCostStatusLabel) {
+        m_plotCostStatusLabel->setText(QString("绘图: %1 ms").arg(m_lastRefreshElapsedMs, 0, 'f', 2));
+    }
     m_pointsReceived = 0;
+    m_packetsReceived = 0;
+    updateStatisticsWidget();
 
     if (m_plotTimer) {
         m_plotTimer->stop();
@@ -1556,6 +1871,8 @@ void RealTimeMonitor::clearAllData()
     m_latestTimestampUs = 0;
     m_statistics.reset();
     m_lastTimestampByChannel.clear();
+    m_lastPacketSequence = -1;
+    m_dirtyChannels.clear();
     m_detectedSampleRate = 0;
     m_effectiveSampleRate = effectiveSampleRate();
     m_mousePosLabel->setText(QStringLiteral("等待数据"));
@@ -1620,8 +1937,21 @@ void RealTimeMonitor::updateConnectionControls(bool connected)
 
 void RealTimeMonitor::updateDataRate()
 {
+    m_lastPointsPerSecond = m_pointsReceived;
+    m_lastPacketsPerSecond = m_packetsReceived;
+    if (m_sampleRateStatusLabel) {
+        m_sampleRateStatusLabel->setText(QString("采样率: 请求 %1 Hz / 确认 %2 / 实测 %3")
+            .arg(m_sampleRate)
+            .arg(m_serverSampleRate > 0 ? QString("%1 Hz").arg(m_serverSampleRate) : QString("-"))
+            .arg(m_detectedSampleRate > 0 ? QString("%1 Hz").arg(m_detectedSampleRate) : QString("-")));
+    }
+    if (m_plotCostStatusLabel) {
+        m_plotCostStatusLabel->setText(QString("绘图: %1 ms").arg(m_lastRefreshElapsedMs, 0, 'f', 2));
+    }
     m_dataRateLabel->setText(QString("数据速率: %1 点/秒").arg(m_pointsReceived));
     m_pointsReceived = 0;
+    m_packetsReceived = 0;
+    updateStatisticsWidget();
 }
 
 void RealTimeMonitor::updateChannelCount()
@@ -1676,13 +2006,123 @@ void RealTimeMonitor::applyServerSampleRate(int sampleRate)
     }
 }
 
-void RealTimeMonitor::recordSampleStatistics(const ChannelKey &key, qint64 timestampUs)
+void RealTimeMonitor::processSubscribeAck(const QJsonObject &obj)
+{
+    const int confirmedSampleRate = readSampleRateField(obj);
+    applyServerSampleRate(confirmedSampleRate);
+    qDebug() << "[onDataReceived] subscribe_ack received, confirmed sample_rate:" << confirmedSampleRate;
+}
+
+void RealTimeMonitor::applySampleRate(int sampleRate, bool resendSubscription)
+{
+    sampleRate = qBound(kMinSampleRate, sampleRate, kMaxSampleRate);
+    if (sampleRate == m_sampleRate) {
+        updateSampleRateComboText();
+        if (resendSubscription) {
+            resendCurrentSubscription();
+        }
+        return;
+    }
+
+    m_sampleRate = sampleRate;
+    m_serverSampleRate = 0;
+    m_detectedSampleRate = 0;
+    m_effectiveSampleRate = effectiveSampleRate();
+    m_statistics.reset();
+    m_lastTimestampByChannel.clear();
+    m_lastPacketSequence = -1;
+    m_dirtyChannels.clear();
+    m_lastPointsPerSecond = 0;
+    m_lastPacketsPerSecond = 0;
+    m_pointsReceived = 0;
+    m_packetsReceived = 0;
+
+    updateSampleRateComboText();
+    updateRingBufferCapacities();
+    updateStatisticsWidget();
+
+    if (m_statusBar) {
+        m_statusBar->showMessage(QString("采样率已请求 %1 Hz").arg(m_sampleRate), 2000);
+    }
+    if (resendSubscription) {
+        resendCurrentSubscription();
+    }
+}
+
+void RealTimeMonitor::updateSampleRateComboText()
+{
+    if (!m_sampleRateCombo) {
+        return;
+    }
+
+    QSignalBlocker blocker(m_sampleRateCombo);
+    int index = m_sampleRateCombo->findData(m_sampleRate);
+    if (index >= 0) {
+        m_sampleRateCombo->setCurrentIndex(index);
+    }
+    m_sampleRateCombo->setEditText(formatSampleRateText(m_sampleRate));
+}
+
+void RealTimeMonitor::resendCurrentSubscription()
+{
+    if (!m_isConnected || !m_realtimePageActive || m_subscriptionSuspendedByPage) {
+        return;
+    }
+    if (m_subscribedChannels.isEmpty()) {
+        sendUnsubscribeCommand();
+        return;
+    }
+    sendSubscribeCommand(m_subscribedChannels);
+}
+
+void RealTimeMonitor::recordPacketStatistics(const QJsonObject &obj, int sampleCount, qint64 newestTimestampUs, bool hasExplicitTimestamp)
+{
+    if (sampleCount <= 0) {
+        return;
+    }
+
+    m_statistics.packetCount++;
+    m_statistics.lastPacketSampleCount = sampleCount;
+    m_statistics.maxPacketSampleCount = qMax(m_statistics.maxPacketSampleCount, sampleCount);
+    m_statistics.packetSampleCountSum += sampleCount;
+
+    const qint64 sequence = readPacketSequence(obj);
+    if (sequence >= 0) {
+        if (m_lastPacketSequence >= 0) {
+            if (sequence <= m_lastPacketSequence) {
+                m_statistics.outOfOrderPackets++;
+            } else if (sequence > m_lastPacketSequence + 1) {
+                m_statistics.droppedPackets += sequence - m_lastPacketSequence - 1;
+            }
+        }
+        m_lastPacketSequence = sequence;
+    }
+
+    if (hasExplicitTimestamp && newestTimestampUs > 0) {
+        const double latencyMs = (QDateTime::currentMSecsSinceEpoch() * 1000.0 - newestTimestampUs) / 1000.0;
+        if (latencyMs >= 0.0) {
+            m_statistics.latencyCount++;
+            m_statistics.lastLatencyMs = latencyMs;
+            m_statistics.latencySumMs += latencyMs;
+            if (latencyMs > m_statistics.maxLatencyMs) {
+                m_statistics.maxLatencyMs = latencyMs;
+            }
+        }
+    }
+}
+
+void RealTimeMonitor::recordSampleStatistics(const ChannelKey &key, qint64 timestampUs, bool hasExplicitTimestamp)
 {
     if (timestampUs <= 0) {
         return;
     }
 
     m_statistics.receivedPoints++;
+    if (hasExplicitTimestamp) {
+        m_statistics.serverTimestampPoints++;
+    } else {
+        m_statistics.estimatedTimestampPoints++;
+    }
     if (m_lastTimestampByChannel.contains(key)) {
         const qint64 previous = m_lastTimestampByChannel.value(key);
         const qint64 deltaUs = timestampUs - previous;
@@ -1727,6 +2167,14 @@ void RealTimeMonitor::updateStatisticsWidget()
                                              m_detectedSampleRate,
                                              m_effectiveSampleRate > 0 ? m_effectiveSampleRate : effectiveSampleRate(),
                                              currentRingBufferCapacity(),
+                                             m_lastPointsPerSecond,
+                                             m_lastPacketsPerSecond,
+                                             m_subscribedChannels.size(),
+                                             m_lastPlottedPointCount,
+                                             m_lastPlotElapsedMs,
+                                             m_averagePlotElapsedMs,
+                                             m_lastRefreshElapsedMs,
+                                             m_averageRefreshElapsedMs,
                                              m_statistics);
     }
 }
@@ -1876,7 +2324,7 @@ void RealTimeMonitor::processChannelList(const QJsonObject &obj)
 // type 字段标识通道类型，channel_id/id 只表示 id
 void RealTimeMonitor::processSample(const QJsonObject &obj)
 {
-    applyServerSampleRate(obj.value("sampleRate").toInt(obj.value("sample_rate").toInt(0)));
+    applyServerSampleRate(readSampleRateField(obj));
 
     // 优先从 type 字段读取通道类型
     QString typeStr = obj.value("type").toString();
@@ -1895,12 +2343,24 @@ void RealTimeMonitor::processSample(const QJsonObject &obj)
     }
 
     QJsonArray samples = obj.value("samples").toArray();
+    bool hasExplicitTimestamp = false;
+    bool generatedTimestamps = false;
+    for (const QJsonValue &sampleValue : samples) {
+        if (sampleValue.isObject() && hasTimestampField(sampleValue.toObject())) {
+            hasExplicitTimestamp = true;
+            break;
+        }
+    }
     if (samples.isEmpty() && obj.contains("values")) {
         const QJsonArray values = obj.value("values").toArray();
         const qint64 firstTimestampUs = readTimestampUs(obj);
-        const int frameSampleRate = obj.value("sampleRate").toInt(
-            obj.value("sample_rate").toInt(m_serverSampleRate > 0 ? m_serverSampleRate : m_sampleRate));
+        const int packetSampleRate = readSampleRateField(obj);
+        const int frameSampleRate = packetSampleRate > 0
+            ? packetSampleRate
+            : (m_serverSampleRate > 0 ? m_serverSampleRate : m_sampleRate);
         const double intervalUs = frameSampleRate > 0 ? 1000000.0 / frameSampleRate : 0.0;
+        hasExplicitTimestamp = firstTimestampUs > 0 && hasTimestampField(obj);
+        generatedTimestamps = true;
         for (int i = 0; i < values.size(); ++i) {
             QJsonObject sample;
             sample["timestamp_us"] = static_cast<double>(firstTimestampUs + qRound64(intervalUs * i));
@@ -1911,6 +2371,7 @@ void RealTimeMonitor::processSample(const QJsonObject &obj)
     if (samples.isEmpty()) return;
 
     m_pointsReceived += samples.size();
+    m_packetsReceived++;
     if (!m_subscribedChannels.contains(key)) {
         return;
     }
@@ -1929,6 +2390,7 @@ void RealTimeMonitor::processSample(const QJsonObject &obj)
     auto &buffer = m_dataBuffer[key];
     buffer.setCapacity(currentRingBufferCapacity());
     int addedCount = 0;
+    qint64 newestTimestampUs = 0;
     for (int i = 0; i < samples.size(); ++i) {
         QJsonObject sample = samples[i].toObject();
         qint64 timestampUs = readTimestampUs(sample);
@@ -1940,15 +2402,19 @@ void RealTimeMonitor::processSample(const QJsonObject &obj)
         }
 
         buffer.append(timestampUs, value);
-        recordSampleStatistics(key, timestampUs);
+        recordSampleStatistics(key, timestampUs, !generatedTimestamps && hasExplicitTimestamp && hasTimestampField(sample));
         addedCount++;
+        newestTimestampUs = qMax(newestTimestampUs, timestampUs);
         if (timestampUs > m_latestTimestampUs) {
             m_latestTimestampUs = timestampUs;
             m_maxTime = timestampUs / 1000000.0;
         }
     }
 
-    Q_UNUSED(addedCount);
+    recordPacketStatistics(obj, addedCount, newestTimestampUs, hasExplicitTimestamp);
+    if (addedCount > 0) {
+        m_dirtyChannels.insert(key);
+    }
     updateStatisticsWidget();
 }
 
@@ -1995,6 +2461,7 @@ void RealTimeMonitor::processRms(const QJsonObject &obj)
             m_latestTimestampUs = timestampUs;
             m_maxTime = epochSec;
         }
+        m_dirtyChannels.insert(key);
     }
 }
 

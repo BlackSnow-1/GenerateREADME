@@ -6,6 +6,7 @@
 #include <QTimer>
 #include <QMap>
 #include <QSet>
+#include <QVector>
 #include <QListWidget>
 #include <QScrollArea>
 #include <QPushButton>
@@ -100,6 +101,7 @@ public:
     int size() const { return m_count; }
     bool isEmpty() const { return m_count == 0; }
     qint64 latestTimestampUs() const;
+    int countSince(double minEpochSec) const;
     void toVectors(double minEpochSec, QVector<double> &times, QVector<double> &values) const;
 
 private:
@@ -112,13 +114,25 @@ struct DataStatistics {
     void reset();
 
     qint64 receivedPoints = 0;
+    qint64 packetCount = 0;
+    qint64 droppedPackets = 0;
+    qint64 outOfOrderPackets = 0;
+    qint64 packetSampleCountSum = 0;
+    qint64 serverTimestampPoints = 0;
+    qint64 estimatedTimestampPoints = 0;
     qint64 droppedPoints = 0;
     qint64 outOfOrderPoints = 0;
     qint64 timeRollbackPoints = 0;
     qint64 intervalCount = 0;
+    qint64 latencyCount = 0;
+    int lastPacketSampleCount = 0;
+    int maxPacketSampleCount = 0;
     double intervalSumUs = 0.0;
     double minIntervalUs = 0.0;
     double maxIntervalUs = 0.0;
+    double lastLatencyMs = 0.0;
+    double latencySumMs = 0.0;
+    double maxLatencyMs = 0.0;
 };
 
 class DataStatisticsWidget : public QGroupBox
@@ -131,6 +145,14 @@ public:
                           int detectedSampleRate,
                           int effectiveSampleRate,
                           int cacheCapacity,
+                          int pointsPerSecond,
+                          int packetsPerSecond,
+                          int channelCount,
+                          int plottedPointCount,
+                          double lastPlotElapsedMs,
+                          double averagePlotElapsedMs,
+                          double lastRefreshElapsedMs,
+                          double averageRefreshElapsedMs,
                           const DataStatistics &stats);
 
 signals:
@@ -142,15 +164,27 @@ private:
     QLabel *m_detectedSampleRateLabel = nullptr;
     QLabel *m_effectiveSampleRateLabel = nullptr;
     QLabel *m_cacheCapacityLabel = nullptr;
-    QLabel *m_sampleRateLabel = nullptr;
+    QLabel *m_channelCountValueLabel = nullptr;
+    QLabel *m_pointsPerSecondLabel = nullptr;
+    QLabel *m_packetsPerSecondLabel = nullptr;
+    QLabel *m_packetCountLabel = nullptr;
+    QLabel *m_packetSamplesLabel = nullptr;
+    QLabel *m_plotPointCountLabel = nullptr;
+    QLabel *m_plotElapsedLabel = nullptr;
+    QLabel *m_averagePlotElapsedLabel = nullptr;
+    QLabel *m_refreshElapsedLabel = nullptr;
+    QLabel *m_averageRefreshElapsedLabel = nullptr;
     QLabel *m_receivedLabel = nullptr;
     QLabel *m_theoreticalIntervalLabel = nullptr;
     QLabel *m_avgIntervalLabel = nullptr;
     QLabel *m_maxIntervalLabel = nullptr;
     QLabel *m_minIntervalLabel = nullptr;
     QLabel *m_dropLabel = nullptr;
+    QLabel *m_packetDropLabel = nullptr;
+    QLabel *m_packetOutOfOrderLabel = nullptr;
     QLabel *m_outOfOrderLabel = nullptr;
     QLabel *m_rollbackLabel = nullptr;
+    QLabel *m_latencyLabel = nullptr;
     QLabel *m_statusLabel = nullptr;
     QPushButton *m_resetButton = nullptr;
 };
@@ -215,6 +249,7 @@ private slots:
     void onPauseResume();
     void onTimeWindowChanged(int index);
     void onSampleRateChanged(int index);
+    void onSampleRateEditingFinished();
     void onAutoScaleY();
     void onToggleLegend();
     void onDataTypeChanged(int index);
@@ -241,6 +276,8 @@ private:
     QDialog *m_statisticsDialog;
     QLabel *m_connStatusLabel;
     QLabel *m_dataRateLabel;
+    QLabel *m_sampleRateStatusLabel;
+    QLabel *m_plotCostStatusLabel;
     QLabel *m_channelCountLabel;
     QLabel *m_mousePosLabel;
     QAction *m_pauseAction;
@@ -309,9 +346,22 @@ private:
     qint64 m_latestTimestampUs;
     DataStatistics m_statistics;
     QMap<ChannelKey, qint64> m_lastTimestampByChannel;
+    QSet<ChannelKey> m_dirtyChannels;
+    QMap<ChannelKey, QVector<double>> m_plotTimeScratch;
+    QMap<ChannelKey, QVector<double>> m_plotValueScratch;
+    qint64 m_lastPacketSequence;
+    int m_autoScaleFrameCounter;
 
     // 数据速率统计
     int m_pointsReceived;
+    int m_packetsReceived;
+    int m_lastPointsPerSecond;
+    int m_lastPacketsPerSecond;
+    int m_lastPlottedPointCount;
+    double m_lastPlotElapsedMs;
+    double m_averagePlotElapsedMs;
+    double m_lastRefreshElapsedMs;
+    double m_averageRefreshElapsedMs;
     QTimer *m_rateTimer;
     QTimer *m_plotTimer;
 
@@ -344,9 +394,14 @@ private:
     int detectedSampleRate() const;
     int effectiveSampleRate() const;
     void applyServerSampleRate(int sampleRate);
-    void recordSampleStatistics(const ChannelKey &key, qint64 timestampUs);
+    void applySampleRate(int sampleRate, bool resendSubscription);
+    void updateSampleRateComboText();
+    void resendCurrentSubscription();
+    void recordPacketStatistics(const QJsonObject &obj, int sampleCount, qint64 newestTimestampUs, bool hasExplicitTimestamp);
+    void recordSampleStatistics(const ChannelKey &key, qint64 timestampUs, bool hasExplicitTimestamp);
     void updateStatisticsWidget();
     void processHandshakeAck(const QJsonObject &obj);
+    void processSubscribeAck(const QJsonObject &obj);
     void processChannelList(const QJsonObject &obj);
     void processSample(const QJsonObject &obj);
     void processRms(const QJsonObject &obj);
