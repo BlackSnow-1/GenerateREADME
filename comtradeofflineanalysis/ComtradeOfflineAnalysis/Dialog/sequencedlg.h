@@ -11,7 +11,7 @@
 #include <QCheckBox>
 #include <QTableWidgetItem>
 #include <QGroupBox>
-#include <QToolButton>>
+#include <QToolButton>
 class SequenceUnit
 {
 public:

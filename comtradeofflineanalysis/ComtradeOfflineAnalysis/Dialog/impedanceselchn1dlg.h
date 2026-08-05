@@ -17,16 +17,16 @@ public:
     QStringList m_ListA1;
     QStringList m_ListA2;
     QStringList m_ListA3;
-    double m_Val[4];// R1  jX1   R0  jX0
-    int m_Chk[3];//A1 A2 A3 Countercurrent
+    double m_Val[4]{};// R1  jX1   R0  jX0
+    int m_Chk[3]{};//A1 A2 A3 Countercurrent
 private:
     ComtradeInfo *m_pInfo;
-    QComboBox *m_pBoxV[3];
-    QComboBox *m_pBoxA1[3];
-    QComboBox *m_pBoxA2[3];
-    QComboBox *m_pBoxA3[3];
-    QLineEdit *m_pEdit[4];
-    QCheckBox *m_pChkA[3];
+    QComboBox *m_pBoxV[3]{};
+    QComboBox *m_pBoxA1[3]{};
+    QComboBox *m_pBoxA2[3]{};
+    QComboBox *m_pBoxA3[3]{};
+    QLineEdit *m_pEdit[4]{};
+    QCheckBox *m_pChkA[3]{};
     void AddItems(QComboBox **pBox,int index);
     void CheckList(QComboBox **pBox,QStringList &list);
 public slots:

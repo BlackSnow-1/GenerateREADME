@@ -30,7 +30,7 @@ void VoltageModuleConfigWidget::refreshData()
 
 void VoltageModuleConfigWidget::setupUI()
 {
-    QVBoxLayout *mainLayout = new QVBoxLayout(this);
+    auto *mainLayout = new QVBoxLayout(this);
     mainLayout->setContentsMargins(10, 10, 10, 10);
     mainLayout->setSpacing(10);
 
@@ -80,8 +80,8 @@ void VoltageModuleConfigWidget::setupUI()
     m_tableView->setColumnWidth(9, 100);    // 标度因子
 
     // 按钮组
-    QWidget *buttonWidget = new QWidget(this);
-    QHBoxLayout *buttonLayout = new QHBoxLayout(buttonWidget);
+    auto *buttonWidget = new QWidget(this);
+    auto *buttonLayout = new QHBoxLayout(buttonWidget);
     buttonLayout->setContentsMargins(0, 0, 0, 0);
 
     m_addButton = new QPushButton("添加", this);

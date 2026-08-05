@@ -45,8 +45,8 @@ private:
     QStringList m_strListA11;
     QStringList m_strListA12;
     QStringList m_strListA13;
-    double m_Val[4];
-    int m_nChk[3];
+    double m_Val[4]{};
+    int m_nChk[3]{};
     bool m_startShow;
     int m_stT;
     int m_endT;
@@ -63,7 +63,7 @@ private:
     QSpinBox *m_pSpinBox2;
     QToolButton *m_pPlay;//
 //    QPushButton *m_pPause;//
-    QPushButton *m_pRePlay;
+    QPushButton *m_pRePlay{};
 //    ImpedanceTableRow m_Row[3];
     void RefreshTable1();
     void SetTable2(QStringList &list1,QStringList &list2,QStringList &list3,QStringList &list4);

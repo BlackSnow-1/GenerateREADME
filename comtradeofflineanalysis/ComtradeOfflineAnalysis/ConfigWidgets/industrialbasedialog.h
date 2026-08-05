@@ -15,8 +15,9 @@
 #include <QPushButton>
 #include <QDialogButtonBox>
 #include <QMessageBox>
+#include <QScreen>
+#include <QGuiApplication>
 #include <QApplication>
-#include <QDesktopWidget>
 #include <QFontDatabase>
 
 /**

@@ -11,7 +11,7 @@
 #include <QGroupBox>
 #include <QLabel>
 #include <QMessageBox>
-#include <QRegExp>
+#include <QRegularExpression>
 #include "currentmoduleconfigwidget.h"
 #include "voltagemoduleconfigwidget.h"
 #include "digitalmoduleconfigwidget.h"
