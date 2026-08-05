@@ -2207,9 +2207,9 @@ bool DatabaseManager::saveBusConfig(const QVariantMap& busConfig)
     bool ok = false;
 
     auto bindChannelId = [&](const QString &placeholder, const QVariant &value) {
-        int id = value.toInt();
+        const int id = value.toInt();
         if (id <= 0)
-            query.bindValue(placeholder, QVariant(QVariant::Int)); // NULL
+            query.bindValue(placeholder, QVariant(QMetaType::fromType<int>()));
         else
             query.bindValue(placeholder, id);
     };
@@ -4564,7 +4564,7 @@ bool DatabaseManager::saveTransformerConfig(const QVariantMap& config)
     QSqlQuery query(m_database);
     auto bindInt = [&](const QString &name, int value) {
         if (value <= 0)
-            query.bindValue(name, QVariant(QVariant::Int));
+            query.bindValue(name, QVariant(QMetaType::fromType<int>()));
         else
             query.bindValue(name, value);
     };

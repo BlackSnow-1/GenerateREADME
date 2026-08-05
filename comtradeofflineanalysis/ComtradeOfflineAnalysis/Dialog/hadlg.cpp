@@ -243,7 +243,7 @@ void HADlg::SetChart()
     for(int i = 1;i<fft;i++)
     {
         QString str = m_pMode->data(m_pMode->index(m_selRow,2+i,QModelIndex())).toString();
-        QStringList strList = str.split(';',QString::SkipEmptyParts,Qt::CaseInsensitive);
+        QStringList strList = str.split(';',Qt::SkipEmptyParts,Qt::CaseInsensitive);
 
         if(strList.size() != 2)
             list.push_back(0);
@@ -258,9 +258,9 @@ void HADlg::SetChart()
         }
     }
 
-    QString str1 = m_pMode->data(m_pMode->index(m_selRow,0,QModelIndex())).toString();
+    const QString str1 = m_pMode->data(m_pMode->index(m_selRow,0,QModelIndex())).toString();
 //    qDebug()<<str1;
-    QStringList strList1 = str1.split(':',QString::SkipEmptyParts,Qt::CaseInsensitive);
+    QStringList strList1 = str1.split(':',Qt::SkipEmptyParts,Qt::CaseInsensitive);
 //    qDebug()<<strList1;
 
     QColor col(Qt::gray);

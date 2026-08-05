@@ -1,6 +1,5 @@
 #include "softsettingdlg.h"
 #include <QLabel>
-#include <QVBoxLayout>
 #include <QHBoxLayout>
 SoftSettingDlg::SoftSettingDlg()
 {
@@ -30,15 +29,11 @@ SoftSettingDlg::SoftSettingDlg()
     pH3->addWidget(pLabel2);
     pH3->addWidget(m_pDftWindowModeBox);
 
-    /*
-    QSpinBox *m_pZeroPctSpn;
-    QSpinBox *m_pZeroValSpn;
 
-*/
     QLabel *pLabel5 = new QLabel(tr("Zero Drift Threshold(Secondary)[val]"));
 
-    QRegExp reg("[0-9.0-9]+$");
-    QRegExpValidator *vali = new QRegExpValidator(reg);
+    QRegularExpression reg("^[0-9.]+$");
+    QRegularExpressionValidator *vali = new QRegularExpressionValidator(reg, this); // 建议加上 parent (如 this) 防内存泄漏
     m_pZeroValEdt = new QLineEdit;
     m_pZeroValEdt->setValidator(vali);
     m_pZeroValEdt->setFixedWidth(80);

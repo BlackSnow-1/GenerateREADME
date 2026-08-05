@@ -616,7 +616,7 @@ void SequenceDlg::slotCheckBox(int c)
     if(pBox == nullptr)
         return;
     QString str = pBox->objectName();
-    QStringList strList = str.split(':',QString::SkipEmptyParts);
+    QStringList strList = str.split(':',Qt::SkipEmptyParts);
     if(strList.size() != 2)
         return;
     int lr = strList[0].toInt();

@@ -85,21 +85,21 @@ SetLabelDlg::SetLabelDlg(ComtradeInfo *pInfo,const LabelInfo &labelInfo)
 
     QLabel *pLabel2 = new QLabel(tr("Sampling Index"));
     m_pEdtPoint = new QLineEdit;
-    QRegExp exp("[0-9]*");
-    m_pEdtPoint->setValidator(new QRegExpValidator(exp));
+    QRegularExpression exp("[0-9]*");
+    m_pEdtPoint->setValidator(new QRegularExpressionValidator(exp));
     m_pEdtPoint->setAlignment(Qt::AlignCenter);
     if(labelInfo.m_T >=0)
         m_pEdtPoint->setText(QString("%1").arg(labelInfo.m_T+1));
 
     QLabel *pLabel3 = new QLabel(tr("X Opp Pos."));
     m_pEdtPosX = new QLineEdit;
-    m_pEdtPosX->setValidator(new QRegExpValidator(exp));
+    m_pEdtPosX->setValidator(new QRegularExpressionValidator(exp));
     m_pEdtPosX->setAlignment(Qt::AlignCenter);
     m_pEdtPosX->setText(QString("%1").arg(labelInfo.m_xAdd));
 
     QLabel *pLabel4 = new QLabel(tr("Y Opp Pos."));
     m_pEdtPosY = new QLineEdit;
-    m_pEdtPosY->setValidator(new QRegExpValidator(exp));
+    m_pEdtPosY->setValidator(new QRegularExpressionValidator(exp));
     m_pEdtPosY->setAlignment(Qt::AlignCenter);
     m_pEdtPosY->setText(QString("%1").arg(labelInfo.m_yAdd));
 

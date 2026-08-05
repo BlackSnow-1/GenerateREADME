@@ -79,12 +79,12 @@ ChannelACSetDlg::ChannelACSetDlg(int chn,int AorD,ComtradeInfo *pInfo)
     QLabel *pLabel4 = new QLabel(tr("Primary:"));
     QLabel *pLabel5 = new QLabel(tr("Secondary:"));
     m_pFirstEdt = new QLineEdit;
-    QRegExp exp("[0-9.0-9]*");
-    m_pFirstEdt->setValidator(new QRegExpValidator(exp,this));
+    QRegularExpression exp("[0-9.0-9]*");
+    m_pFirstEdt->setValidator(new QRegularExpressionValidator(exp,this));
     m_pFirstEdt->setText(QString("%1").arg(m_Iter->m_fPrimary));
     m_pFirstEdt->setAlignment(Qt::AlignCenter);
     m_pSecEdt = new QLineEdit;
-    m_pSecEdt->setValidator(new QRegExpValidator(exp,this));
+    m_pSecEdt->setValidator(new QRegularExpressionValidator(exp,this));
     m_pSecEdt->setText(QString("%1").arg(m_Iter->m_fSecondary));
     m_pSecEdt->setAlignment(Qt::AlignCenter);
     QHBoxLayout *pH1 = new QHBoxLayout;

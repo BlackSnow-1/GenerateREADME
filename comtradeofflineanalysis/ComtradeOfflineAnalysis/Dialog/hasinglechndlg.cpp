@@ -95,7 +95,7 @@ void HaSingleChnDlg::SetChart()
             list.push_back(0);
         else
         {
-            str.remove(QRegExp("%"));
+            str.remove('%');
             list.push_back(str.toDouble());
         }
     }

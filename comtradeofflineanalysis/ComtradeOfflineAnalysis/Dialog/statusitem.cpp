@@ -10,8 +10,7 @@ StatusItem::StatusItem(QWidget *parent)
     QHBoxLayout *pMain= new QHBoxLayout(this);
     pMain->addWidget(m_pPic);
     pMain->addWidget(m_pData);
-    pMain->setMargin(0);
-    pMain->setSpacing(0);
+    pMain->setContentsMargins(0, 0, 0, 0);
     m_pPic->setFixedSize(QSize(24,24));
 }
 void StatusItem::SetStatus(int stat)//1 uper -1 lower

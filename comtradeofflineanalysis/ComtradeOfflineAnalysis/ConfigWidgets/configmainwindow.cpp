@@ -3,6 +3,7 @@
 #include "primarycomponentwidget.h"
 #include "../Config/configmodel.h"
 #include <QDebug>
+#include <qhostaddress.h>
 
 // NetworkConfigWidget 实现
 NetworkConfigWidget::NetworkConfigWidget(QWidget *parent)
@@ -190,9 +191,25 @@ void NetworkConfigWidget::refreshAllConfigs()
 
 bool NetworkConfigWidget::isValidUrl(const QString& url)
 {
-    // 简单的URL格式验证：IP:端口
-    QRegExp urlRegex("^\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}:\\d{1,5}$");
-    return urlRegex.exactMatch(url);
+    QStringList parts = url.split(':');
+    if (parts.size() != 2) {
+        return false;
+    }
+
+    // 1. 验证 IP 地址是否合法 (严格校验，过滤掉 999.999.999.999 这种)
+    QHostAddress address;
+    if (!address.setAddress(parts[0])) {
+        return false;
+    }
+
+    // 2. 验证端口号是否在合法范围 (1-65535)
+    bool ok;
+    const int port = parts[1].toInt(&ok);
+    if (!ok || port <= 0 || port > 65535) {
+        return false;
+    }
+
+    return true;
 }
 
 // ConfigMainWindow 实现

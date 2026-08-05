@@ -1539,7 +1539,7 @@ void RealTimeMonitor::rebuildSubplots()
 
     clearAllSubplots();
 
-    QList<ChannelKey> sortedKeys = m_subscribedChannels.toList();
+    QList<ChannelKey> sortedKeys = m_subscribedChannels.values();
     std::sort(sortedKeys.begin(), sortedKeys.end());
 
     for (const ChannelKey &channelKey : sortedKeys) {

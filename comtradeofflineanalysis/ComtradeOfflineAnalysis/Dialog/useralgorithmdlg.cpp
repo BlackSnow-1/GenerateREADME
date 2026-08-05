@@ -8,17 +8,11 @@
 #include <QTextCharFormat>
 #include <QFileDialog>
 #include <QMessageBox>
-#include <QTextCodec>
 #include <QDebug>
 #define LEFT_W      320
 #define RIGHT_W     320
 #define FUN_W       150
-/////////////////////////////////////////////////////////////////////////////////////
-//template <typename T>
-//T multiply(T p)
-//{
-//    return T (p*2);
-//}
+
 
 int CheckPara(QString &in,QString &strErrInfo)
 {
@@ -34,7 +28,7 @@ int CheckPara(QString &in,QString &strErrInfo)
         strErrInfo = QObject::tr("Input is not an equation.");
         return 2;
     }
-    QStringList strInList = in.split("=",QString::KeepEmptyParts);
+    QStringList strInList = in.split("=",Qt::KeepEmptyParts);
     if(strInList.size() != 2)
     {
         strErrInfo = QObject::tr("Input is not an equation,too many \"=\".");
@@ -71,8 +65,8 @@ int CheckPara(QString &in,QString &strErrInfo)
              return 6;
          }
          QString strTmp = strInList[1].mid(nst,nend-nst+1);
-         strTmp.remove(QRegExp("\""));
-         QStringList listTmp = strTmp.split(":",QString::KeepEmptyParts);
+         strTmp.remove(QRegularExpression("\""));
+         QStringList listTmp = strTmp.split(":",Qt::KeepEmptyParts);
          if(listTmp.size() != 2)
          {
              strErrInfo = QObject::tr("Syntax Error");
@@ -90,7 +84,7 @@ int GetPar(QString &in,int nPoint,QList<Para> &ParaList,QString& strChn,QString 
 {
     QString strIndex("\"");
     int nCount= in.count("=",Qt::CaseInsensitive);
-    QStringList strInList = in.split("=",QString::KeepEmptyParts);
+    QStringList strInList = in.split("=",Qt::KeepEmptyParts);
     //模拟通道的名字
     nCount = strInList[0].count("\"");
     int nst = 0;
@@ -114,15 +108,15 @@ int GetPar(QString &in,int nPoint,QList<Para> &ParaList,QString& strChn,QString 
 
          tmp.paraID = QString("para%1").arg(i+1);
          tmp.paraID1 = QString("para%1[i]").arg(i+1);
-         strTmp.remove(QRegExp("\""));
-         QStringList listTmp = strTmp.split(":",QString::KeepEmptyParts);
+         strTmp.remove('"');
+         QStringList listTmp = strTmp.split(":",Qt::KeepEmptyParts);
          tmp.chn = listTmp[0].toInt();
          nst = nend+1;
          ParaList.push_back(tmp);
     }
     for(int i = 0;i<ParaList.size();i++)
     {
-        strInList[1].replace(QRegExp(ParaList[i].str),ParaList[i].paraID1);
+        strInList[1].replace(QRegularExpression(ParaList[i].str),ParaList[i].paraID1);
     }
     QString strFor = QString("for(var i := 0;i<%1;i+=1){result1[i] := ").arg(nPoint);
     out = strFor + strInList[1].toLower() +";};";
@@ -1245,13 +1239,18 @@ void UserAlgorithmDlg::slotBtnLoad()
     }
     QByteArray byt = file.readAll();
     file.close();
-//    QTextCodec::Conver
-    QTextCodec::ConverterState state;
-    QString str = QTextCodec::codecForName("UTF-8")->toUnicode(byt.constData(),byt.size(),&state);
-    if(state.invalidChars>0)
+
+    // 【修改点 8】：使用 Qt6 新的 QStringDecoder 替代 QTextCodec
+    QStringDecoder decoderUtf8(QStringConverter::Utf8);
+    QString str = decoderUtf8(byt);
+
+    // 如果 UTF-8 解码发生错误 (包含无效字符)，则回退到系统本地编码（在中文 Windows 系统下通常就是 GBK）
+    if(decoderUtf8.hasError())
     {
-        str = QTextCodec::codecForName("GBK")->toUnicode(byt);
+        QStringDecoder decoderLocal(QStringConverter::System);
+        str = decoderLocal(byt);
     }
+
     m_pTEdtInput->setText(str);
 }
 void UserAlgorithmDlg::slotMathTableClicked(int row,int column)

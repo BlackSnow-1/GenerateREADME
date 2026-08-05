@@ -259,9 +259,11 @@ void WaveWidget::DrawMark(QPainter &painter,const LabelInfo& info)
     yPt = iter->m_yMidView - yValue * tmpScale;
     if(!m_WaveRt.contains(xPt,yPt))
         return;
+
     QFontMetrics fm(font());
-    int width = fm.width(info.m_strInfo)+4;
+    int width = fm.horizontalAdvance(info.m_strInfo) + 4;
     int height = fm.height()+4;
+
     QRect rtMark;
     int ytop = iter->m_yTopView +1 + info.m_yAdd;
     QPoint ptM;
@@ -899,19 +901,18 @@ void WaveWidget::slotYPull(int chn,int AorD,bool bPull)
 }
 void WaveWidget::wheelEvent(QWheelEvent *ev)
 {
-    if(ev->delta()>0)
+    // 【Qt6 新写法】提取 Y 轴的滚动量
+    if(ev->angleDelta().y() > 0)
     {
         slotVWheelMv(1);
     }
-    else
+    else if(ev->angleDelta().y() < 0) // 最好明确判断小于 0，因为有极小概率等于 0
     {
         slotVWheelMv(-1);
     }
 }
-//void WaveWidget::mouseReleaseEvent(QMouseEvent *ev)
-//{
 
-//}
+
 int WaveWidget::GetTfromPix(QPoint &pt)
 {
     if(!m_WaveRt.contains(pt))

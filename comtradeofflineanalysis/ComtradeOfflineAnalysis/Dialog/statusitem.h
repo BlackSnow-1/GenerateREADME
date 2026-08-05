@@ -13,9 +13,6 @@ public:
 private:
     QLabel *m_pPic;
     QLabel *m_pData;
-
-signals:
-
 };
 
 #endif // STATUSITEM_H

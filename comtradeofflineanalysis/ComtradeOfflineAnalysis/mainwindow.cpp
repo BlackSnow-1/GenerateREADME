@@ -12,7 +12,6 @@
 #include <QString>
 #include <QVector>
 #include <QFile>
-#include <QTextCodec>
 #include <QDataStream>
 #include <QFileInfo>
 #include <QMessageBox>
@@ -81,8 +80,8 @@ void getline(QFile &file,QStringList &data,bool split)
 {
     char tmpData[1024];
     qint64 len = file.readLine(tmpData,1024);
-    QTextCodec *codec = QTextCodec::codecForName("UTF-8");
-    QString str = codec->toUnicode(tmpData);
+    QStringDecoder decoder(QStringConverter::Utf8);
+    QString str = decoder(tmpData);
     str.replace("\n","\0");
     if(split)
        data =str.split(QString(","));
@@ -132,13 +131,13 @@ MainWindow::MainWindow(QWidget *parent) :
     };
 
     QAction *createBackupAction = new QAction(QIcon(QPixmap(":res/Icon/Insert.ico")), QString::fromUtf8("创建备份版本..."), this);
-    createBackupAction->setShortcut(QKeySequence(Qt::CTRL + Qt::SHIFT + Qt::Key_B));
+    createBackupAction->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_B));
     registerWindowAction(createBackupAction);
     connect(createBackupAction, &QAction::triggered, this, &MainWindow::onCreateBackup);
     configMenu->addAction(createBackupAction);
 
     QAction *versionMgrAction = new QAction(QIcon(QPixmap(":res/Icon/Note.ico")), QString::fromUtf8("版本历史..."), this);
-    versionMgrAction->setShortcut(QKeySequence(Qt::CTRL + Qt::SHIFT + Qt::Key_H));
+    versionMgrAction->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_H));
     registerWindowAction(versionMgrAction);
     connect(versionMgrAction, &QAction::triggered, this, &MainWindow::onOpenVersionManager);
     configMenu->addAction(versionMgrAction);
@@ -161,7 +160,7 @@ MainWindow::MainWindow(QWidget *parent) :
     recordMenu->addAction(recordMgrAction);
 
     QAction *manualRecordAction = new QAction(QIcon(QPixmap(":res/Icon/ASet.ico")), QString::fromUtf8("手动录波..."), this);
-    manualRecordAction->setShortcut(QKeySequence(Qt::CTRL + Qt::SHIFT + Qt::Key_R));
+    manualRecordAction->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_R));
     registerWindowAction(manualRecordAction);
     connect(manualRecordAction, &QAction::triggered, this, [this]() {
         if (!m_realTimeMonitor)
@@ -214,10 +213,10 @@ MainWindow::MainWindow(QWidget *parent) :
         connect(menuShortcut, &QShortcut::activatedAmbiguously, this, showMenu);
     };
 
-    addMenuShortcut(ui->menuFile_F, QKeySequence(Qt::ALT + Qt::Key_F));
-    addMenuShortcut(configMenu, QKeySequence(Qt::ALT + Qt::Key_C));
-    addMenuShortcut(recordMenu, QKeySequence(Qt::ALT + Qt::Key_R));
-    addMenuShortcut(ui->menuHelp_H, QKeySequence(Qt::ALT + Qt::Key_H));
+    addMenuShortcut(ui->menuFile_F, QKeySequence(Qt::ALT | Qt::Key_F));
+    addMenuShortcut(configMenu, QKeySequence(Qt::ALT | Qt::Key_C));
+    addMenuShortcut(recordMenu, QKeySequence(Qt::ALT | Qt::Key_R));
+    addMenuShortcut(ui->menuHelp_H, QKeySequence(Qt::ALT | Qt::Key_H));
 }
 
 void MainWindow::setupUI()

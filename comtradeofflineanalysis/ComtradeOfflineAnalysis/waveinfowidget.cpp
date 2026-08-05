@@ -272,11 +272,12 @@ void WaveInfoWidget::SetMouseMenuR()
 }
 void WaveInfoWidget::wheelEvent(QWheelEvent *ev)
 {
-    if(ev->delta()>0)
+    // 【Qt6 新写法】提取 Y 轴的滚动量
+    if(ev->angleDelta().y() > 0)
     {
         emit signalWheel(1);
     }
-    else
+    else if(ev->angleDelta().y() < 0) // 最好明确判断小于 0，因为有极小概率等于 0
     {
         emit signalWheel(-1);
     }

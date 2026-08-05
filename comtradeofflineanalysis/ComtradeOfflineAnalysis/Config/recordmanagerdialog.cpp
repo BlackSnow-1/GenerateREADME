@@ -205,7 +205,7 @@ static bool parseCfgBasicInfo(const QString &cfgPath, QDateTime &startTime, doub
     }
 
     QTextStream stream(&file);
-    stream.setCodec("UTF-8");
+    stream.setEncoding(QStringConverter::Utf8);
 
     // 跳过第一行（站名,记录设备,修改年份）
     QString line = stream.readLine();
@@ -227,8 +227,8 @@ static bool parseCfgBasicInfo(const QString &cfgPath, QDateTime &startTime, doub
         return false;
     }
     // 提取数字部分（去掉末尾的 A/D 等字母）
-    int chnA = QString(parts[1]).remove(QRegExp("[^0-9]")).toInt();
-    int chnD = QString(parts[2]).remove(QRegExp("[^0-9]")).toInt();
+    int chnA = QString(parts[1]).remove(QRegularExpression("\\D")).toInt();
+    int chnD = QString(parts[2]).remove(QRegularExpression("\\D")).toInt();
 
     // 跳过模拟通道和数字通道
     for (int i = 0; i < chnA + chnD; ++i) {
@@ -301,7 +301,7 @@ static bool parseCfgBasicInfo(const QString &cfgPath, QDateTime &startTime, doub
     if (freqNum > 0) {
         file.open(QIODevice::ReadOnly | QIODevice::Text);
         QTextStream stream2(&file);
-        stream2.setCodec("UTF-8");
+        stream.setEncoding(QStringConverter::Utf8);
         // 跳过前几行到频率段
         stream2.readLine(); // 第1行
         stream2.readLine(); // 第2行
