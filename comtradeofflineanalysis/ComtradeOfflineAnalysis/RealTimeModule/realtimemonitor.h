@@ -19,14 +19,14 @@
 #include <QGroupBox>
 #include <QGridLayout>
 #include <QDialog>
-#include "mainwindow.h"
+#include "../mainwindow.h"
 #include <QAction>
 
-#include "WebsocketManager/websocketmanager.h"
-#include "WebsocketManager/qcustomplot.h"
-#include "WebsocketManager/debugmanagerdialog.h"
-#include "Database/JudgmentNotificationManager.h"
-#include "Database/databasemanager.h"
+#include "../WebsocketManager/websocketmanager.h"
+#include "../WebsocketManager/qcustomplot.h"
+#include "../WebsocketManager/debugmanagerdialog.h"
+#include "../Database/JudgmentNotificationManager.h"
+#include "../Database/databasemanager.h"
 
 // 通道唯一标识：由 type + id 组合确定（V2.0 协议）
 struct ChannelKey {
@@ -98,10 +98,10 @@ public:
     void setCapacity(int capacity);
     void clear();
     void append(qint64 timestampUs, double value);
-    int size() const { return m_count; }
-    bool isEmpty() const { return m_count == 0; }
-    qint64 latestTimestampUs() const;
-    int countSince(double minEpochSec) const;
+    [[nodiscard]] int size() const { return m_count; }
+    [[nodiscard]] bool isEmpty() const { return m_count == 0; }
+    [[nodiscard]] qint64 latestTimestampUs() const;
+    [[nodiscard]] int countSince(double minEpochSec) const;
     void toVectors(double minEpochSec, QVector<double> &times, QVector<double> &values) const;
 
 private:
@@ -208,7 +208,7 @@ class RealTimeMonitor : public QWidget
     Q_OBJECT
 public:
     explicit RealTimeMonitor(QWidget *parent = nullptr);
-    ~RealTimeMonitor();
+    ~RealTimeMonitor() override;
 
     void start();
     // 获取 WebSocketManager，供其他模块发送通知
@@ -252,7 +252,8 @@ private slots:
     void onSampleRateEditingFinished();
     void onAutoScaleY();
     void onToggleLegend();
-    void onDataTypeChanged(int index);
+    void onUserSelectedDisplayMode(int index); // 处理用户选择 采样值/有效值
+    void onUserSelectedValueType(const QString &text); // 处理用户选择 一次值/二次值
     void onConnectButtonClicked();
     void onDisconnectButtonClicked();
     void onConnectionConfigChanged();
