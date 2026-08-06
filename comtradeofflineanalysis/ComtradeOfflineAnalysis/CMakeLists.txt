@@ -10,6 +10,8 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
+set(CMAKE_INCLUDE_CURRENT_DIR ON)
+
 # 查找所需的 Qt 6 模块
 # 根据你的项目文件特征，这里加入了 Network, WebSockets, Sql, PrintSupport 模块
 find_package(Qt6 REQUIRED COMPONENTS
