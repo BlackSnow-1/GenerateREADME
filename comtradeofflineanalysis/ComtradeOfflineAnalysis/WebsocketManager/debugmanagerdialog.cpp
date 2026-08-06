@@ -1,5 +1,5 @@
 #include "debugmanagerdialog.h"
-#include "realtimemonitor.h"
+#include "../RealTimeModule/realtimemonitor.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QGroupBox>

@@ -25,7 +25,7 @@
 #include "ConfigWidgets/createbackupdialog.h"
 #include "ConfigWidgets/versionmanagerdialog.h"
 #include "ConfigWidgets/backupsettingsdialog.h"
-#include "realtimemonitor.h"   // 新增实时监视页面
+#include "RealTimeModule/realtimemonitor.h"
 #include "Config/recordmanagerdialog.h"
 void MainWindow::onBackupSettings()
 {
@@ -130,7 +130,7 @@ MainWindow::MainWindow(QWidget *parent) :
         this->addAction(action);
     };
 
-    QAction *createBackupAction = new QAction(QIcon(QPixmap(":res/Icon/Insert.ico")), QString::fromUtf8("创建备份版本..."), this);
+    auto *createBackupAction = new QAction(QIcon(QPixmap(":res/Icon/Insert.ico")), QString::fromUtf8("创建备份版本..."), this);
     createBackupAction->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_B));
     registerWindowAction(createBackupAction);
     connect(createBackupAction, &QAction::triggered, this, &MainWindow::onCreateBackup);
@@ -303,7 +303,7 @@ void MainWindow::closeEvent(QCloseEvent *e)
 void MainWindow::SetMenu()
 {
     ui->menuFile_F->clear();
-    QAction *pAction = new QAction(QIcon(QPixmap(":res/Icon/Open.ico")), tr("Open File"), this);
+    auto *pAction = new QAction(QIcon(QPixmap(":res/Icon/Open.ico")), tr("Open File"), this);
     pAction->setShortcut(QKeySequence::Open);
     ui->menuFile_F->addAction(pAction);
     connect(pAction, SIGNAL(triggered()), this, SLOT(slotOpenFile()));
@@ -344,10 +344,10 @@ void MainWindow::SetMenu()
         ui->menuFile_F->addSeparator();
 
     QAction *pSet = new QAction(QIcon(QPixmap(":res/Icon/Setting.ico")), tr("Options"), this);
-    pSet->setShortcut(QKeySequence(Qt::CTRL + Qt::Key_Comma));
+    pSet->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Comma));
     connect(pSet, SIGNAL(triggered()), this, SLOT(slotOptions()));
     QAction *pESC = new QAction(QIcon(QPixmap(":res/Icon/Exit.ico")), tr("Exit"), this);
-    pESC->setShortcut(QKeySequence(Qt::CTRL + Qt::Key_Q));
+    pESC->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Q));
     connect(pESC, SIGNAL(triggered()), this, SLOT(slotESC()));
     ui->menuFile_F->addAction(pSet);
     ui->menuFile_F->addAction(pESC);
@@ -540,7 +540,7 @@ int MainWindow::SetMdiArea(const QString &strFileName)
             gFileList.removeAt(gFileList.size()-1);
             return 0;
         }
-        ReadFileThread *pReadThread = new ReadFileThread(&iter->m_Data,dat);
+        auto *pReadThread = new ReadFileThread(&iter->m_Data,dat);
         pReadThread->start();
         if(iter->m_Data.m_nTotalSection>320000)
         {
@@ -955,8 +955,7 @@ struct errunit ReadFileThread::ReadDatBinary(ComtradeData *pComtradeData,const Q
         return errunit(_err_nofile,"Memory allocation failed");
     }
     memset(pD,0,sizeof(char)*pComtradeData->m_nChnD);
-    char tmpchar[2];
-    short tmpshort;
+
     int ps1 = pComtradeData->m_nTotalSection/20000;
     if(ps1 <= 0) ps1 = 1;
     double pis = 60.0/ps1;
