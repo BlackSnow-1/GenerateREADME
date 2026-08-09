@@ -2345,6 +2345,65 @@ void RealTimeMonitor::processRms(const QJsonObject &obj) {
     }
 }
 
+// 处理相量值消息
+void RealTimeMonitor::processPhasor(const QJsonObject &obj) const {
+
+    // 确保相量监视面板已经被实例化 (懒加载防御)
+    if (!m_phasorWidget) {
+        return;
+    }
+
+    QJsonArray values = obj.value("values").toArray();
+    if (values.isEmpty()) return;
+
+    QVector<PhasorItemData> phasors;
+    QVector<PhasorItemData> sequences;
+    double maxMagnitude = 5.0; // 默认最大幅值
+
+    // 1. 解析 JSON 数据并转换为相量 UI 结构
+    for (int i = 0; i < values.size(); ++i) {
+        QJsonObject val = values[i].toObject();
+
+        PhasorItemData item;
+        item.name = val.value("name").toString(); // 比如 "UA"
+        item.rms = val.value("rms").toDouble();   // 有效值
+        item.angle = val.value("angle").toDouble(); // 相角
+
+        // 动态计算最大幅值基准，供左侧雷达图外圈缩放使用
+        if (item.rms > maxMagnitude) {
+            maxMagnitude = item.rms;
+        }
+
+        // 根据名称分配颜色和分类 (这里是一个简单示例，你需要根据真实业务调整)
+        if (item.name.startsWith("U1") || item.name.startsWith("I1")) {
+            item.color = Qt::magenta;
+            sequences.append(item);
+        } else if (item.name.startsWith("U2") || item.name.startsWith("I2")) {
+            item.color = Qt::cyan;
+            sequences.append(item);
+        } else if (item.name.contains("0")) { // 零序
+            item.color = Qt::white;
+            sequences.append(item);
+        } else {
+            // 基础相量：A相黄，B相绿，C相红
+            if (item.name.contains("A")) item.color = Qt::yellow;
+            else if (item.name.contains("B")) item.color = Qt::green;
+            else if (item.name.contains("C")) item.color = Qt::red;
+            else item.color = Qt::gray;
+
+            phasors.append(item);
+        }
+    }
+
+    // 留出 10% 的视觉裕度
+    maxMagnitude = maxMagnitude * 1.1;
+
+    // 2. 将数据直接流向相量监视界面
+    // 由于这个方法是由 WebSocket 回调触发的，只要有新相量数据到达，界面就会自动更新
+    m_phasorWidget->updateMonitorData(phasors, sequences, maxMagnitude);
+}
+
+
 qint64 RealTimeMonitor::getCurrentTimeNs() {
     return QDateTime::currentDateTime().toMSecsSinceEpoch() * 1000000;
 }

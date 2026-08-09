@@ -281,8 +281,13 @@ private:
     void processHandshakeAck(const QJsonObject &obj);
     void processSubscribeAck(const QJsonObject &obj);
     void processChannelList(const QJsonObject &obj);
-    void processSample(const QJsonObject &obj);
-    void processRms(const QJsonObject &obj);
+
+    // 处理经过路由后的数据包
+    void processSample(const QJsonObject &obj); // 原始采样数据
+    void processRms(const QJsonObject &obj);    // RMS 有效值数据
+    void processPhasor(const QJsonObject &obj) const; // 相量数据
+
+
     void sendLongRecordConfig();
     void sendCommand(const QJsonObject &cmd);
     qint64 getCurrentTimeNs();
