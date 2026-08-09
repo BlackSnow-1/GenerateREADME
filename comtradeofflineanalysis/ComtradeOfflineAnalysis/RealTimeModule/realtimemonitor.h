@@ -1,24 +1,16 @@
 #ifndef REALTIMEMONITOR_H
 #define REALTIMEMONITOR_H
 
-#include <QWidget>
-#include <QMap>
-#include <QSet>
-#include <QListWidget>
-#include <QScrollArea>
-#include <QPushButton>
-#include <QLabel>
-#include <QLineEdit>
-#include <QSpinBox>
-#include <QGroupBox>
-
+#include <QHBoxLayout>
 #include "ChannelKey.h"
 #include "DataDisplayMode.h"
 #include "DataValueType.h"
 #include "../WebsocketManager/websocketmanager.h"
 #include "../WebsocketManager/qcustomplot.h"
 #include "../Database/JudgmentNotificationManager.h"
+#include "DataStatisticsWidget/DataStatisticsWidget.h"
 #include "MonitorWidgets/PhasorMonitorWidget/PhasorMonitorWidget.h"
+#include "Utils/RealtimeRingBuffer.h"
 
 
 class RealTimeAxisTicker : public QCPAxisTickerDateTime
@@ -58,107 +50,6 @@ private:
     double m_tickStepSec = 0.0;
 };
 
-struct RealtimeSamplePoint {
-    qint64 timestampUs = 0;
-    double value = 0.0;
-};
-
-class RealtimeRingBuffer
-{
-public:
-    void setCapacity(int capacity);
-    void clear();
-    void append(qint64 timestampUs, double value);
-    [[nodiscard]] int size() const { return m_count; }
-    [[nodiscard]] bool isEmpty() const { return m_count == 0; }
-    [[nodiscard]] qint64 latestTimestampUs() const;
-    [[nodiscard]] int countSince(double minEpochSec) const;
-    void toVectors(double minEpochSec, QVector<double> &times, QVector<double> &values) const;
-
-private:
-    QVector<RealtimeSamplePoint> m_points;
-    int m_start = 0;
-    int m_count = 0;
-};
-
-struct DataStatistics {
-    void reset();
-
-    qint64 receivedPoints = 0;
-    qint64 packetCount = 0;
-    qint64 droppedPackets = 0;
-    qint64 outOfOrderPackets = 0;
-    qint64 packetSampleCountSum = 0;
-    qint64 serverTimestampPoints = 0;
-    qint64 estimatedTimestampPoints = 0;
-    qint64 droppedPoints = 0;
-    qint64 outOfOrderPoints = 0;
-    qint64 timeRollbackPoints = 0;
-    qint64 intervalCount = 0;
-    qint64 latencyCount = 0;
-    int lastPacketSampleCount = 0;
-    int maxPacketSampleCount = 0;
-    double intervalSumUs = 0.0;
-    double minIntervalUs = 0.0;
-    double maxIntervalUs = 0.0;
-    double lastLatencyMs = 0.0;
-    double latencySumMs = 0.0;
-    double maxLatencyMs = 0.0;
-};
-
-class DataStatisticsWidget : public QGroupBox
-{
-    Q_OBJECT
-public:
-    explicit DataStatisticsWidget(QWidget *parent = nullptr);
-    void updateStatistics(int configuredSampleRate,
-                          int serverSampleRate,
-                          int detectedSampleRate,
-                          int effectiveSampleRate,
-                          int cacheCapacity,
-                          int pointsPerSecond,
-                          int packetsPerSecond,
-                          int channelCount,
-                          int plottedPointCount,
-                          double lastPlotElapsedMs,
-                          double averagePlotElapsedMs,
-                          double lastRefreshElapsedMs,
-                          double averageRefreshElapsedMs,
-                          const DataStatistics &stats);
-
-signals:
-    void resetRequested();
-
-private:
-    QLabel *m_configuredSampleRateLabel = nullptr;
-    QLabel *m_serverSampleRateLabel = nullptr;
-    QLabel *m_detectedSampleRateLabel = nullptr;
-    QLabel *m_effectiveSampleRateLabel = nullptr;
-    QLabel *m_cacheCapacityLabel = nullptr;
-    QLabel *m_channelCountValueLabel = nullptr;
-    QLabel *m_pointsPerSecondLabel = nullptr;
-    QLabel *m_packetsPerSecondLabel = nullptr;
-    QLabel *m_packetCountLabel = nullptr;
-    QLabel *m_packetSamplesLabel = nullptr;
-    QLabel *m_plotPointCountLabel = nullptr;
-    QLabel *m_plotElapsedLabel = nullptr;
-    QLabel *m_averagePlotElapsedLabel = nullptr;
-    QLabel *m_refreshElapsedLabel = nullptr;
-    QLabel *m_averageRefreshElapsedLabel = nullptr;
-    QLabel *m_receivedLabel = nullptr;
-    QLabel *m_theoreticalIntervalLabel = nullptr;
-    QLabel *m_avgIntervalLabel = nullptr;
-    QLabel *m_maxIntervalLabel = nullptr;
-    QLabel *m_minIntervalLabel = nullptr;
-    QLabel *m_dropLabel = nullptr;
-    QLabel *m_packetDropLabel = nullptr;
-    QLabel *m_packetOutOfOrderLabel = nullptr;
-    QLabel *m_outOfOrderLabel = nullptr;
-    QLabel *m_rollbackLabel = nullptr;
-    QLabel *m_latencyLabel = nullptr;
-    QLabel *m_statusLabel = nullptr;
-    QPushButton *m_resetButton = nullptr;
-};
 
 // 根据采样率返回专业的线宽
 // 64Hz: 2px, 128Hz: 2px, 256Hz: 1.5px, 512Hz: 1.5px, 1024Hz: 1px
