@@ -21,6 +21,7 @@
 
 #include "databasemanager.h"
 #include "mainwindow.h"
+#include "MonitorWidgets/MonitorDataType.h"
 
 namespace {
     const int kMinSampleRate = 1;
@@ -528,7 +529,7 @@ void RealTimeMonitor::setupUI() {
     splitter->setSizes({200, 500});
 
     // 右侧滚动区
-    m_scrollArea = new QScrollArea(splitter);
+    m_scrollArea = new QScrollArea(this);
     m_scrollArea->setWidgetResizable(true);
     m_scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_scrollArea->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
@@ -539,7 +540,16 @@ void RealTimeMonitor::setupUI() {
     m_scrollLayout->setSpacing(5); // 子图间距
 
     m_scrollArea->setWidget(m_scrollWidget);
-    splitter->addWidget(m_scrollArea);
+    // ================= 新增：引入 QStackedWidget =================
+    m_rightStackedWidget = new QStackedWidget(splitter);
+
+    // 将默认的波形面板加入堆叠容器
+    m_rightStackedWidget->addWidget(m_scrollArea);
+
+    // 将堆叠容器加入分割器，替换掉原来的 m_scrollArea
+    splitter->addWidget(m_rightStackedWidget);
+    // ==========================================================
+
     splitter->setStretchFactor(1, 1);
 
     // 状态栏
@@ -594,79 +604,129 @@ void RealTimeMonitor::setupToolBar() {
     m_toolBar->setIconSize(QSize(24, 24));
     m_toolBar->setStyleSheet("QToolBar { border: none; background: #f0f0f0; spacing: 5px; }");
 
-    m_toolBar->addWidget(new QLabel("服务端IP: "));
-    m_wsIpEdit = new QLineEdit(this);
-    m_wsIpEdit->setPlaceholderText("172.17.76.155");
-    m_wsIpEdit->setMinimumWidth(120);
-    m_wsIpEdit->setMaximumWidth(150);
-    m_toolBar->addWidget(m_wsIpEdit);
 
-    m_toolBar->addWidget(new QLabel("端口: "));
-    m_wsPortSpin = new QSpinBox(this);
-    m_wsPortSpin->setRange(1, 65535);
-    m_wsPortSpin->setValue(9010);
-    m_wsPortSpin->setMaximumWidth(90);
-    m_toolBar->addWidget(m_wsPortSpin);
-
-    m_connectButton = new QPushButton("连接", this);
-    m_connectButton->setMinimumWidth(70);
-    connect(m_connectButton, &QPushButton::clicked, this, &RealTimeMonitor::onConnectButtonClicked);
-    m_toolBar->addWidget(m_connectButton);
-
-    m_disconnectButton = new QPushButton("断开", this);
-    m_disconnectButton->setMinimumWidth(70);
-    connect(m_disconnectButton, &QPushButton::clicked, this, &RealTimeMonitor::onDisconnectButtonClicked);
-    m_toolBar->addWidget(m_disconnectButton);
-    m_toolBar->addSeparator();
-
-    m_connectionRestartTimer = new QTimer(this);
-    m_connectionRestartTimer->setSingleShot(true);
-    m_connectionRestartTimer->setInterval(1000);
-    connect(m_connectionRestartTimer, &QTimer::timeout,
-            this, &RealTimeMonitor::connectToConfiguredServer);
-    connect(m_wsIpEdit, &QLineEdit::textChanged,
-            this, &RealTimeMonitor::onConnectionConfigChanged);
-    connect(m_wsPortSpin, QOverload<int>::of(&QSpinBox::valueChanged),
-            this, &RealTimeMonitor::onConnectionConfigChanged);
-
-    m_pauseAction = m_toolBar->addAction("⏸ 暂停");
-    m_pauseAction->setCheckable(true);
-    connect(m_pauseAction, &QAction::triggered, this, &RealTimeMonitor::onPauseResume);
-    m_toolBar->addSeparator();
-
-    m_toolBar->addWidget(new QLabel("时间窗口: "));
-    m_timeWindowCombo = new QComboBox(this);
-    m_timeWindowCombo->addItems({"10 秒", "30 秒", "1 分钟", "5 分钟", "10 分钟"});
-    m_timeWindowCombo->setCurrentIndex(0); // 默认10秒
-    connect(m_timeWindowCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
-            this, &RealTimeMonitor::onTimeWindowChanged);
-    m_toolBar->addWidget(m_timeWindowCombo);
-    m_toolBar->addSeparator();
-
-    m_toolBar->addWidget(new QLabel("采样率: "));
-    m_sampleRateCombo = new QComboBox(this);
-    for (int rate: supportedSampleRates()) {
-        m_sampleRateCombo->addItem(formatSampleRateText(rate), rate);
+    {
+        m_toolBar->addWidget(new QLabel("服务端IP: "));
+        m_wsIpEdit = new QLineEdit(this);
+        m_wsIpEdit->setPlaceholderText("172.17.76.155");
+        m_wsIpEdit->setMinimumWidth(120);
+        m_wsIpEdit->setMaximumWidth(150);
+        m_toolBar->addWidget(m_wsIpEdit);
     }
-    m_sampleRateCombo->setEditable(true);
-    m_sampleRateCombo->setMinimumWidth(110);
-    m_sampleRateCombo->setMaximumWidth(130);
-    m_sampleRateCombo->setInsertPolicy(QComboBox::NoInsert);
-    if (m_sampleRateCombo->lineEdit()) {
-        m_sampleRateCombo->lineEdit()->setPlaceholderText(QStringLiteral("1-12800 Hz"));
-        connect(m_sampleRateCombo->lineEdit(), &QLineEdit::editingFinished,
-                this, &RealTimeMonitor::onSampleRateEditingFinished);
+
+
+    {
+        m_toolBar->addWidget(new QLabel("端口: "));
+        m_wsPortSpin = new QSpinBox(this);
+        m_wsPortSpin->setRange(1, 65535);
+        m_wsPortSpin->setValue(9010);
+        m_wsPortSpin->setMaximumWidth(90);
+        m_toolBar->addWidget(m_wsPortSpin);
     }
-    m_sampleRateCombo->setCurrentIndex(2);
-    connect(m_sampleRateCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
-            this, &RealTimeMonitor::onSampleRateChanged);
-    m_toolBar->addWidget(m_sampleRateCombo);
-    m_toolBar->addSeparator();
+
+    {
+        m_connectButton = new QPushButton("连接", this);
+        m_connectButton->setMinimumWidth(70);
+        connect(m_connectButton, &QPushButton::clicked, this, &RealTimeMonitor::onConnectButtonClicked);
+        m_toolBar->addWidget(m_connectButton);
+    }
+
+
+    {
+        m_disconnectButton = new QPushButton("断开", this);
+        m_disconnectButton->setMinimumWidth(70);
+        connect(m_disconnectButton, &QPushButton::clicked, this, &RealTimeMonitor::onDisconnectButtonClicked);
+        m_toolBar->addWidget(m_disconnectButton);
+        m_toolBar->addSeparator();
+
+        m_connectionRestartTimer = new QTimer(this);
+        m_connectionRestartTimer->setSingleShot(true);
+        m_connectionRestartTimer->setInterval(1000);
+        connect(m_connectionRestartTimer, &QTimer::timeout,
+                this, &RealTimeMonitor::connectToConfiguredServer);
+        connect(m_wsIpEdit, &QLineEdit::textChanged,
+                this, &RealTimeMonitor::onConnectionConfigChanged);
+        connect(m_wsPortSpin, QOverload<int>::of(&QSpinBox::valueChanged),
+                this, &RealTimeMonitor::onConnectionConfigChanged);
+    }
+
+    {
+        m_pauseAction = m_toolBar->addAction("⏸ 暂停");
+        m_pauseAction->setCheckable(true);
+        connect(m_pauseAction, &QAction::triggered, this, &RealTimeMonitor::onPauseResume);
+        m_toolBar->addSeparator();
+    }
+
+    // 增加监视数据类型显示
+    {
+        m_toolBar->addWidget(new QLabel("监视的数据类型: ", this));
+
+        m_monitorDataTypeCombo = new QComboBox(this);
+
+        m_monitorDataTypeCombo->addItems(MonitorDataType::allDisplayStrings());
+        m_monitorDataTypeCombo->setCurrentIndex(0); // 默认波形数据
+
+        // TODO : 功率监视、差流监视、谐波监视、模拟量监视、开关量监视、装置工况
+        auto *model = qobject_cast<QStandardItemModel *>(m_monitorDataTypeCombo->model());
+        if (model) {
+            // 索引 0: 波形数据, 1: 相量数据 保持正常
+            // 索引 2 及之后为 TODO 项，将其置灰且不可选中
+            for (int i = 2; i < m_monitorDataTypeCombo->count(); ++i) {
+                QStandardItem *item = model->item(i);
+                if (item) {
+                    // 移除 ItemIsEnabled 标志，选项会变灰且无法通过鼠标或键盘选中
+                    item->setFlags(item->flags() & ~Qt::ItemIsEnabled & ~Qt::ItemIsSelectable);
+                }
+            }
+        }
+
+        m_toolBar->addWidget(m_monitorDataTypeCombo);
+
+        // 连接信号槽...
+        connect(m_monitorDataTypeCombo, &QComboBox::currentTextChanged, this,
+                // 根据用户选择的想要监视的值选择右侧的绘制画面
+                &RealTimeMonitor::onChangeMonitorValueType);
+    }
+
+
+    {
+        m_toolBar->addWidget(new QLabel("时间窗口: ", this));
+        m_timeWindowCombo = new QComboBox(this);
+        m_timeWindowCombo->addItems({"10 秒", "30 秒", "1 分钟", "5 分钟", "10 分钟"});
+        m_timeWindowCombo->setCurrentIndex(0); // 默认10秒
+        connect(m_timeWindowCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
+                this, &RealTimeMonitor::onTimeWindowChanged);
+        m_toolBar->addWidget(m_timeWindowCombo);
+        m_toolBar->addSeparator();
+    }
+
+
+    {
+        m_toolBar->addWidget(new QLabel("采样率: "));
+        m_sampleRateCombo = new QComboBox(this);
+        for (int rate: supportedSampleRates()) {
+            m_sampleRateCombo->addItem(formatSampleRateText(rate), rate);
+        }
+        m_sampleRateCombo->setEditable(true);
+        m_sampleRateCombo->setMinimumWidth(110);
+        m_sampleRateCombo->setMaximumWidth(130);
+        m_sampleRateCombo->setInsertPolicy(QComboBox::NoInsert);
+        if (m_sampleRateCombo->lineEdit()) {
+            m_sampleRateCombo->lineEdit()->setPlaceholderText(QStringLiteral("1-12800 Hz"));
+            connect(m_sampleRateCombo->lineEdit(), &QLineEdit::editingFinished,
+                    this, &RealTimeMonitor::onSampleRateEditingFinished);
+        }
+        m_sampleRateCombo->setCurrentIndex(2);
+        connect(m_sampleRateCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
+                this, &RealTimeMonitor::onSampleRateChanged);
+        m_toolBar->addWidget(m_sampleRateCombo);
+        m_toolBar->addSeparator();
+    }
 
 
     // 处理采样值和有效值
     {
-        m_toolBar->addWidget(new QLabel("数据类型: ",this));
+        m_toolBar->addWidget(new QLabel("数据类型: ", this));
         m_dataTypeCombo = new QComboBox(this);
         m_dataTypeCombo->addItems({"采样值", "有效值"});
         m_dataTypeCombo->setCurrentIndex(0);
@@ -681,7 +741,7 @@ void RealTimeMonitor::setupToolBar() {
     // 加载一次值还是二次值 按钮
     {
         // 增加 一次值还是二次值 按钮
-        m_toolBar->addWidget(new QLabel(u8"值类型: ",this));
+        m_toolBar->addWidget(new QLabel(u8"值类型: ", this));
 
         m_dataTypeCombo = new QComboBox(this);
         m_dataTypeCombo->addItems({"一次值", "二次值"});
@@ -696,16 +756,79 @@ void RealTimeMonitor::setupToolBar() {
         m_toolBar->addSeparator();
     }
 
+    {
+        m_autoScaleAction = m_toolBar->addAction("📈 自适应Y轴");
+        m_autoScaleAction->setCheckable(true);
+        m_autoScaleAction->setChecked(true);
+        connect(m_autoScaleAction, &QAction::triggered, this, &RealTimeMonitor::onAutoScaleY);
+    }
 
-    m_autoScaleAction = m_toolBar->addAction("📈 自适应Y轴");
-    m_autoScaleAction->setCheckable(true);
-    m_autoScaleAction->setChecked(true);
-    connect(m_autoScaleAction, &QAction::triggered, this, &RealTimeMonitor::onAutoScaleY);
-
-    m_toolBar->addSeparator();
-    m_statisticsAction = m_toolBar->addAction("数据验证");
-    connect(m_statisticsAction, &QAction::triggered, this, &RealTimeMonitor::onShowStatistics);
+    {
+        m_toolBar->addSeparator();
+        m_statisticsAction = m_toolBar->addAction("数据验证");
+        connect(m_statisticsAction, &QAction::triggered, this, &RealTimeMonitor::onShowStatistics);
+    }
 }
+
+
+void RealTimeMonitor::onChangeMonitorValueType(const QString &text) {
+    auto selectedType = MonitorDataType::fromDisplayString(text.toUtf8().data()); // 默认值
+
+    // 防御性编程 考虑异常情况
+    if (!selectedType) {
+        qWarning() << "[onChangeMonitorValueType] 未知的监视数据类型:" << text;
+        return;
+    }
+
+    if (selectedType.value() != MonitorDataType::Waveform &&
+        selectedType.value() != MonitorDataType::Phasor) {
+        qWarning() << "[onChangeMonitorValueType] 模块暂未开放，忽略切换请求:" << text;
+
+        // 【可选操作】如果有人通过代码错误地将 Combo 切换到了灰色项，
+        // 这里可以强行把它拽回上一个合法状态（比如波形数据），防止 UI 悬空：
+
+        QSignalBlocker blocker(m_monitorDataTypeCombo); // 阻止再次触发信号死循环
+        m_monitorDataTypeCombo->setCurrentIndex(MonitorDataType::Waveform);
+        m_rightStackedWidget->setCurrentWidget(m_scrollArea);
+
+        return;
+    }
+    qDebug() << "[onChangeMonitorValueType] 切换右侧监视面板至:" << text;
+
+    // 确保堆叠容器存在
+    if (!m_rightStackedWidget) return;
+
+    // 根据用户的不用选择绘制不同的界面信息
+    switch (*selectedType) {
+        case MonitorDataType::Waveform:
+            // 1. 切换到波形数据面板 (原有的 m_scrollArea)
+            m_rightStackedWidget->setCurrentWidget(m_scrollArea);
+            break;
+
+        case MonitorDataType::Phasor:
+            // 2. 切换到相量数据面板 (懒加载模式)
+            if (!m_phasorWidget) {
+                // 假设你之前写的类叫 PhasorMonitorWidget
+                m_phasorWidget = new PhasorMonitorWidget(this);
+                m_rightStackedWidget->addWidget(m_phasorWidget);
+            }
+            m_rightStackedWidget->setCurrentWidget(m_phasorWidget);
+
+            // TODO: 这里可以主动触发一次服务端数据请求，或者强制重绘相量图
+            break;
+
+        case MonitorDataType::Differential: // 3. 差流监视面板
+        case MonitorDataType::Harmonic: // 4. 谐波监视面板
+        case MonitorDataType::Power:
+        case MonitorDataType::Analog:
+        case MonitorDataType::Digital:
+        case MonitorDataType::DeviceStatus:
+        default:
+            qDebug() << "该面板功能尚未接入:" << text;
+            break;
+    }
+}
+
 
 void RealTimeMonitor::setupChannelListPlaceholder() {
     m_channelList->clear();
@@ -1333,11 +1456,11 @@ void RealTimeMonitor::onUserSelectedValueType(const QString &text) {
     }
 
     // 2. 构建服务端 V2.0 协议指令 (使用初始化列表更直观)
-    const QJsonObject cmd {
-            {"type", "switch_value_type"},
-            {"timestamp_ns", getCurrentTimeNs()},
-            {"request_data_type", (m_dataDisplayMode == DataDisplayMode::SampleValue) ? "sample" : "rms"},
-            {"request_value_type", (m_dataType == DataValueType::Primary) ? "primary" : "secondary"}
+    const QJsonObject cmd{
+        {"type", "switch_value_type"},
+        {"timestamp_ns", getCurrentTimeNs()},
+        {"request_data_type", (m_dataDisplayMode == DataDisplayMode::SampleValue) ? "sample" : "rms"},
+        {"request_value_type", (m_dataType == DataValueType::Primary) ? "primary" : "secondary"}
     };
 
     // 3. 发送数据
@@ -1352,9 +1475,7 @@ bool RealTimeMonitor::isLongRecordEnabled() const {
 }
 
 
-
 void RealTimeMonitor::onToggleLegend() {
-
 }
 
 void RealTimeMonitor::updatePlots() {
@@ -2158,7 +2279,9 @@ void RealTimeMonitor::updateStatisticsWidget() {
         m_statisticsWidget->updateStatistics(m_sampleRate,
                                              m_serverSampleRate,
                                              m_detectedSampleRate,
-                                             m_effectiveSampleRate > 0 ? m_effectiveSampleRate : effectiveSampleRate(),
+                                             m_effectiveSampleRate > 0
+                                                 ? m_effectiveSampleRate
+                                                 : effectiveSampleRate(),
                                              currentRingBufferCapacity(),
                                              m_lastPointsPerSecond,
                                              m_lastPacketsPerSecond,

@@ -18,6 +18,7 @@
 #include "../WebsocketManager/websocketmanager.h"
 #include "../WebsocketManager/qcustomplot.h"
 #include "../Database/JudgmentNotificationManager.h"
+#include "MonitorWidgets/PhasorMonitorWidget/PhasorMonitorWidget.h"
 
 
 class RealTimeAxisTicker : public QCPAxisTickerDateTime
@@ -236,6 +237,9 @@ private slots:
     void onPlottableClick(QCPAbstractPlottable *plottable, int dataIndex, QMouseEvent *event);
     void onShowStatistics();
     void onResetStatistics();
+    // 处理用户选择希望监视的值类型
+    void onChangeMonitorValueType(const QString &text);
+
 
 private:
     // UI 组件
@@ -268,6 +272,12 @@ private:
     QPushButton *m_connectButton;
     QPushButton *m_disconnectButton;
     QTimer *m_connectionRestartTimer;
+
+    QComboBox *m_monitorDataTypeCombo=nullptr; // 维护当前用户选择的监视内容的comboBox
+
+    QStackedWidget *m_rightStackedWidget = nullptr; // 右侧多面板堆叠容器
+    PhasorMonitorWidget *m_phasorWidget = nullptr;  // 相量监视面板
+
 
     // 数据类型切换
     DataDisplayMode m_dataDisplayMode = DataDisplayMode::SampleValue; // 描述采样值还是有效值
