@@ -19,6 +19,8 @@
 #include <QMenuBar>
 #include <QShortcut>
 #include <QInputDialog>
+
+#include "debugmanagerdialog.h"
 #include "Dialog/myprogessbardlg.h"
 #include "Database/databasemanager.h"
 #include "ConfigWidgets/configmainwindow.h"
@@ -238,6 +240,12 @@ void MainWindow::setupUI()
     m_realTimeMonitor = new RealTimeMonitor(this);
     m_realTimeMonitor->start();
     m_tabWidget->addTab(m_realTimeMonitor, QIcon(":/res/Icon/Play.ico"), "实时监视");
+
+
+    connect(m_realTimeMonitor, &RealTimeMonitor::openRecordingFileRequested, this, [this](const QString &cfgPath){
+        const QString fileName = cfgPath.left(cfgPath.size() - 4);
+        this->openExternalFile(fileName);
+    });
 
     // 参数配置页面
     m_configWindow = new ConfigMainWindow(centralWidget);
