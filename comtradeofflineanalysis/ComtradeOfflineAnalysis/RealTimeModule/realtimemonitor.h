@@ -2,66 +2,36 @@
 #define REALTIMEMONITOR_H
 
 #include <QWidget>
-#include <QMutex>
-#include <QTimer>
 #include <QMap>
 #include <QSet>
-#include <QVector>
 #include <QListWidget>
 #include <QScrollArea>
 #include <QPushButton>
 #include <QLabel>
-#include <QStatusBar>
-#include <QToolBar>
-#include <QComboBox>
 #include <QLineEdit>
 #include <QSpinBox>
 #include <QGroupBox>
-#include <QGridLayout>
-#include <QDialog>
-#include "../mainwindow.h"
-#include <QAction>
 
+#include "ChannelKey.h"
+#include "DataDisplayMode.h"
+#include "DataValueType.h"
 #include "../WebsocketManager/websocketmanager.h"
 #include "../WebsocketManager/qcustomplot.h"
-#include "../WebsocketManager/debugmanagerdialog.h"
 #include "../Database/JudgmentNotificationManager.h"
-#include "../Database/databasemanager.h"
 
-// 通道唯一标识：由 type + id 组合确定（V2.0 协议）
-struct ChannelKey {
-    QString type;  // "电流" / "电压" / "开关量"
-    int id;        // 通道编号（在同一 type 下唯一）
-
-    bool operator<(const ChannelKey &other) const {
-        if (type != other.type) return type < other.type;
-        return id < other.id;
-    }
-    bool operator==(const ChannelKey &other) const {
-        return type == other.type && id == other.id;
-    }
-};
-
-// ChannelKey 的 qHash 特化（用于 QSet）
-inline uint qHash(const ChannelKey &key, uint seed = 0) {
-    return qHash(key.type, seed) ^ static_cast<uint>(key.id);
-}
-
-// ChannelKey 序列化（用于 QDataStream，QListWidgetItem UserRole）
-inline QDataStream& operator<<(QDataStream &out, const ChannelKey &key) {
-    out << key.type << key.id;
-    return out;
-}
-inline QDataStream& operator>>(QDataStream &in, ChannelKey &key) {
-    in >> key.type >> key.id;
-    return in;
-}
 
 class RealTimeAxisTicker : public QCPAxisTickerDateTime
 {
 public:
-    void setTimeWindowSeconds(double seconds) { m_timeWindowSec = seconds; }
-    void setTickStepSeconds(double stepSec) { m_tickStepSec = stepSec; }
+
+    RealTimeAxisTicker()
+    {
+        // 构造时设置默认的格式，与 m_timeWindowSec = 10.0 匹配
+        setDateTimeFormat("HH:mm:ss");
+    }
+
+    void setTimeWindowSeconds(const double seconds) { m_timeWindowSec = seconds; }
+    void setTickStepSeconds(const double stepSec) { m_tickStepSec = stepSec; }
 
     QString getTickLabel(double tick, const QLocale &locale, QChar formatChar, int precision) override
     {
@@ -197,11 +167,7 @@ inline double getProfessionalLineWidth(int sampleRate)
     else if (sampleRate <= 256) return 1.5;
     else return 1.0;
 }
-// 数据类型：采样值或有效值
-enum class DataDisplayMode {
-    SampleValue,  // 采样值（默认）
-    RmsValue      // 有效值
-};
+
 
 class RealTimeMonitor : public QWidget
 {
@@ -212,7 +178,8 @@ public:
 
     void start();
     // 获取 WebSocketManager，供其他模块发送通知
-    WebSocketManager* getWebSocketManager() const { return m_ws; }
+    [[nodiscard]] WebSocketManager* getWebSocketManager() const { return m_ws; }
+
     // 调试管理接口
     struct ChannelInfoSimple {
         ChannelKey key;     // 通道唯一标识
@@ -221,12 +188,15 @@ public:
         QString unit;
         bool isDigital;
     };
-    QList<ChannelInfoSimple> getChannelList() const;
-    bool isWebSocketConnected() const;
+
+    [[nodiscard]] QList<ChannelInfoSimple> getChannelList() const;
+    [[nodiscard]] bool isWebSocketConnected() const;
+
     void sendDebugCommand(const QString &json);
-    bool isLongRecordEnabled() const { return m_longRecordEnabled; }
-    void setLongRecordEnabled(bool enabled);
     void setRealtimePageActive(bool active);
+
+    void setLongRecordEnabled(bool enabled); // 设置是否启动稳态录波
+    bool isLongRecordEnabled() const; // 读取当前是否已经启动稳态录波
 
 signals:
     void recordingComplete(const QString &recordingId, const QString &filePath);
@@ -236,6 +206,11 @@ signals:
 protected:
     bool eventFilter(QObject *obj, QEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
+
+
+public slots:
+
+
 
 private slots:
     void onConnected();
@@ -295,7 +270,8 @@ private:
     QTimer *m_connectionRestartTimer;
 
     // 数据类型切换
-    DataDisplayMode m_dataDisplayMode = DataDisplayMode::SampleValue;
+    DataDisplayMode m_dataDisplayMode = DataDisplayMode::SampleValue; // 描述采样值还是有效值
+    DataValueType m_dataType = DataValueType::Primary; // 描述一次值还是二次值
 
     // WebSocket
     WebSocketManager *m_ws;
@@ -409,11 +385,11 @@ private:
     void sendLongRecordConfig();
     void sendCommand(const QJsonObject &cmd);
     qint64 getCurrentTimeNs();
-    QColor getChannelColor(const ChannelKey &key) const;
+    [[nodiscard]] QColor getChannelColor(const ChannelKey &key) const;
     void updateConnectionStatus(bool connected);
     void updateDataRate();
     void updateChannelCount();
-    int guessDigitalFromName(const QString &name) const;
+    [[nodiscard]] int guessDigitalFromName(const QString &name) const;
     // 根据时间窗口获取刻度间隔（秒）
     static double getTickStepForWindow(double timeWindowSec);
     // 从 Item 的 UserRole 反序列化 ChannelKey

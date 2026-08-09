@@ -19,6 +19,9 @@
 #include <QSignalBlocker>
 #include <algorithm>
 
+#include "databasemanager.h"
+#include "mainwindow.h"
+
 namespace {
     const int kMinSampleRate = 1;
     const int kMaxSampleRate = 12800;
@@ -660,34 +663,39 @@ void RealTimeMonitor::setupToolBar() {
     m_toolBar->addWidget(m_sampleRateCombo);
     m_toolBar->addSeparator();
 
-    m_toolBar->addWidget(new QLabel("数据类型: "));
-    m_dataTypeCombo = new QComboBox(this);
-    m_dataTypeCombo->addItems({"采样值", "有效值"});
-    m_dataTypeCombo->setCurrentIndex(0);
 
-    connect(m_dataTypeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
-            this, &RealTimeMonitor::onDataTypeChanged);
+    // 处理采样值和有效值
+    {
+        m_toolBar->addWidget(new QLabel("数据类型: ",this));
+        m_dataTypeCombo = new QComboBox(this);
+        m_dataTypeCombo->addItems({"采样值", "有效值"});
+        m_dataTypeCombo->setCurrentIndex(0);
 
-    m_toolBar->addWidget(m_dataTypeCombo);
+        connect(m_dataTypeCombo, &QComboBox::currentIndexChanged,
+                this, &RealTimeMonitor::onUserSelectedDisplayMode);
+
+        m_toolBar->addWidget(m_dataTypeCombo);
+    }
+
 
     // 加载一次值还是二次值 按钮
     {
         // 增加 一次值还是二次值 按钮
-        const auto m_dataTypeButton = new QToolButton(this);
-        m_dataTypeButton->setText("值类型");
-        m_toolBar->addWidget(m_dataTypeButton);
-
+        m_toolBar->addWidget(new QLabel(u8"值类型: ",this));
 
         m_dataTypeCombo = new QComboBox(this);
         m_dataTypeCombo->addItems({"一次值", "二次值"});
         m_dataTypeCombo->setCurrentIndex(0);
-        connect(m_dataTypeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
-                this, &RealTimeMonitor::onDataTypeChanged);
+
+        m_toolBar->addWidget(m_dataTypeCombo);
+
+        connect(m_dataTypeCombo, &QComboBox::currentTextChanged,
+                this, &RealTimeMonitor::onUserSelectedValueType);
+
+        /* 添加分隔符 */
+        m_toolBar->addSeparator();
     }
 
-
-    /* 添加分隔符 */
-    m_toolBar->addSeparator();
 
     m_autoScaleAction = m_toolBar->addAction("📈 自适应Y轴");
     m_autoScaleAction->setCheckable(true);
@@ -697,7 +705,6 @@ void RealTimeMonitor::setupToolBar() {
     m_toolBar->addSeparator();
     m_statisticsAction = m_toolBar->addAction("数据验证");
     connect(m_statisticsAction, &QAction::triggered, this, &RealTimeMonitor::onShowStatistics);
-
 }
 
 void RealTimeMonitor::setupChannelListPlaceholder() {
@@ -834,7 +841,10 @@ void RealTimeMonitor::cleanupWebSocket() {
         return;
     }
 
-    m_ws->disconnect(this);
+    if (!m_ws->disconnect(this)) {
+        return;
+    }
+
     m_ws->disconnectFromServer();
     m_ws->deleteLater();
     m_ws = nullptr;
@@ -1283,49 +1293,68 @@ void RealTimeMonitor::onAutoScaleY() {
 }
 
 void RealTimeMonitor::onUserSelectedDisplayMode(int index) {
+    // 1. 安全边界检查
+    if (index < 0 || index > 1) {
+        qWarning() << "[onUserSelectedDisplayMode] 无效的索引值:" << index;
+        return;
+    }
 
-    // 0 = 采样值，1 = 有效值
-    m_dataDisplayMode = (index == 0) ? DataDisplayMode::SampleValue : DataDisplayMode::RmsValue;
+    // 2. 状态更新 (直接映射 index 到枚举)
+    m_dataDisplayMode = (index == 0)
+                            ? DataDisplayMode::SampleValue
+                            : DataDisplayMode::RmsValue;
 
-    // 切换数据类型时通知服务端，让服务端决定是否需要调整推送策略
-    QJsonObject cmd;
-    cmd["type"] = "data_mode";
-    cmd["timestamp_ns"] = getCurrentTimeNs();
-    cmd["mode"] = (m_dataDisplayMode == DataDisplayMode::SampleValue) ? "sample" : "rms";
+    // 3. 构建服务端 V2.0 协议指令 (使用初始化列表更直观)
+    const QJsonObject cmd{
+        {"type", "switch_value_type"},
+        {"timestamp_ns", getCurrentTimeNs()},
+        {"request_data_type", QString::fromLatin1(m_dataDisplayMode.toString().data())},
+        {"request_value_type", QString::fromLatin1(m_dataType.toString().data())}
+    };
+
+    // 4. 发送指令
     sendCommand(cmd);
 
-    // 不清空曲线数据，只切换数据来源
-    qDebug() << "[onDataTypeChanged]" << (m_dataDisplayMode == DataDisplayMode::SampleValue ? "采样值" : "有效值");
+    // 5. 打印日志 (不清空曲线数据，只切换数据来源)
+    qDebug() << "[onUserSelectedDisplayMode] 切换数据来源至:"
+            << (m_dataDisplayMode == DataDisplayMode::SampleValue ? "采样值" : "有效值");
 }
 
 // 读取用户选中的是一次值还是二次值
 void RealTimeMonitor::onUserSelectedValueType(const QString &text) {
+    // 1. 根据 UI 文本更新状态
     if (text == "一次值") {
-        m_dataType = DataType::Primary;
+        m_dataType = DataValueType::Primary;
     } else if (text == "二次值") {
-        m_dataType = DataType::Secondary;
+        m_dataType = DataValueType::Secondary;
     } else {
-        qWarning() << "[onDataTypeChanged] Unknown data type:" << text;
+        qWarning() << "[onUserSelectedValueType] 未知的数据类型:" << text;
         return;
     }
 
-    // 切换数据类型时通知服务端，让服务端决定是否需要调整推送策略
-    QJsonObject cmd;
-    cmd["type"] = "data_type";
-    cmd["timestamp_ns"] = getCurrentTimeNs();
-    cmd["data_type"] = (m_dataType == DataType::Primary) ? "primary" : "secondary";
+    // 2. 构建服务端 V2.0 协议指令 (使用初始化列表更直观)
+    const QJsonObject cmd {
+            {"type", "switch_value_type"},
+            {"timestamp_ns", getCurrentTimeNs()},
+            {"request_data_type", (m_dataDisplayMode == DataDisplayMode::SampleValue) ? "sample" : "rms"},
+            {"request_value_type", (m_dataType == DataValueType::Primary) ? "primary" : "secondary"}
+    };
+
+    // 3. 发送数据
     sendCommand(cmd);
 
-    qDebug() << "[onDataTypeChanged] Data type changed to" << text;
+    // 4. 打印日志
+    qDebug() << "[onUserSelectedValueType] 切换数据类型至:" << text;
+}
+
+bool RealTimeMonitor::isLongRecordEnabled() const {
+    return m_longRecordEnabled;
 }
 
 
 
-
-
 void RealTimeMonitor::onToggleLegend() {
-    //    m_legendVisible = m_legendAction->isChecked();
-    //    m_legendAction->setText(m_legendVisible ? "📊 隐藏图例" : "📊 显示图例");
+
 }
 
 void RealTimeMonitor::updatePlots() {
@@ -2500,7 +2529,7 @@ void RealTimeMonitor::sendDebugCommand(const QString &json) {
 
 void RealTimeMonitor::onOpenRecordingFileRequested(const QString &cfgPath) {
     // 通过父窗口（MainWindow）打开文件
-    MainWindow *mw = qobject_cast<MainWindow *>(parent());
+    auto *mw = qobject_cast<MainWindow *>(parent());
     if (mw) {
         QString fileName = cfgPath.left(cfgPath.size() - 4);
         mw->openExternalFile(fileName);
