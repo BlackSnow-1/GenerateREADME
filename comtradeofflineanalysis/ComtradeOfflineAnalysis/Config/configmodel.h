@@ -38,7 +38,7 @@ struct KafkaConfigData
 {
     int id = 1;
     QString configName = "默认Kafka配置";
-    QString URL = "192.168.1.1:9094";  // Kafka服务器地址和端口
+    QString URL = "127.0.0.1:9092";  // Kafka服务器地址和端口
 
     bool operator==(const KafkaConfigData& other) const
     {

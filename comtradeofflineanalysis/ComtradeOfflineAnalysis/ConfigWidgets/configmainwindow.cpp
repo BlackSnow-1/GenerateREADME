@@ -46,13 +46,13 @@ void NetworkConfigWidget::setupUI()
     kafkaLayout->addRow("配置名称:", m_configNameEdit);
 
     m_urlEdit = new QLineEdit(kafkaServerTab);
-    m_urlEdit->setPlaceholderText("例如: 192.168.1.1:9094");
-    m_urlEdit->setText("192.168.1.1:9094");
+    m_urlEdit->setPlaceholderText("例如: 127.0.0.1:9092");
+    m_urlEdit->setText("127.0.0.1:9092");
     m_urlEdit->setAttribute(Qt::WA_InputMethodEnabled, true);
     kafkaLayout->addRow("Kafka服务器地址:", m_urlEdit);
 
     // 添加格式说明
-    QLabel *hintLabel = new QLabel("格式: IP地址:端口号 (例如: 192.168.1.1:9094)", kafkaServerTab);
+    QLabel *hintLabel = new QLabel("格式: IP地址:端口号 (例如: 127.0.0.1:9092)", kafkaServerTab);
     hintLabel->setStyleSheet("color: #666; font-size: 12px;");
     kafkaLayout->addRow("", hintLabel);
 
@@ -141,7 +141,7 @@ void NetworkConfigWidget::onResetClicked()
 
     if (result == QMessageBox::Yes) {
         m_configNameEdit->setText("默认Kafka配置");
-        m_urlEdit->setText("192.168.1.1:9094");       
+        m_urlEdit->setText("127.0.0.1:9092");
     }
 }
 

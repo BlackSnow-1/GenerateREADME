@@ -402,7 +402,7 @@ bool DatabaseManager::createKafkaConfigTable()
         CREATE TABLE IF NOT EXISTS KafkaConfigTable (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             config_name VARCHAR(100) NOT NULL DEFAULT '默认Kafka配置',
-            URL TEXT NOT NULL DEFAULT '192.168.1.1:9094',
+            URL TEXT NOT NULL DEFAULT '127.0.0.1:9092',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     )";
@@ -418,7 +418,7 @@ bool DatabaseManager::createKafkaConfigTable()
     if (query.next() && query.value(0).toInt() == 0) {
         QVariantMap defaultConfig;
         defaultConfig["config_name"] = "默认Kafka配置";
-        defaultConfig["URL"] = "192.168.1.1:9094";
+        defaultConfig["URL"] = "127.0.0.1:9092";
 
         if (!saveKafkaConfig(defaultConfig)) {
             qDebug() << "Failed to insert default Kafka configuration";
