@@ -29,70 +29,67 @@
 #include "ConfigWidgets/backupsettingsdialog.h"
 #include "RealTimeModule/realtimemonitor.h"
 #include "Config/recordmanagerdialog.h"
-void MainWindow::onBackupSettings()
-{
+
+void MainWindow::onBackupSettings() {
     BackupSettingsDialog dlg(this);
     dlg.exec();
 }
 
-void MainWindow::onCreateBackup()
-{
+void MainWindow::onCreateBackup() {
     CreateBackupDialog dlg(this);
     dlg.exec();
 }
 
-void MainWindow::onOpenVersionManager()
-{
+void MainWindow::onOpenVersionManager() {
     VersionManagerDialog dlg(this);
     if (m_realTimeMonitor) {
-        dlg.setWebSocketManager(m_realTimeMonitor->getWebSocketManager());
+        dlg.setRealTimeDataClient(m_realTimeMonitor->getRealTimeDataClient());
     }
     dlg.exec();
 }
 
 QList<ComtradeInfo> gFileList;
+
 void LoadLastOpenPath();
+
 void SaveLastOpenPath();
+
 extern QString g_LastOpenPath;
 
 // 辅助函数
-void getline(QFile &file,QStringList &data,bool split=true);
+void getline(QFile &file, QStringList &data, bool split = true);
 
 // 字节序检测和转换辅助函数
-inline bool isLittleEndian()
-{
+inline bool isLittleEndian() {
     volatile uint16_t i = 0x1234;
-    volatile uint8_t* p = (volatile uint8_t*)&i;
+    volatile uint8_t *p = (volatile uint8_t *) &i;
     return (p[0] == 0x34 && p[1] == 0x12);
 }
 
-inline short readInt16BE(const char* p)
-{
+inline short readInt16BE(const char *p) {
     // 读取大端序的16位整数
-    return (short)((((uint8_t)p[0]) << 8) | ((uint8_t)p[1]));
+    return (short) ((((uint8_t) p[0]) << 8) | ((uint8_t) p[1]));
 }
 
-inline int readInt32BE(const char* p)
-{
+inline int readInt32BE(const char *p) {
     // 读取大端序的32位整数
-    return (int)((((uint8_t)p[0]) << 24) | (((uint8_t)p[1]) << 16) |
-                 (((uint8_t)p[2]) << 8) | ((uint8_t)p[3]));
+    return (int) ((((uint8_t) p[0]) << 24) | (((uint8_t) p[1]) << 16) |
+                  (((uint8_t) p[2]) << 8) | ((uint8_t) p[3]));
 }
-void getline(QFile &file,QStringList &data,bool split)
-{
+
+void getline(QFile &file, QStringList &data, bool split) {
     char tmpData[1024];
-    qint64 len = file.readLine(tmpData,1024);
+    qint64 len = file.readLine(tmpData, 1024);
     QStringDecoder decoder(QStringConverter::Utf8);
     QString str = decoder(tmpData);
-    str.replace("\n","\0");
-    if(split)
-       data =str.split(QString(","));
+    str.replace("\n", "\0");
+    if (split)
+        data = str.split(QString(","));
     else
-       data<<str;
+        data << str;
 }
 
-bool isFileExists_fopen(QString name)
-{
+bool isFileExists_fopen(QString name) {
     QFileInfo info(name);
     if (info.isFile())
         return true;
@@ -100,13 +97,11 @@ bool isFileExists_fopen(QString name)
         return false;
 }
 
-MainWindow::MainWindow(QWidget *parent) :
-    QMainWindow(parent),
-    ui(new Ui::MainWindow),
-    m_configWindow(nullptr),
-    m_configSubWindow(nullptr),
-    m_realTimeMonitor(nullptr)
-{
+MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent),
+                                          ui(new Ui::MainWindow),
+                                          m_configWindow(nullptr),
+                                          m_configSubWindow(nullptr),
+                                          m_realTimeMonitor(nullptr) {
     ui->setupUi(this);
     LoadRecentFiles();
     setupUI();
@@ -118,7 +113,8 @@ MainWindow::MainWindow(QWidget *parent) :
     // 找到 Help 菜单位置，在其前面插入 Config 菜单
     for (int i = 0; i < menuBar->actions().size(); ++i) {
         if (menuBar->actions()[i]->text().contains(QString::fromUtf8("帮助")) ||
-            (menuBar->actions()[i]->menu() != nullptr && menuBar->actions()[i]->menu()->title().contains(QString::fromUtf8("帮助")))) {
+            (menuBar->actions()[i]->menu() != nullptr && menuBar->actions()[i]->menu()->title().contains(
+                 QString::fromUtf8("帮助")))) {
             helpMenuAction = menuBar->actions()[i];
             break;
         }
@@ -132,7 +128,8 @@ MainWindow::MainWindow(QWidget *parent) :
         this->addAction(action);
     };
 
-    auto *createBackupAction = new QAction(QIcon(QPixmap(":res/Icon/Insert.ico")), QString::fromUtf8("创建备份版本..."), this);
+    auto *createBackupAction = new QAction(QIcon(QPixmap(":res/Icon/Insert.ico")), QString::fromUtf8("创建备份版本..."),
+                                           this);
     createBackupAction->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_B));
     registerWindowAction(createBackupAction);
     connect(createBackupAction, &QAction::triggered, this, &MainWindow::onCreateBackup);
@@ -146,7 +143,8 @@ MainWindow::MainWindow(QWidget *parent) :
 
     configMenu->addSeparator();
 
-    QAction *backupSettingsAction = new QAction(QIcon(QPixmap(":res/Icon/Setting.ico")), QString::fromUtf8("备份设置..."), this);
+    QAction *backupSettingsAction = new QAction(QIcon(QPixmap(":res/Icon/Setting.ico")), QString::fromUtf8("备份设置..."),
+                                                this);
     connect(backupSettingsAction, &QAction::triggered, this, &MainWindow::onBackupSettings);
     configMenu->addAction(backupSettingsAction);
 
@@ -174,7 +172,8 @@ MainWindow::MainWindow(QWidget *parent) :
     });
     recordMenu->addAction(manualRecordAction);
 
-    QAction *recordServiceAction = new QAction(QIcon(QPixmap(":res/Icon/Setting.ico")), QString::fromUtf8("录波服务参数..."), this);
+    QAction *recordServiceAction = new QAction(QIcon(QPixmap(":res/Icon/Setting.ico")), QString::fromUtf8("录波服务参数..."),
+                                               this);
     connect(recordServiceAction, &QAction::triggered, this, [this]() {
         if (!m_realTimeMonitor)
             return;
@@ -187,7 +186,8 @@ MainWindow::MainWindow(QWidget *parent) :
 
     recordMenu->addSeparator();
 
-    QAction *timeCalibrationAction = new QAction(QIcon(QPixmap(":res/Icon/T0.ico")), QString::fromUtf8("校时管理..."), this);
+    QAction *timeCalibrationAction = new
+            QAction(QIcon(QPixmap(":res/Icon/T0.ico")), QString::fromUtf8("校时管理..."), this);
     connect(timeCalibrationAction, &QAction::triggered, this, [this]() {
         if (!m_realTimeMonitor)
             return;
@@ -221,8 +221,7 @@ MainWindow::MainWindow(QWidget *parent) :
     addMenuShortcut(ui->menuHelp_H, QKeySequence(Qt::ALT | Qt::Key_H));
 }
 
-void MainWindow::setupUI()
-{
+void MainWindow::setupUI() {
     setFocusPolicy(Qt::NoFocus);
     showMaximized();
 
@@ -242,7 +241,7 @@ void MainWindow::setupUI()
     m_tabWidget->addTab(m_realTimeMonitor, QIcon(":/res/Icon/Play.ico"), "实时监视");
 
 
-    connect(m_realTimeMonitor, &RealTimeMonitor::openRecordingFileRequested, this, [this](const QString &cfgPath){
+    connect(m_realTimeMonitor, &RealTimeMonitor::openRecordingFileRequested, this, [this](const QString &cfgPath) {
         const QString fileName = cfgPath.left(cfgPath.size() - 4);
         this->openExternalFile(fileName);
     });
@@ -279,8 +278,7 @@ void MainWindow::setupUI()
     SetMenu();
 }
 
-void MainWindow::onTabChanged(int index)
-{
+void MainWindow::onTabChanged(int index) {
     if (m_realTimeMonitor) {
         m_realTimeMonitor->setRealtimePageActive(index == 0);
     }
@@ -295,21 +293,18 @@ void MainWindow::onTabChanged(int index)
     }
 }
 
-MainWindow::~MainWindow()
-{
+MainWindow::~MainWindow() {
     delete ui;
 }
 
-void MainWindow::closeEvent(QCloseEvent *e)
-{
-    if(Messagebox(tr("comtrade analysis"),tr("Quit?")))
+void MainWindow::closeEvent(QCloseEvent *e) {
+    if (Messagebox(tr("comtrade analysis"), tr("Quit?")))
         e->accept();
     else
         e->ignore();
 }
 
-void MainWindow::SetMenu()
-{
+void MainWindow::SetMenu() {
     ui->menuFile_F->clear();
     auto *pAction = new QAction(QIcon(QPixmap(":res/Icon/Open.ico")), tr("Open File"), this);
     pAction->setShortcut(QKeySequence::Open);
@@ -318,26 +313,22 @@ void MainWindow::SetMenu()
 
     ui->menuFile_F->addSeparator();
 
-    for(int i = 0; i < m_LastOpenList.size(); i++)
-    {
+    for (int i = 0; i < m_LastOpenList.size(); i++) {
         QString filePath = m_LastOpenList[i];
         QFileInfo fileInfo(filePath);
-        if(!fileInfo.exists())
+        if (!fileInfo.exists())
             continue;
 
         QString fileName = fileInfo.fileName();
         QString dirPath = fileInfo.absolutePath();
         QString displayPath;
-        if(dirPath.length() > 30)
-        {
+        if (dirPath.length() > 30) {
             QStringList parts = dirPath.split('/');
-            if(parts.size() >= 2)
-                displayPath = ".../" + parts[parts.size()-2] + "/" + parts[parts.size()-1];
+            if (parts.size() >= 2)
+                displayPath = ".../" + parts[parts.size() - 2] + "/" + parts[parts.size() - 1];
             else
                 displayPath = dirPath;
-        }
-        else
-        {
+        } else {
             displayPath = dirPath;
         }
 
@@ -348,7 +339,7 @@ void MainWindow::SetMenu()
         ui->menuFile_F->addAction(pA);
     }
 
-    if(m_LastOpenList.size() != 0)
+    if (m_LastOpenList.size() != 0)
         ui->menuFile_F->addSeparator();
 
     QAction *pSet = new QAction(QIcon(QPixmap(":res/Icon/Setting.ico")), tr("Options"), this);
@@ -361,20 +352,16 @@ void MainWindow::SetMenu()
     ui->menuFile_F->addAction(pESC);
 }
 
-void MainWindow::slotOpenLast()
-{
-    QAction *action = qobject_cast<QAction*>(sender());
-    if(!action) return;
+void MainWindow::slotOpenLast() {
+    QAction *action = qobject_cast<QAction *>(sender());
+    if (!action) return;
     QString strPath = action->data().toString();
-    if(strPath.isEmpty()) return;
+    if (strPath.isEmpty()) return;
 
     QFileInfo fileInfo(strPath);
-    if(!fileInfo.exists())
-    {
-        for(int i = 0; i < m_LastOpenList.size(); i++)
-        {
-            if(m_LastOpenList[i] == strPath)
-            {
+    if (!fileInfo.exists()) {
+        for (int i = 0; i < m_LastOpenList.size(); i++) {
+            if (m_LastOpenList[i] == strPath) {
                 m_LastOpenList.removeAt(i);
                 SaveRecentFiles();
                 SetMenu();
@@ -387,27 +374,25 @@ void MainWindow::slotOpenLast()
 
     QString absolutePath = fileInfo.absoluteFilePath();
     qDebug() << "Opening file:" << absolutePath;
-    QString strFilename = absolutePath.left(absolutePath.size()-4);
+    QString strFilename = absolutePath.left(absolutePath.size() - 4);
     SetMdiArea(strFilename);
 }
 
-void MainWindow::slotOptions()
-{
+void MainWindow::slotOptions() {
     SoftSettingDlg dlg;
     dlg.exec();
 }
 
-void MainWindow::slotESC()
-{
-    if(Messagebox(tr("comtrade analysis"),tr("Quit?")))
+void MainWindow::slotESC() {
+    if (Messagebox(tr("comtrade analysis"), tr("Quit?")))
         MainWindow::close();
 }
 
 #include"Dialog/hadlg.h"
-void MainWindow::slotOpenFile()
-{
+
+void MainWindow::slotOpenFile() {
     QString path = QFileDialog::getOpenFileName(this, tr("Select cfg"), g_LastOpenPath, "*.cfg");
-    if(path.isEmpty()) return;
+    if (path.isEmpty()) return;
 
     QFileInfo fileInfo(path);
     QString absolutePath = fileInfo.absoluteFilePath();
@@ -415,57 +400,49 @@ void MainWindow::slotOpenFile()
     g_LastOpenPath = dirInfo.absolutePath();
     SaveLastOpenPath();
 
-    QString strFilename = absolutePath.left(absolutePath.size()-4);
+    QString strFilename = absolutePath.left(absolutePath.size() - 4);
     SetMdiArea(strFilename);
 
     QString pathToStore = absolutePath;
     int existingIndex = -1;
-    for(int i = 0; i < m_LastOpenList.size(); i++)
-    {
+    for (int i = 0; i < m_LastOpenList.size(); i++) {
         QFileInfo existingInfo(m_LastOpenList[i]);
-        if(existingInfo.absoluteFilePath().compare(absolutePath, Qt::CaseInsensitive) == 0)
-        {
+        if (existingInfo.absoluteFilePath().compare(absolutePath, Qt::CaseInsensitive) == 0) {
             existingIndex = i;
             break;
         }
     }
-    if(existingIndex >= 0)
+    if (existingIndex >= 0)
         m_LastOpenList.removeAt(existingIndex);
     m_LastOpenList.prepend(pathToStore);
-    while(m_LastOpenList.size() > 7)
+    while (m_LastOpenList.size() > 7)
         m_LastOpenList.removeLast();
     SaveRecentFiles();
     SetMenu();
 }
 
-void MainWindow::SaveRecentFiles()
-{
+void MainWindow::SaveRecentFiles() {
     QSettings settings("lastOpen.ini", QSettings::IniFormat);
     settings.beginGroup("RecentFiles");
     settings.remove("");
-    for(int i = 0; i < m_LastOpenList.size(); i++)
-    {
+    for (int i = 0; i < m_LastOpenList.size(); i++) {
         QString key = QString("%1").arg(i, 2, 10, QChar('0'));
         settings.setValue(key, m_LastOpenList[i]);
     }
     settings.endGroup();
 }
 
-void MainWindow::LoadRecentFiles()
-{
+void MainWindow::LoadRecentFiles() {
     QSettings settings("lastOpen.ini", QSettings::IniFormat);
     settings.beginGroup("RecentFiles");
     m_LastOpenList.clear();
-    for(int i = 0; i < 7; i++)
-    {
+    for (int i = 0; i < 7; i++) {
         QString key = QString("%1").arg(i, 2, 10, QChar('0'));
-        if(settings.contains(key))
-        {
+        if (settings.contains(key)) {
             QString filePath = settings.value(key).toString();
-            if(!filePath.isEmpty())
-            {
+            if (!filePath.isEmpty()) {
                 QFileInfo fileInfo(filePath);
-                if(fileInfo.exists() && fileInfo.isFile())
+                if (fileInfo.exists() && fileInfo.isFile())
                     m_LastOpenList.append(filePath);
             }
         }
@@ -473,36 +450,29 @@ void MainWindow::LoadRecentFiles()
     settings.endGroup();
 }
 
-void MainWindow::keyPressEvent(QKeyEvent *e)
-{
+void MainWindow::keyPressEvent(QKeyEvent *e) {
     // 未使用
 }
 
-int MainWindow::SetMdiArea(const QString &strFileName)
-{
+int MainWindow::SetMdiArea(const QString &strFileName) {
     // 打开文件时切换到波形显示页面（Tab 2）
     m_tabWidget->setCurrentIndex(2);
 
     QStringList deleteList;
-    for(int i = 0; i < gFileList.size(); i++)
-    {
+    for (int i = 0; i < gFileList.size(); i++) {
         bool del = true;
-        foreach (QMdiSubWindow *window, m_waveMdiArea->subWindowList())
-        {
+        foreach(QMdiSubWindow *window, m_waveMdiArea->subWindowList()) {
             FileWindow *mdiChild = qobject_cast<FileWindow *>(window->widget());
-            if(mdiChild && mdiChild->m_strFileName.compare(gFileList[i].m_FileName) == 0)
+            if (mdiChild && mdiChild->m_strFileName.compare(gFileList[i].m_FileName) == 0)
                 del = false;
         }
-        if(del)
+        if (del)
             deleteList.push_back(gFileList[i].m_FileName);
     }
 
-    for(int i = 0; i < deleteList.size(); i++)
-    {
-        for(int j = 0; j < gFileList.size(); j++)
-        {
-            if(gFileList[j].m_FileName.compare(deleteList[i]) == 0)
-            {
+    for (int i = 0; i < deleteList.size(); i++) {
+        for (int j = 0; j < gFileList.size(); j++) {
+            if (gFileList[j].m_FileName.compare(deleteList[i]) == 0) {
                 gFileList[j].FreeData();
                 gFileList.removeAt(j);
                 break;
@@ -512,61 +482,53 @@ int MainWindow::SetMdiArea(const QString &strFileName)
     deleteList.clear();
 
     bool bNew = true;
-    foreach (QMdiSubWindow *window, m_waveMdiArea->subWindowList())
-    {
+    foreach(QMdiSubWindow *window, m_waveMdiArea->subWindowList()) {
         FileWindow *mdiChild = qobject_cast<FileWindow *>(window->widget());
-        if(mdiChild && mdiChild->m_strFileName.compare(strFileName) == 0)
-        {
+        if (mdiChild && mdiChild->m_strFileName.compare(strFileName) == 0) {
             bNew = false;
             m_waveMdiArea->setActiveSubWindow(window);
             break;
         }
     }
 
-    if(bNew)
-    {
+    if (bNew) {
         ComtradeInfo tmp;
         gFileList.push_back(tmp);
-        QList<ComtradeInfo>::iterator iter = gFileList.end()-1;
-        QString cfg = strFileName +".cfg";
-        QString dat = strFileName +".dat";
+        QList<ComtradeInfo>::iterator iter = gFileList.end() - 1;
+        QString cfg = strFileName + ".cfg";
+        QString dat = strFileName + ".dat";
 
-        bool brt = CheckComtradeFile(&iter->m_Data,cfg,dat);
-        if(!brt)
-        {
-            QMessageBox::warning(this,tr("Read Comtrade File"),tr("Read Comtrade File failed!"));
+        bool brt = CheckComtradeFile(&iter->m_Data, cfg, dat);
+        if (!brt) {
+            QMessageBox::warning(this, tr("Read Comtrade File"), tr("Read Comtrade File failed!"));
             iter->FreeData();
-            gFileList.removeAt(gFileList.size()-1);
+            gFileList.removeAt(gFileList.size() - 1);
             return 0;
         }
-        errunit rt = ReadCFG(&iter->m_Data,cfg);
-        if(rt.rt != 0)
-        {
-            qDebug()<<rt.errstr.c_str();
-            QMessageBox::warning(this,tr("Read Comtrade File"),tr("Read Comtrade File failed!Read *.cfg failed!"));
+        errunit rt = ReadCFG(&iter->m_Data, cfg);
+        if (rt.rt != 0) {
+            qDebug() << rt.errstr.c_str();
+            QMessageBox::warning(this, tr("Read Comtrade File"), tr("Read Comtrade File failed!Read *.cfg failed!"));
             iter->FreeData();
-            gFileList.removeAt(gFileList.size()-1);
+            gFileList.removeAt(gFileList.size() - 1);
             return 0;
         }
-        auto *pReadThread = new ReadFileThread(&iter->m_Data,dat);
+        auto *pReadThread = new ReadFileThread(&iter->m_Data, dat);
         pReadThread->start();
-        if(iter->m_Data.m_nTotalSection>320000)
-        {
+        if (iter->m_Data.m_nTotalSection > 320000) {
             MyProgessBarDlg dlg(dat);
-            connect(&dlg,SIGNAL(stopRead()),pReadThread,SLOT(slotStopRead()));
-            connect(pReadThread,SIGNAL(progress(int)),&dlg,SLOT(slotBarVal(int)));
-            if(QDialog::Rejected==dlg.exec())
-            {
-                QMessageBox::warning(this,tr("Read Comtrade File"),tr("Read Comtrade File failed!Read *.cfg failed!"));
+            connect(&dlg,SIGNAL(stopRead()), pReadThread,SLOT(slotStopRead()));
+            connect(pReadThread,SIGNAL(progress(int)), &dlg,SLOT(slotBarVal(int)));
+            if (QDialog::Rejected == dlg.exec()) {
+                QMessageBox::warning(this, tr("Read Comtrade File"),
+                                     tr("Read Comtrade File failed!Read *.cfg failed!"));
                 pReadThread->wait();
                 iter->FreeData();
-                gFileList.removeAt(gFileList.size()-1);
+                gFileList.removeAt(gFileList.size() - 1);
                 return 0;
             }
-        }
-        else
-        {
-            while(pReadThread->m_State == 1)
+        } else {
+            while (pReadThread->m_State == 1)
                 QThread::usleep(1000);
         }
         iter->m_FileName = strFileName;
@@ -577,15 +539,15 @@ int MainWindow::SetMdiArea(const QString &strFileName)
         m_waveMdiArea->addSubWindow(pFileWindow);
         pFileWindow->show();
 
-        if(g_SoftSetting.m_AutoHideD)
+        if (g_SoftSetting.m_AutoHideD)
             pFileWindow->slotHideDChn();
         return 2;
     }
     return 1;
 }
-void MainWindow::openExternalFile(const QString &strFileName)
-{
-    SetMdiArea(strFileName);                    // 复用原有加载逻辑
+
+void MainWindow::openExternalFile(const QString &strFileName) {
+    SetMdiArea(strFileName); // 复用原有加载逻辑
     // 更新最近文件列表
     QString cfgPath = strFileName + ".cfg";
     QFileInfo fileInfo(cfgPath);
@@ -606,139 +568,125 @@ void MainWindow::openExternalFile(const QString &strFileName)
     SaveRecentFiles();
     SetMenu();
 }
-bool MainWindow::CheckComtradeFile(ComtradeData *pComtradeData,QString cfgpath,QString datapath)
-{
-    if(pComtradeData == nullptr || cfgpath == nullptr || datapath == nullptr ||!isFileExists_fopen(cfgpath) || !isFileExists_fopen(datapath))
+
+bool MainWindow::CheckComtradeFile(ComtradeData *pComtradeData, QString cfgpath, QString datapath) {
+    if (pComtradeData == nullptr || cfgpath == nullptr || datapath == nullptr || !isFileExists_fopen(cfgpath) || !
+        isFileExists_fopen(datapath))
         return false;
     return true;
 }
 
-void MainWindow::slotAbout()
-{
+void MainWindow::slotAbout() {
     AboutDialog dlg;
     dlg.exec();
 }
 
-void MainWindow::slotCloseFile(QString &strFileName)
-{
+void MainWindow::slotCloseFile(QString &strFileName) {
     // 空实现
 }
 
-struct errunit MainWindow::ReadCFG(ComtradeData *pComtradeData,const QString &path)
-{
+struct errunit MainWindow::ReadCFG(ComtradeData *pComtradeData, const QString &path) {
     QFile file(path);
-    if(!file.open(QIODevice::Text|QIODevice::ReadOnly))
-        return errunit(_err_nofile,"File error Open *.cfg");
+    if (!file.open(QIODevice::Text | QIODevice::ReadOnly))
+        return errunit(_err_nofile, "File error Open *.cfg");
 
     QStringList strData;
     strData.clear();
 
-    getline(file,strData);
-    if(strData.size() >=1) pComtradeData->m_Str1 = strData[0];
-    if(strData.size() >=2) pComtradeData->m_str2 = strData[1];
-    if(strData.size() >=3) pComtradeData->m_nRevyear = atoi(strData[2].toStdString().c_str());
+    getline(file, strData);
+    if (strData.size() >= 1) pComtradeData->m_Str1 = strData[0];
+    if (strData.size() >= 2) pComtradeData->m_str2 = strData[1];
+    if (strData.size() >= 3) pComtradeData->m_nRevyear = atoi(strData[2].toStdString().c_str());
 
     strData.clear();
-    getline(file,strData);
-    if(strData.size() != 3)
-    {
+    getline(file, strData);
+    if (strData.size() != 3) {
         file.close();
-        return errunit(_err_lostline,"bad channelline");
+        return errunit(_err_lostline, "bad channelline");
     }
     pComtradeData->m_nTotalChn = atoi(strData.at(0).toStdString().c_str());
     pComtradeData->m_nChnA = atoi(strData.at(1).toStdString().c_str());
     pComtradeData->m_nChnD = atoi(strData.at(2).toStdString().c_str());
-    if(pComtradeData->m_nChnA+pComtradeData->m_nChnD != pComtradeData->m_nTotalChn)
-    {
+    if (pComtradeData->m_nChnA + pComtradeData->m_nChnD != pComtradeData->m_nTotalChn) {
         file.close();
-        return errunit(_err_lostline,"bad channelline");
+        return errunit(_err_lostline, "bad channelline");
     }
 
-    for(int i = 0;i<pComtradeData->m_nChnA;i++)
-    {
+    for (int i = 0; i < pComtradeData->m_nChnA; i++) {
         strData.clear();
-        getline(file,strData);
-        int An =1;
-        if(strData.size()>=1) An = atoi(strData.at(0).toStdString().c_str());
+        getline(file, strData);
+        int An = 1;
+        if (strData.size() >= 1) An = atoi(strData.at(0).toStdString().c_str());
         ChnDataA tmp;
         pComtradeData->ChannelA.push_back(tmp);
-        vector<ChnDataA>::iterator iter = pComtradeData->ChannelA.end()-1;
+        vector<ChnDataA>::iterator iter = pComtradeData->ChannelA.end() - 1;
         iter->m_nAn = An;
-        if(strData.size()>=2) iter->m_strChnName = strData.at(1);
-        if(strData.size()>=3) iter->m_strChnPhase = strData.at(2);
-        if(strData.size()>=4) iter->m_strChnccbm = strData.at(3);
-        if(strData.size()>=5) iter->m_strUu = strData.at(4).toStdString().c_str();
-        if(strData.size()>=6) iter->m_fA = atof(strData.at(5).toStdString().c_str());
-        if(strData.size()>=7) iter->m_fB = atof(strData.at(6).toStdString().c_str());
-        if(strData.size()>=8) iter->m_nSkew = atoi(strData.at(7).toStdString().c_str());
-        if(strData.size()>=9) iter->m_nMin = atoi(strData.at(8).toStdString().c_str());
-        if(strData.size()>=10) iter->m_nMax = atoi(strData.at(9).toStdString().c_str());
-        if(strData.size()>=11) iter->m_fPrimary = atof(strData.at(10).toStdString().c_str());
-        if(strData.size()>=12) iter->m_fSecondary = atof(strData.at(11).toStdString().c_str());
-        if(strData.size()>=13)
-        {
-            if(strData.at(12).toStdString().c_str()[0] == 'p' || strData.at(12).toStdString().c_str()[0] == 'P')
-            {
+        if (strData.size() >= 2) iter->m_strChnName = strData.at(1);
+        if (strData.size() >= 3) iter->m_strChnPhase = strData.at(2);
+        if (strData.size() >= 4) iter->m_strChnccbm = strData.at(3);
+        if (strData.size() >= 5) iter->m_strUu = strData.at(4).toStdString().c_str();
+        if (strData.size() >= 6) iter->m_fA = atof(strData.at(5).toStdString().c_str());
+        if (strData.size() >= 7) iter->m_fB = atof(strData.at(6).toStdString().c_str());
+        if (strData.size() >= 8) iter->m_nSkew = atoi(strData.at(7).toStdString().c_str());
+        if (strData.size() >= 9) iter->m_nMin = atoi(strData.at(8).toStdString().c_str());
+        if (strData.size() >= 10) iter->m_nMax = atoi(strData.at(9).toStdString().c_str());
+        if (strData.size() >= 11) iter->m_fPrimary = atof(strData.at(10).toStdString().c_str());
+        if (strData.size() >= 12) iter->m_fSecondary = atof(strData.at(11).toStdString().c_str());
+        if (strData.size() >= 13) {
+            if (strData.at(12).toStdString().c_str()[0] == 'p' || strData.at(12).toStdString().c_str()[0] == 'P') {
                 iter->m_nPS = 0;
                 iter->m_max = iter->m_fPrimary;
-            }
-            else
-            {
+            } else {
                 iter->m_nPS = 1;
                 iter->m_max = iter->m_fSecondary;
             }
         }
     }
 
-    for(int i= 0;i<pComtradeData->m_nChnD;i++)
-    {
+    for (int i = 0; i < pComtradeData->m_nChnD; i++) {
         strData.clear();
-        getline(file,strData);
+        getline(file, strData);
         int Dn = 1;
-        if(strData.size()>=1) Dn = atoi(strData.at(0).toStdString().c_str());
+        if (strData.size() >= 1) Dn = atoi(strData.at(0).toStdString().c_str());
         ChnDataD tmp;
         pComtradeData->ChannelD.push_back(tmp);
-        vector<ChnDataD>::iterator iter = pComtradeData->ChannelD.end() -1;
+        vector<ChnDataD>::iterator iter = pComtradeData->ChannelD.end() - 1;
         iter->m_nDn = Dn;
-        if(strData.size()>=2) iter->m_strChnName = strData.at(1);
-        if(strData.size()>=3) iter->m_strChnPhase = strData.at(2);
-        if(strData.size()>=4) iter->m_strChnccbm = strData.at(3);
-        if(strData.size()>=5) iter->m_nState = atoi(strData.at(4).toStdString().c_str());
+        if (strData.size() >= 2) iter->m_strChnName = strData.at(1);
+        if (strData.size() >= 3) iter->m_strChnPhase = strData.at(2);
+        if (strData.size() >= 4) iter->m_strChnccbm = strData.at(3);
+        if (strData.size() >= 5) iter->m_nState = atoi(strData.at(4).toStdString().c_str());
     }
 
     strData.clear();
-    getline(file,strData);
-    if(strData.size() != 1)
-    {
+    getline(file, strData);
+    if (strData.size() != 1) {
         file.close();
-        return errunit(_err_badLineFreq,"bad LineFreq");
+        return errunit(_err_badLineFreq, "bad LineFreq");
     }
     pComtradeData->m_nLineFreq = atof(strData.at(0).toStdString().c_str());
 
     strData.clear();
-    getline(file,strData);
-    if(strData.size() != 1)
-    {
+    getline(file, strData);
+    if (strData.size() != 1) {
         file.close();
-        return errunit(_err_badfrenum,"bad frenum");
+        return errunit(_err_badfrenum, "bad frenum");
     }
     pComtradeData->m_nFreqNum = atoi(strData.at(0).toStdString().c_str());
-    if(pComtradeData->m_nFreqNum == 0) pComtradeData->m_nFreqNum = 1;
+    if (pComtradeData->m_nFreqNum == 0) pComtradeData->m_nFreqNum = 1;
     pComtradeData->m_nTotalSection = 0;
-    for(int i = 0;i<pComtradeData->m_nFreqNum;i++)
-    {
+    for (int i = 0; i < pComtradeData->m_nFreqNum; i++) {
         strData.clear();
-        getline(file,strData);
-        if(strData.size() != 2)
-        {
+        getline(file, strData);
+        if (strData.size() != 2) {
             file.close();
-            return errunit(_err_badfrenum,"bad frenum Unit");
+            return errunit(_err_badfrenum, "bad frenum Unit");
         }
         FreqInfoUnit tmp;
         tmp.m_nFreq = atoi(strData.at(0).toStdString().c_str());
-        if(tmp.m_nFreq == 0) tmp.m_nFreq = 800;
+        if (tmp.m_nFreq == 0) tmp.m_nFreq = 800;
         tmp.m_nNum = atoi(strData.at(1).toStdString().c_str());
-        tmp.m_nWaveNum = tmp.m_nFreq/pComtradeData->m_nLineFreq;
+        tmp.m_nWaveNum = tmp.m_nFreq / pComtradeData->m_nLineFreq;
         pComtradeData->m_nTotalSection += tmp.m_nNum;
         tmp.m_nSideNum = pComtradeData->m_nTotalSection;
         pComtradeData->m_FreqInfo.push_back(tmp);
@@ -746,45 +694,40 @@ struct errunit MainWindow::ReadCFG(ComtradeData *pComtradeData,const QString &pa
     pComtradeData->callocBasicData();
 
     strData.clear();
-    getline(file,strData,false);
-    if(strData.size() != 1)
-    {
+    getline(file, strData, false);
+    if (strData.size() != 1) {
         file.close();
-        return errunit(_err_badtime,"bad time1");
+        return errunit(_err_badtime, "bad time1");
     }
     pComtradeData->time1 = strData.at(0);
     strData.clear();
-    getline(file,strData,false);
-    if(strData.size() != 1)
-    {
+    getline(file, strData, false);
+    if (strData.size() != 1) {
         file.close();
-        return errunit(_err_badtime,"bad time2");
+        return errunit(_err_badtime, "bad time2");
     }
     pComtradeData->time2 = strData.at(0);
     strData.clear();
-    getline(file,strData,false);
-    if(strData.size() != 1)
-    {
+    getline(file, strData, false);
+    if (strData.size() != 1) {
         file.close();
-        return errunit(_err_baddatatype,"bad data type");
+        return errunit(_err_baddatatype, "bad data type");
     }
     pComtradeData->m_strFT = strData.at(0);
     file.close();
     return errunit();
 }
 
-void MainWindow::on_mdiArea_subWindowActivated(QMdiSubWindow *arg1)
-{
-    if(arg1 == nullptr) return;
+void MainWindow::on_mdiArea_subWindowActivated(QMdiSubWindow *arg1) {
+    if (arg1 == nullptr) return;
     FileWindow *mdiSel = qobject_cast<FileWindow *>(arg1->widget());
     if (mdiSel == nullptr) {
         qDebug() << "Activated window is not a FileWindow, skipping dock state update";
         return;
     }
-    foreach (QMdiSubWindow *window, m_waveMdiArea->subWindowList())
-    {
+    foreach(QMdiSubWindow *window, m_waveMdiArea->subWindowList()) {
         FileWindow *p = qobject_cast<FileWindow *>(window->widget());
-        if(p->m_strFileName.compare(mdiSel->m_strFileName) == 0)
+        if (p->m_strFileName.compare(mdiSel->m_strFileName) == 0)
             p->SetDockState(true);
         else
             p->SetDockState(false);
@@ -792,116 +735,105 @@ void MainWindow::on_mdiArea_subWindowActivated(QMdiSubWindow *arg1)
 }
 
 // ================= ReadFileThread 实现（完全原样） =================
-ReadFileThread::ReadFileThread(ComtradeData *pComtradeData,const QString &datapath)
-{
+ReadFileThread::ReadFileThread(ComtradeData *pComtradeData, const QString &datapath) {
     m_State = 1;
     m_pInfo = pComtradeData;
     m_strPath = datapath;
 }
 
-struct errunit ReadFileThread::ReadDatANSI(ComtradeData *pComtradeData,const QString &path)
-{
+struct errunit ReadFileThread::ReadDatANSI(ComtradeData *pComtradeData, const QString &path) {
     QFile file(path);
     // 修复：移除 QIODevice::Truncate，使用只读模式打开
-    if(!file.open(QIODevice::ReadOnly))
-        return errunit(_err_nofile,"File error Open *.dat");
+    if (!file.open(QIODevice::ReadOnly))
+        return errunit(_err_nofile, "File error Open *.dat");
 
     // 新增：检查文件是否为空
     qint64 fileSize = file.size();
-    if(fileSize == 0)
-    {
+    if (fileSize == 0) {
         file.close();
-        return errunit(_err_nofile,"File is empty");
+        return errunit(_err_nofile, "File is empty");
     }
 
     emit progress(40);
-    int ps1 = pComtradeData->m_nTotalSection/20000;
-    if(ps1 <= 0) ps1 = 1;
-    double pis = 60.0/ps1;
+    int ps1 = pComtradeData->m_nTotalSection / 20000;
+    if (ps1 <= 0) ps1 = 1;
+    double pis = 60.0 / ps1;
     int index = 0;
-    int oldindex=-1;
+    int oldindex = -1;
     QStringList strData;
-    int oneSectionSize = 2 +pComtradeData->m_nChnA + pComtradeData->m_nChnD;
+    int oneSectionSize = 2 + pComtradeData->m_nChnA + pComtradeData->m_nChnD;
 
     // 新增：估算文件应有的最小大小
-    qint64 minExpectedSize = (qint64)oneSectionSize * 20; // 至少应该有20行数据
-    if(fileSize < minExpectedSize && pComtradeData->m_nTotalSection > 20)
-    {
+    qint64 minExpectedSize = (qint64) oneSectionSize * 20; // 至少应该有20行数据
+    if (fileSize < minExpectedSize && pComtradeData->m_nTotalSection > 20) {
         qWarning() << "File size" << fileSize << "is smaller than expected minimum" << minExpectedSize;
         qWarning() << "This may indicate a truncated .dat file";
     }
-    for(int section = 0;section<pComtradeData->m_nTotalSection;section++)
-    {
-        if(m_State != 1)
-        {
+    for (int section = 0; section < pComtradeData->m_nTotalSection; section++) {
+        if (m_State != 1) {
             file.close();
-            return errunit(_err_exit,"forced return");
+            return errunit(_err_exit, "forced return");
         }
         strData.clear();
-        getline(file,strData);
+        getline(file, strData);
         // 检查数据行完整性
-        if(strData.size() != oneSectionSize)
-        {
+        if (strData.size() != oneSectionSize) {
             // 新增：如果section为0说明完全没有有效数据，报错
-            if(section == 0)
-            {
-                qWarning() << "First data line is invalid, expected" << oneSectionSize << "fields, got" << strData.size();
+            if (section == 0) {
+                qWarning() << "First data line is invalid, expected" << oneSectionSize << "fields, got" << strData.
+                        size();
                 qWarning() << "This may indicate the .dat file is empty or corrupted";
                 file.close();
-                return errunit(_err_nofile,"dat file is empty or corrupted");
+                return errunit(_err_nofile, "dat file is empty or corrupted");
             }
 
             pComtradeData->m_nTotalSection = section;
-            for(vector<FreqInfoUnit>::iterator iter = pComtradeData->m_FreqInfo.begin();iter != pComtradeData->m_FreqInfo.end();++iter)
-            {
-                if(iter->m_nSideNum > pComtradeData->m_nTotalSection)
-                {
-                    iter->m_nNum = pComtradeData->m_nTotalSection- (iter->m_nSideNum - iter->m_nNum);
+            for (vector<FreqInfoUnit>::iterator iter = pComtradeData->m_FreqInfo.begin();
+                 iter != pComtradeData->m_FreqInfo.end(); ++iter) {
+                if (iter->m_nSideNum > pComtradeData->m_nTotalSection) {
+                    iter->m_nNum = pComtradeData->m_nTotalSection - (iter->m_nSideNum - iter->m_nNum);
                     iter->m_nSideNum = pComtradeData->m_nTotalSection;
-                    if(iter != pComtradeData->m_FreqInfo.end()-1)
-                    {
-                        if(iter->m_nNum == 0)
-                            pComtradeData->m_FreqInfo.erase(iter,pComtradeData->m_FreqInfo.end());
+                    if (iter != pComtradeData->m_FreqInfo.end() - 1) {
+                        if (iter->m_nNum == 0)
+                            pComtradeData->m_FreqInfo.erase(iter, pComtradeData->m_FreqInfo.end());
                         else
-                            pComtradeData->m_FreqInfo.erase(++iter,pComtradeData->m_FreqInfo.end());
+                            pComtradeData->m_FreqInfo.erase(++iter, pComtradeData->m_FreqInfo.end());
                     }
                     break;
                 }
             }
             pComtradeData->m_nFreqNum = pComtradeData->m_FreqInfo.size();
-            qWarning() << "dat file ended early at section" << section << ", expected" << pComtradeData->m_nTotalSection;
+            qWarning() << "dat file ended early at section" << section << ", expected" << pComtradeData->
+                    m_nTotalSection;
             file.close();
             return errunit();
         }
-        for(int i=0;i<pComtradeData->m_nChnA;i++)
-        {
-            int val = atoi(strData.at(i+2).toStdString().c_str());
-            pComtradeData->ChannelA[i].m_pFData[section] = val * pComtradeData->ChannelA[i].m_fA + pComtradeData->ChannelA[i].m_fB;
-            if(pComtradeData->ChannelA[i].m_max < fabs(pComtradeData->ChannelA[i].m_pFData[section]))
+        for (int i = 0; i < pComtradeData->m_nChnA; i++) {
+            int val = atoi(strData.at(i + 2).toStdString().c_str());
+            pComtradeData->ChannelA[i].m_pFData[section] =
+                    val * pComtradeData->ChannelA[i].m_fA + pComtradeData->ChannelA[i].m_fB;
+            if (pComtradeData->ChannelA[i].m_max < fabs(pComtradeData->ChannelA[i].m_pFData[section]))
                 pComtradeData->ChannelA[i].m_max = fabs(pComtradeData->ChannelA[i].m_pFData[section]);
-            if(pComtradeData->ChannelA[i].m_valMax < pComtradeData->ChannelA[i].m_pFData[section])
+            if (pComtradeData->ChannelA[i].m_valMax < pComtradeData->ChannelA[i].m_pFData[section])
                 pComtradeData->ChannelA[i].m_valMax = pComtradeData->ChannelA[i].m_pFData[section];
-            if(pComtradeData->ChannelA[i].m_valMin > pComtradeData->ChannelA[i].m_pFData[section])
+            if (pComtradeData->ChannelA[i].m_valMin > pComtradeData->ChannelA[i].m_pFData[section])
                 pComtradeData->ChannelA[i].m_valMin = pComtradeData->ChannelA[i].m_pFData[section];
         }
-        int sec1 = section/16;
-        int sec2 = section%16;
-        for(int i = 0;i<pComtradeData->m_nChnD;i++)
-        {
-            int val = atoi(strData.at(i+2+pComtradeData->m_nChnA).toStdString().c_str());
-            if(val == 0)
-                pComtradeData->ChannelD[i].m_pBasicData[sec1] &= (~(0x0001<<sec2));
+        int sec1 = section / 16;
+        int sec2 = section % 16;
+        for (int i = 0; i < pComtradeData->m_nChnD; i++) {
+            int val = atoi(strData.at(i + 2 + pComtradeData->m_nChnA).toStdString().c_str());
+            if (val == 0)
+                pComtradeData->ChannelD[i].m_pBasicData[sec1] &= (~(0x0001 << sec2));
             else
-                pComtradeData->ChannelD[i].m_pBasicData[sec1] |= 0x0001<<sec2;
-            if(pComtradeData->ChannelD[i].m_DChangeList.empty())
-            {
+                pComtradeData->ChannelD[i].m_pBasicData[sec1] |= 0x0001 << sec2;
+            if (pComtradeData->ChannelD[i].m_DChangeList.empty()) {
                 DChange tmp;
                 tmp.index = 0;
                 tmp.val = val;
                 pComtradeData->ChannelD[i].m_DChangeList.push_back(tmp);
             }
-            if(val != pComtradeData->ChannelD[i].m_DChangeList.last().val)
-            {
+            if (val != pComtradeData->ChannelD[i].m_DChangeList.last().val) {
                 pComtradeData->ChannelD[i].m_bChange = true;
                 DChange tmpAdd;
                 tmpAdd.index = section;
@@ -909,12 +841,11 @@ struct errunit ReadFileThread::ReadDatANSI(ComtradeData *pComtradeData,const QSt
                 pComtradeData->ChannelD[i].m_DChangeList.push_back(tmpAdd);
             }
         }
-        int section1 = index*20000;
-        if(section>section1)
+        int section1 = index * 20000;
+        if (section > section1)
             index++;
-        if(oldindex != index)
-        {
-            int val = pis*index + 40;
+        if (oldindex != index) {
+            int val = pis * index + 40;
             emit progress(val);
             oldindex = index;
         }
@@ -925,148 +856,126 @@ struct errunit ReadFileThread::ReadDatANSI(ComtradeData *pComtradeData,const QSt
     return errunit();
 }
 
-struct errunit ReadFileThread::ReadDatBinary(ComtradeData *pComtradeData,const QString &path)
-{
+struct errunit ReadFileThread::ReadDatBinary(ComtradeData *pComtradeData, const QString &path) {
     QFile file(path);
-    if(!file.open(QIODevice::ReadOnly))
-        return errunit(_err_nofile,"File error Open *.dat");
+    if (!file.open(QIODevice::ReadOnly))
+        return errunit(_err_nofile, "File error Open *.dat");
 
     // 新增：检查文件是否为空
     qint64 filesize = file.size();
-    if(filesize == 0)
-    {
+    if (filesize == 0) {
         file.close();
-        return errunit(_err_nofile,"File is empty");
+        return errunit(_err_nofile, "File is empty");
     }
 
     emit progress(40);
-    QByteArray byt =  file.readAll();
+    QByteArray byt = file.readAll();
     filesize = byt.size();
-    int dn = pComtradeData->m_nChnD/16;
-    if(pComtradeData->m_nChnD%16 != 0) dn++;
-    int secUnitSize = 4 + 4 +pComtradeData->m_nChnA*2 + dn*2;
+    int dn = pComtradeData->m_nChnD / 16;
+    if (pComtradeData->m_nChnD % 16 != 0) dn++;
+    int secUnitSize = 4 + 4 + pComtradeData->m_nChnA * 2 + dn * 2;
 
     // 新增：检查文件大小是否满足最小要求
-    if(filesize < secUnitSize)
-    {
+    if (filesize < secUnitSize) {
         qWarning() << "Binary file size" << filesize << "is smaller than one section size" << secUnitSize;
         qWarning() << "This may indicate a truncated .dat file";
         file.close();
-        return errunit(_err_nofile,"Binary dat file is too small or corrupted");
+        return errunit(_err_nofile, "Binary dat file is too small or corrupted");
     }
 
-    char* pSt = byt.data();
-    char* pD = (char*)calloc(pComtradeData->m_nChnD,sizeof(char));
-    if(!pD)
-    {
+    char *pSt = byt.data();
+    char *pD = (char *) calloc(pComtradeData->m_nChnD, sizeof(char));
+    if (!pD) {
         file.close();
-        return errunit(_err_nofile,"Memory allocation failed");
+        return errunit(_err_nofile, "Memory allocation failed");
     }
-    memset(pD,0,sizeof(char)*pComtradeData->m_nChnD);
+    memset(pD, 0, sizeof(char) * pComtradeData->m_nChnD);
 
-    int ps1 = pComtradeData->m_nTotalSection/20000;
-    if(ps1 <= 0) ps1 = 1;
-    double pis = 60.0/ps1;
+    int ps1 = pComtradeData->m_nTotalSection / 20000;
+    if (ps1 <= 0) ps1 = 1;
+    double pis = 60.0 / ps1;
     int index = 0;
-    int oldindex=-1;
-    for(int section = 0;section<pComtradeData->m_nTotalSection;section++)
-    {
-        if(m_State != 1)
-        {
-            if(pD) free(pD);
+    int oldindex = -1;
+    for (int section = 0; section < pComtradeData->m_nTotalSection; section++) {
+        if (m_State != 1) {
+            if (pD) free(pD);
             file.close();
-            return errunit(_err_exit,"forced return");
+            return errunit(_err_exit, "forced return");
         }
-        if(secUnitSize*(section+1)>filesize)
-        {
+        if (secUnitSize * (section + 1) > filesize) {
             pComtradeData->m_nTotalSection = section;
-            for(vector<FreqInfoUnit>::iterator iter = pComtradeData->m_FreqInfo.begin();iter != pComtradeData->m_FreqInfo.end();++iter)
-            {
-                if(iter->m_nSideNum > pComtradeData->m_nTotalSection)
-                {
-                    iter->m_nNum = pComtradeData->m_nTotalSection- (iter->m_nSideNum - iter->m_nNum);
+            for (vector<FreqInfoUnit>::iterator iter = pComtradeData->m_FreqInfo.begin();
+                 iter != pComtradeData->m_FreqInfo.end(); ++iter) {
+                if (iter->m_nSideNum > pComtradeData->m_nTotalSection) {
+                    iter->m_nNum = pComtradeData->m_nTotalSection - (iter->m_nSideNum - iter->m_nNum);
                     iter->m_nSideNum = pComtradeData->m_nTotalSection;
-                    if(iter != pComtradeData->m_FreqInfo.end()-1)
-                    {
-                        if(iter->m_nNum == 0)
-                            pComtradeData->m_FreqInfo.erase(iter,pComtradeData->m_FreqInfo.end());
+                    if (iter != pComtradeData->m_FreqInfo.end() - 1) {
+                        if (iter->m_nNum == 0)
+                            pComtradeData->m_FreqInfo.erase(iter, pComtradeData->m_FreqInfo.end());
                         else
-                            pComtradeData->m_FreqInfo.erase(++iter,pComtradeData->m_FreqInfo.end());
+                            pComtradeData->m_FreqInfo.erase(++iter, pComtradeData->m_FreqInfo.end());
                     }
                     break;
                 }
             }
             pComtradeData->m_nFreqNum = pComtradeData->m_FreqInfo.size();
-            if(pD) free(pD);
+            if (pD) free(pD);
             file.close();
             return errunit();
         }
-        pSt = byt.data() + secUnitSize*section;
+        pSt = byt.data() + secUnitSize * section;
 
         // 读取时间戳 (大端序)
         int timestamp = readInt32BE(pSt);
 
-        for(int i = 0;i<pComtradeData->m_nChnA;i++)
-        {
+        for (int i = 0; i < pComtradeData->m_nChnA; i++) {
             // Comtrade标准要求大端序传输，但某些系统可能生成小端序数据
             short tmpshort;
-            if(isLittleEndian())
-            {
+            if (isLittleEndian()) {
                 // 当前系统是小端序，直接memcpy
-                memcpy(&tmpshort, pSt + 4 + i*2, 2);
-            }
-            else
-            {
+                memcpy(&tmpshort, pSt + 4 + i * 2, 2);
+            } else {
                 // 当前系统是大端序，需要读取大端数据
-                tmpshort = readInt16BE(pSt + 4 + i*2);
+                tmpshort = readInt16BE(pSt + 4 + i * 2);
             }
-            pComtradeData->ChannelA[i].m_pFData[section] = tmpshort * pComtradeData->ChannelA[i].m_fA + pComtradeData->ChannelA[i].m_fB;
-            if(pComtradeData->ChannelA[i].m_max < fabs(pComtradeData->ChannelA[i].m_pFData[section]))
+            pComtradeData->ChannelA[i].m_pFData[section] =
+                    tmpshort * pComtradeData->ChannelA[i].m_fA + pComtradeData->ChannelA[i].m_fB;
+            if (pComtradeData->ChannelA[i].m_max < fabs(pComtradeData->ChannelA[i].m_pFData[section]))
                 pComtradeData->ChannelA[i].m_max = fabs(pComtradeData->ChannelA[i].m_pFData[section]);
-            if(pComtradeData->ChannelA[i].m_valMax < pComtradeData->ChannelA[i].m_pFData[section])
+            if (pComtradeData->ChannelA[i].m_valMax < pComtradeData->ChannelA[i].m_pFData[section])
                 pComtradeData->ChannelA[i].m_valMax = pComtradeData->ChannelA[i].m_pFData[section];
-            if(pComtradeData->ChannelA[i].m_valMin > pComtradeData->ChannelA[i].m_pFData[section])
+            if (pComtradeData->ChannelA[i].m_valMin > pComtradeData->ChannelA[i].m_pFData[section])
                 pComtradeData->ChannelA[i].m_valMin = pComtradeData->ChannelA[i].m_pFData[section];
         }
-        int dst = 4 + pComtradeData->m_nChnA*2;
-        for(int i = 0;i<dn;i++)
-        {
+        int dst = 4 + pComtradeData->m_nChnA * 2;
+        for (int i = 0; i < dn; i++) {
             short tmpshort;
-            if(isLittleEndian())
-            {
-                memcpy(&tmpshort, pSt + dst + i*2, 2);
+            if (isLittleEndian()) {
+                memcpy(&tmpshort, pSt + dst + i * 2, 2);
+            } else {
+                tmpshort = readInt16BE(pSt + dst + i * 2);
             }
-            else
-            {
-                tmpshort = readInt16BE(pSt + dst + i*2);
-            }
-            for(int j = 0;j<16;j++)
-            {
-                if(i*16+j<pComtradeData->m_nChnD)
-                    pD[i*16+j] = (char)((tmpshort>>j)&0x0001);
+            for (int j = 0; j < 16; j++) {
+                if (i * 16 + j < pComtradeData->m_nChnD)
+                    pD[i * 16 + j] = (char) ((tmpshort >> j) & 0x0001);
             }
         }
-        int sec1 = section/16;
-        int sec2 = section%16;
-        for(int i = 0;i<pComtradeData->m_nChnD;i++)
-        {
+        int sec1 = section / 16;
+        int sec2 = section % 16;
+        for (int i = 0; i < pComtradeData->m_nChnD; i++) {
             int val = 0;
-            if(pD[i] == 1) val = 1;
-            if(pD[i] == 1)
-                pComtradeData->ChannelD[i].m_pBasicData[sec1] |= (0x0001<<sec2);
+            if (pD[i] == 1) val = 1;
+            if (pD[i] == 1)
+                pComtradeData->ChannelD[i].m_pBasicData[sec1] |= (0x0001 << sec2);
             else
-                pComtradeData->ChannelD[i].m_pBasicData[sec1] &= (~(0x0001<<sec2));
-            if(pComtradeData->ChannelD[i].m_DChangeList.empty())
-            {
+                pComtradeData->ChannelD[i].m_pBasicData[sec1] &= (~(0x0001 << sec2));
+            if (pComtradeData->ChannelD[i].m_DChangeList.empty()) {
                 DChange tmp;
                 tmp.index = 0;
                 tmp.val = val;
                 pComtradeData->ChannelD[i].m_DChangeList.push_back(tmp);
-            }
-            else
-            {
-                if(val != pComtradeData->ChannelD[i].m_DChangeList.last().val)
-                {
+            } else {
+                if (val != pComtradeData->ChannelD[i].m_DChangeList.last().val) {
                     pComtradeData->ChannelD[i].m_bChange = true;
                     DChange tmpAdd;
                     tmpAdd.index = section;
@@ -1075,47 +984,41 @@ struct errunit ReadFileThread::ReadDatBinary(ComtradeData *pComtradeData,const Q
                 }
             }
         }
-        int section1 = index*20000;
-        if(section>section1)
+        int section1 = index * 20000;
+        if (section > section1)
             index++;
-        if(oldindex != index)
-        {
-            int val = pis*index + 40;
+        if (oldindex != index) {
+            int val = pis * index + 40;
             emit progress(val);
             oldindex = index;
         }
     }
     emit progress(100);
     usleep(10000);
-    if(pD) free(pD);
+    if (pD) free(pD);
     file.close();
     return errunit();
 }
 
-struct errunit ReadFileThread::ReadDat(ComtradeData *pComtradeData,const QString &datapath)
-{
-    if(0==pComtradeData->m_strFT.compare("BINARY",Qt::CaseInsensitive))
-        return ReadDatBinary(pComtradeData,datapath);
+struct errunit ReadFileThread::ReadDat(ComtradeData *pComtradeData, const QString &datapath) {
+    if (0 == pComtradeData->m_strFT.compare("BINARY", Qt::CaseInsensitive))
+        return ReadDatBinary(pComtradeData, datapath);
     else
-        return ReadDatANSI(pComtradeData,datapath);
+        return ReadDatANSI(pComtradeData, datapath);
 }
 
-void ReadFileThread::run()
-{
+void ReadFileThread::run() {
     usleep(1000);
     emit progress(20);
-    struct errunit rt = ReadDat(m_pInfo,m_strPath);
-    if(rt.rt == 0)
-    {
+    struct errunit rt = ReadDat(m_pInfo, m_strPath);
+    if (rt.rt == 0) {
         emit progress(101);
         m_State = 0;
-    }
-    else
+    } else
         m_State = -1;
 }
 
-void ReadFileThread::slotStopRead()
-{
+void ReadFileThread::slotStopRead() {
     m_State = -1;
     exit();
 }
