@@ -13,7 +13,9 @@
 #include <QMouseEvent>
 #include "Database/databasemanager.h"
 #include "ConfigWidgets/GlobalSignals.h"
+#include "RealTimeModule/RealTimeDataClient.h"
 #include "WebsocketManager/websocketmanager.h"
+#include <QPointer>
 
 class VersionManagerDialog : public QDialog
 {
@@ -23,7 +25,7 @@ public:
     explicit VersionManagerDialog(QWidget* parent = nullptr);
     ~VersionManagerDialog();
 
-    void setWebSocketManager(WebSocketManager* ws);
+    void setRealTimeDataClient(const QPointer<RealTimeDataClient> &client);
 
 protected:
     void mouseDoubleClickEvent(QMouseEvent* event) override;
@@ -41,7 +43,7 @@ private:
     void updateButtonStates();
     QString formatFileSize(int size) const;
     void showPreviewForCurrentRow();
-    void sendRollbackNotification();
+    void sendRollbackNotification() const;
 
     QTableWidget* m_tableWidget = nullptr;
     QPushButton* m_rollbackButton = nullptr;
@@ -51,7 +53,7 @@ private:
     QLabel* m_statusLabel = nullptr;
 
     int m_selectedVersionId = -1;
-    WebSocketManager* m_ws = nullptr;
+    RealTimeDataClient* m_realTimeClient = nullptr;
 };
 
 #endif // VERSIONMANAGERDIALOG_H
