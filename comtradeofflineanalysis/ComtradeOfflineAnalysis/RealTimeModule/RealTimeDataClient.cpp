@@ -30,8 +30,10 @@ namespace {
     }
 
     int readSampleRateField(const QJsonObject &obj) {
-        const QStringList names = { "sample_rate", "sampleRate", "accepted_sample_rate", "actual_sample_rate",
-                                    "confirmed_sample_rate", "effective_sample_rate", "server_sample_rate" };
+        const QStringList names = {
+            "sample_rate", "sampleRate", "accepted_sample_rate", "actual_sample_rate",
+            "confirmed_sample_rate", "effective_sample_rate", "server_sample_rate"
+        };
         for (const QString &name: names) {
             if (obj.contains(name)) {
                 const int value = obj.value(name).toInt();
@@ -42,7 +44,7 @@ namespace {
     }
 
     qint64 readPacketSequence(const QJsonObject &obj) {
-        const QStringList names = { "packet_seq", "packetSeq", "sequence", "seq", "packet_id", "packetId" };
+        const QStringList names = {"packet_seq", "packetSeq", "sequence", "seq", "packet_id", "packetId"};
         for (const QString &name: names) {
             if (obj.contains(name)) return obj.value(name).toVariant().toLongLong();
         }
@@ -57,7 +59,7 @@ namespace {
 
 RealTimeDataClient::RealTimeDataClient(QObject *parent) : QObject(parent) {
     qRegisterMetaType<ChannelInfo>("ChannelInfo");
-    qRegisterMetaType<QList<ChannelInfo>>("QList<ChannelInfo>");
+    qRegisterMetaType<QList<ChannelInfo> >("QList<ChannelInfo>");
 
     m_rateTimer = new QTimer(this);
     connect(m_rateTimer, &QTimer::timeout, this, &RealTimeDataClient::onRateTimerTimeout);
@@ -191,19 +193,96 @@ void RealTimeDataClient::onWsDisconnected() {
 }
 
 void RealTimeDataClient::onWsDataReceived(const QString &message) {
-    QJsonDocument doc = QJsonDocument::fromJson(message.toUtf8());
-    if (!doc.isObject()) return;
 
-    QJsonObject obj = doc.object();
-    QString type = obj.value("type").toString();
 
-    if (type == "handshake_ack") processHandshakeAck(obj);
-    else if (type == "channel_list") processChannelList(obj);
-    else if (type == "subscribe_ack") processSubscribeAck(obj);
-    else if (type == "sample" || type == "电流" || type == "电压" || type == "开关量") processSample(obj);
-    else if (type == "rms") processRms(obj);
-    else if (type == "phasor") processPhasor(obj);
-    else if (type == "error") emit errorOccurred(obj.value("message").toString());
+    QJsonParseError error;
+    QJsonDocument doc = QJsonDocument::fromJson(message.toUtf8(), &error);
+    if (doc.isNull()) {
+        qDebug() << "JSON parse error:" << error.errorString() << "at offset" << error.offset;
+    }
+
+    // 2. 检查解析出来的内容是否真的是一个 JSON 对象
+    if (doc.isObject()) {
+        // 3. 转换为 QJsonObject
+        const QJsonObject obj = doc.object();
+
+        const QString type = obj.value("type").toString();
+
+        if (type == "handshake_ack") processHandshakeAck(obj);
+        else if (type == "channel_list") processChannelList(obj);
+        else if (type == "subscribe_ack") processSubscribeAck(obj);
+        else if (type == "error") emit errorOccurred(obj.value("message").toString());
+        else {
+            qDebug() << "Unknown message type:" << type << ", content:" << message;
+        }
+
+        qDebug() << "转换成功，包含键的数量:" << obj.keys().size();
+    } else if (doc.isArray()) {
+        qDebug() << "解析成功，但这是一个 JSON 数组而不是对象";
+        QJsonArray rootArray = doc.array();
+
+        for (const QJsonValue &value: rootArray) {
+            if (value.isObject()) {
+                QJsonObject obj = value.toObject();
+
+                // 判断接收到的数组的数据类型
+                const QString dataType = obj.value("data_type").toString();
+                const QString valueType = obj.value("value_type").toString();
+
+                if (dataType=="SAMPLE")
+                {
+                    processSample(obj);
+                }
+                else if (dataType=="RMS")
+                {
+                    processRms(obj);
+                }
+                else if (dataType=="PHASOR")
+                {
+                    processPhasor(obj);
+                }
+
+                qDebug() << "数组中的对象包含键的数量:" << obj.keys().size();
+            } else {
+                qDebug() << "数组中的元素不是对象，而是:" << value;
+            }
+        }
+
+
+        // 如果需要处理数组，可以使用 doc.array()
+    } else if (doc.isNull()) {
+        qDebug() << "解析失败，内容为空。";
+    }
+
+    // // 针对实时类型推送的值进行处理
+    // if (!doc.value("data_type").isNull() && !doc.value("value_type").isNull()) {
+    //
+    //
+    //     if (obj.value("data_type").toString() == "SAMPLE" ||
+    //         obj.value("data_type").toString() == "电流" ||
+    //         obj.value("data_type").toString() == "电压" ||
+    //         obj.value("data_type").toString() == "开关量") {
+    //         // 处理采样值
+    //         processSample(obj);
+    //         return;
+    //     }
+    //
+    //     // 处理有效值
+    //     if (obj.value("value_type").toString() == "rms") {
+    //
+    //         processRms(obj);
+    //         return;
+    //     }
+    //
+    //     // 处理相量值
+    //     if (obj.value("value_type").toString() == "phasor") {
+    //         processPhasor(obj);
+    //         return;
+    //     }
+    //
+    // }
+    //
+    //
 }
 
 void RealTimeDataClient::onRateTimerTimeout() {
@@ -260,7 +339,9 @@ void RealTimeDataClient::processSample(const QJsonObject &obj) {
     applyServerSampleRate(readSampleRateField(obj));
 
     QString typeStr = normalizeChannelType(obj.value("type").toString());
-    if (typeStr == "sample") typeStr = normalizeChannelType(obj.value("channel_type").toString(obj.value("data_type").toString()));
+    if (typeStr == "sample")
+        typeStr = normalizeChannelType(
+            obj.value("channel_type").toString(obj.value("data_type").toString()));
 
     ChannelKey key{typeStr, obj.contains("channel_id") ? obj.value("channel_id").toInt() : obj.value("id").toInt()};
     QJsonArray samples = obj.value("samples").toArray();
@@ -272,7 +353,8 @@ void RealTimeDataClient::processSample(const QJsonObject &obj) {
     if (samples.isEmpty() && obj.contains("values")) {
         QJsonArray values = obj.value("values").toArray();
         qint64 firstTimestampUs = readTimestampUs(obj);
-        int frameSampleRate = qMax(readSampleRateField(obj), m_serverSampleRate > 0 ? m_serverSampleRate : m_sampleRate);
+        int frameSampleRate = qMax(readSampleRateField(obj),
+                                   m_serverSampleRate > 0 ? m_serverSampleRate : m_sampleRate);
         double intervalUs = frameSampleRate > 0 ? 1000000.0 / frameSampleRate : 0.0;
         hasExplicitTimestamp = firstTimestampUs > 0 && hasTimestampField(obj);
         generatedTimestamps = true;
@@ -384,7 +466,9 @@ qint64 RealTimeDataClient::getCurrentTimeNs() const {
 int RealTimeDataClient::guessDigitalFromName(const QString &name) const {
     QString lower = name.toLower();
     return (lower.contains("digital") || lower.contains("di") || lower.contains("do") ||
-            lower.contains("开关") || lower.contains("状态") || lower.contains("bool")) ? 1 : 0;
+            lower.contains("开关") || lower.contains("状态") || lower.contains("bool"))
+               ? 1
+               : 0;
 }
 
 void RealTimeDataClient::applyServerSampleRate(int sampleRate) {
@@ -404,7 +488,8 @@ int RealTimeDataClient::effectiveSampleRate() const {
     return qMax(m_sampleRate, qMax(m_serverSampleRate, m_detectedSampleRate));
 }
 
-void RealTimeDataClient::recordPacketStatistics(const QJsonObject &obj, int sampleCount, qint64 newestTimestampUs, bool hasExplicitTimestamp) {
+void RealTimeDataClient::recordPacketStatistics(const QJsonObject &obj, int sampleCount, qint64 newestTimestampUs,
+                                                bool hasExplicitTimestamp) {
     if (sampleCount <= 0) return;
 
     m_statistics.packetCount++;
@@ -416,7 +501,8 @@ void RealTimeDataClient::recordPacketStatistics(const QJsonObject &obj, int samp
     if (sequence >= 0) {
         if (m_lastPacketSequence >= 0) {
             if (sequence <= m_lastPacketSequence) m_statistics.outOfOrderPackets++;
-            else if (sequence > m_lastPacketSequence + 1) m_statistics.droppedPackets += sequence - m_lastPacketSequence - 1;
+            else if (sequence > m_lastPacketSequence + 1)
+                m_statistics.droppedPackets += sequence - m_lastPacketSequence - 1;
         }
         m_lastPacketSequence = sequence;
     }
@@ -445,7 +531,8 @@ void RealTimeDataClient::recordSampleStatistics(const ChannelKey &key, qint64 ti
             double expectedUs = m_effectiveSampleRate > 0 ? 1000000.0 / m_effectiveSampleRate : 0.0;
             m_statistics.intervalCount++;
             m_statistics.intervalSumUs += deltaUs;
-            if (m_statistics.minIntervalUs == 0.0 || deltaUs < m_statistics.minIntervalUs) m_statistics.minIntervalUs = deltaUs;
+            if (m_statistics.minIntervalUs == 0.0 || deltaUs < m_statistics.minIntervalUs)
+                m_statistics.minIntervalUs = deltaUs;
             if (deltaUs > m_statistics.maxIntervalUs) m_statistics.maxIntervalUs = deltaUs;
             if (expectedUs > 0.0 && deltaUs > expectedUs * 1.5) {
                 m_statistics.droppedPoints += qMax<qint64>(0, qRound(deltaUs / expectedUs) - 1);
