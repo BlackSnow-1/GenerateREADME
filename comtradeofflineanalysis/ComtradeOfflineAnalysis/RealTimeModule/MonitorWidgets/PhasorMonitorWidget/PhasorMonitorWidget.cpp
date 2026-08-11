@@ -92,19 +92,21 @@ void PhasorMonitorWidget::updateMonitorData(const QVector<PhasorItemData> &phaso
     m_tablePhasor->setRowCount(phasors.size());
     for (int i = 0; i < phasors.size(); ++i) {
         const auto &item = phasors[i];
+        QString unit = item.type == PhasorType::Current ? " A" : " V";
         m_tablePhasor->setItem(i, 0, new QTableWidgetItem(QString::number(i + 1)));
         m_tablePhasor->setItem(i, 1, new QTableWidgetItem(item.name));
-        m_tablePhasor->setItem(i, 2, new QTableWidgetItem(QString::number(item.rms, 'f', 3) + " V"));
+        m_tablePhasor->setItem(i, 2, new QTableWidgetItem(QString::number(item.rms, 'f', 3) + unit));
         m_tablePhasor->setItem(i, 3, new QTableWidgetItem(QString::number(item.angle, 'f', 2)));
     }
 
-    // 3. 填充右下表格
+    // 3. 填充右下表格 序量名称
     m_tableSequence->setRowCount(sequences.size());
     for (int i = 0; i < sequences.size(); ++i) {
         const auto &item = sequences[i];
+        QString unit = item.type == PhasorType::Current ? " A" : " V";
         m_tableSequence->setItem(i, 0, new QTableWidgetItem(QString::number(i + 1)));
         m_tableSequence->setItem(i, 1, new QTableWidgetItem(item.name));
-        m_tableSequence->setItem(i, 2, new QTableWidgetItem(QString::number(item.rms, 'f', 3) + " V"));
+        m_tableSequence->setItem(i, 2, new QTableWidgetItem(QString::number(item.rms, 'f', 3) + unit));
         m_tableSequence->setItem(i, 3, new QTableWidgetItem(QString::number(item.angle, 'f', 2)));
     }
 }
