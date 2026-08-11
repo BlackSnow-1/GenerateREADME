@@ -187,7 +187,11 @@ void DebugManagerDialog::setupUI()
     QGroupBox *recordConfigGroup = new QGroupBox("录波功能");
     QVBoxLayout *recordConfigLayout = new QVBoxLayout(recordConfigGroup);
     m_longRecordCheckBox = new QCheckBox("启用长态录波功能");
-    m_longRecordCheckBox->setChecked(m_monitor ? m_monitor->isLongRecordEnabled() : true);
+
+    // TODO : 修改为发送信号来修改状态
+    m_longRecordCheckBox->setChecked(m_monitor ? m_monitor->getLongRecordEnabled() : true);
+
+
     m_longRecordCheckBox->setToolTip("连接握手成功后会把该开关状态发送给服务端");
     connect(m_longRecordCheckBox, &QCheckBox::toggled,
             this, &DebugManagerDialog::onLongRecordToggled);
