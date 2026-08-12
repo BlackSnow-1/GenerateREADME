@@ -45,27 +45,27 @@ private:
     void sendCommand(const QJsonObject &cmd);
 
     RealTimeMonitor *m_monitor;
-    QTabWidget *m_tabWidget;
+    QTabWidget *m_tabWidget{};
 
     // 手动录波页
-    QListWidget *m_channelList;
-    QSpinBox *m_durationSpin;
-    QSpinBox *m_preTriggerSpin;
-    QPushButton *m_startBtn;
-    QPushButton *m_stopBtn;
-    QLabel *m_statusLabel;
+    QListWidget *m_channelList{};
+    QSpinBox *m_durationSpin{};
+    QSpinBox *m_preTriggerSpin{};
+    QPushButton *m_startBtn{};
+    QPushButton *m_stopBtn{};
+    QLabel *m_statusLabel{};
     bool m_recordingActive;
 
     // 校时管理页
-    QButtonGroup *m_timeSourceGroup;
-    QRadioButton *m_gpsRadio;
-    QRadioButton *m_ntpRadio;
-    QComboBox *m_gpsModeCombo;
-    QLineEdit *m_ntpServerEdit;
-    QLineEdit *m_ntpPortEdit;
-    QPushButton *m_applyConfigBtn;
-    QPushButton *m_syncNowBtn;
-    QCheckBox *m_longRecordCheckBox;
+    QButtonGroup *m_timeSourceGroup{};
+    QRadioButton *m_gpsRadio{};
+    QRadioButton *m_ntpRadio{};
+    QComboBox *m_gpsModeCombo{};
+    QLineEdit *m_ntpServerEdit{};
+    QLineEdit *m_ntpPortEdit{};
+    QPushButton *m_applyConfigBtn{};
+    QPushButton *m_syncNowBtn{};
+    QCheckBox *m_longRecordCheckBox{};
 };
 
 #endif // DEBUGMANAGERDIALOG_H

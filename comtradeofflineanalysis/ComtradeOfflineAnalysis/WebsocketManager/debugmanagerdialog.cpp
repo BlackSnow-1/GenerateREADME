@@ -27,16 +27,14 @@ DebugManagerDialog::DebugManagerDialog(RealTimeMonitor *monitor, QWidget *parent
     connect(m_monitor, &RealTimeMonitor::recordingComplete, this, &DebugManagerDialog::onRecordingComplete);
 }
 
-DebugManagerDialog::~DebugManagerDialog()
-{
-}
+DebugManagerDialog::~DebugManagerDialog() = default;
 
 void DebugManagerDialog::setCurrentPage(Page page)
 {
     if (!m_tabWidget)
         return;
 
-    m_tabWidget->setCurrentIndex(static_cast<int>(page));
+    m_tabWidget->setCurrentIndex(page);
 }
 
 void DebugManagerDialog::setSinglePage(Page page)
