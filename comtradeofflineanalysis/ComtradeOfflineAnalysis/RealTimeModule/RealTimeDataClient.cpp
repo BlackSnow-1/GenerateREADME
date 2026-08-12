@@ -7,6 +7,9 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 
+#include "DataValueType.h"
+#include "MonitorWidgets/MonitorDataType.h"
+
 // 匿名命名空间，封装解析协议用到的纯净工具函数
 namespace {
     qint64 readTimestampUs(const QJsonObject &obj) {
@@ -193,8 +196,6 @@ void RealTimeDataClient::onWsDisconnected() {
 }
 
 void RealTimeDataClient::onWsDataReceived(const QString &message) {
-
-
     QJsonParseError error;
     QJsonDocument doc = QJsonDocument::fromJson(message.toUtf8(), &error);
     if (doc.isNull()) {
@@ -226,21 +227,36 @@ void RealTimeDataClient::onWsDataReceived(const QString &message) {
                 QJsonObject obj = value.toObject();
 
                 // 判断接收到的数组的数据类型
-                const QString dataType = obj.value("data_type").toString();
-                const QString valueType = obj.value("value_type").toString();
+                // 1. 解析 value_type (一次值/二次值)
+                const auto valueType = DataValueType::fromString(obj.value("value_type").toString().toStdString());
 
-                if (dataType=="SAMPLE")
-                {
-                    processSample(obj);
+                // 2. 解析 data_type (采样值/有效值/相量等)，返回的是 std::optional
+                const auto monitorTypeOpt =
+                    MonitorDataType::fromEnglishString(obj.value("data_type").toString().toStdString());
+
+                if (!monitorTypeOpt) {
+                    qWarning() << "Unknown data_type:" << obj.value("data_type").toString();
                 }
-                else if (dataType=="RMS")
-                {
-                    processRms(obj);
+
+                // 3. 确保成功解析后再进入 switch
+                switch (monitorTypeOpt.value()) {
+                    case MonitorDataType::Sample:
+                        processSample(obj);
+                        break;
+                    case MonitorDataType::RMS:
+                        processRms(obj);
+                        break;
+                    case MonitorDataType::Phase:
+                        processPhasor(obj);
+                        break;
+                    // 如果需要处理其他枚举，可以在下面继续添加 case
+                    // case MonitorDataType::Power:
+                    //     break;
+                    default:
+                        // 处理其他尚未实现具体 process 逻辑的类型
+                        break;
                 }
-                else if (dataType=="PHASOR")
-                {
-                    processPhasor(obj);
-                }
+
 
                 qDebug() << "数组中的对象包含键的数量:" << obj.keys().size();
             } else {
