@@ -229,7 +229,7 @@ void RealTimeDataClient::onWsDataReceived(const QString &message) {
 
                 // 判断接收到的数组的数据类型
                 // 1. 解析 value_type (一次值/二次值)
-                const auto valueType = DataValueType::fromString(obj.value("value_type").toString().toStdString());
+                // const auto valueType = DataValueType::fromString(obj.value("value_type").toString().toStdString());
 
                 // 2. 解析 data_type (采样值/有效值/相量等)，返回的是 std::optional
                 const auto monitorTypeOpt =
