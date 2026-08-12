@@ -10,7 +10,8 @@ class MonitorDataType {
 public:
     // 内部普通枚举
     enum Value {
-        Waveform,       // 波形数据
+        Sample,         // 采样值 (原波形数据拆分)
+        RMS,            // 有效值 (原波形数据拆分)
         Phase,          // 相量数据
         Power,          // 功率监视
         Differential,   // 差流监视
@@ -20,14 +21,15 @@ public:
         DeviceStatus    // 装置工况
     };
 
-    // 默认构造函数
-    constexpr MonitorDataType(Value v = Waveform) : m_value(v) {}
+    // 默认构造函数 (将默认值设为 Sample)
+    constexpr MonitorDataType(Value v = Sample) : m_value(v) {}
 
     // 【实例方法】返回用于 UI 显示的中文文本
-    constexpr std::string_view toDisplayString() const {
+    [[nodiscard]] constexpr std::string_view toDisplayString() const {
         switch (m_value) {
-            case Waveform:     return "波形数据";
-            case Phase:       return "相量数据";
+            case Sample:       return "采样值";
+            case RMS:          return "有效值";
+            case Phase:        return "相量数据";
             case Power:        return "功率监视";
             case Differential: return "差流监视";
             case Harmonic:     return "谐波监视";
@@ -40,7 +42,8 @@ public:
 
     // 【静态方法】根据 UI 中文文本解析为枚举对象
     static std::optional<MonitorDataType> fromDisplayString(std::string_view str) {
-        if (str == "波形数据") return Waveform;
+        if (str == "采样值") return Sample;
+        if (str == "有效值") return RMS;
         if (str == "相量数据") return Phase;
         if (str == "功率监视") return Power;
         if (str == "差流监视") return Differential;
@@ -51,12 +54,42 @@ public:
         return std::nullopt;
     }
 
-    // ----------------- 新增：集合与列表获取 -----------------
+    [[nodiscard]] constexpr std::string_view toEnglishString() const {
+        switch (m_value) {
+            case Sample:       return "Sample";
+            case RMS:          return "RMS";
+            case Phase:        return "Phase";
+            case Power:        return "Power";
+            case Differential: return "Differential";
+            case Harmonic:     return "Harmonic";
+            case Analog:       return "Analog";
+            case Digital:      return "Digital";
+            case DeviceStatus: return "DeviceStatus";
+        }
+        return "Unknown";
+    }
+
+    // ---------- 新增：根据英文字符串解析为枚举对象 ----------
+    static std::optional<MonitorDataType> fromEnglishString(std::string_view str) {
+        if (str == "Sample")        return Sample;
+        if (str == "RMS")           return RMS;
+        if (str == "Phase")         return Phase;
+        if (str == "Power")         return Power;
+        if (str == "Differential")  return Differential;
+        if (str == "Harmonic")      return Harmonic;
+        if (str == "Analog")        return Analog;
+        if (str == "Digital")       return Digital;
+        if (str == "DeviceStatus")  return DeviceStatus;
+        return std::nullopt;
+    }
+
+    // ----------------- 集合与列表获取 -----------------
 
     // 【静态方法】获取包含所有枚举值的标准 C++ 数组 (支持范围 for 循环)
-    static constexpr std::array<Value, 8> allValues() {
+    // 注意：数组大小已更新为 9
+    static constexpr std::array<Value, 9> allValues() {
         return {
-            Waveform, Phase, Power, Differential,
+            Sample, RMS, Phase, Power, Differential,
             Harmonic, Analog, Digital, DeviceStatus
         };
     }
