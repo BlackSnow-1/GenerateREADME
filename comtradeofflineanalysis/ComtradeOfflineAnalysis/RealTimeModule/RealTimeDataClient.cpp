@@ -253,36 +253,6 @@ void RealTimeDataClient::onWsDataReceived(const QString &message) {
     } else if (doc.isNull()) {
         qDebug() << "解析失败，内容为空。";
     }
-
-    // // 针对实时类型推送的值进行处理
-    // if (!doc.value("data_type").isNull() && !doc.value("value_type").isNull()) {
-    //
-    //
-    //     if (obj.value("data_type").toString() == "SAMPLE" ||
-    //         obj.value("data_type").toString() == "电流" ||
-    //         obj.value("data_type").toString() == "电压" ||
-    //         obj.value("data_type").toString() == "开关量") {
-    //         // 处理采样值
-    //         processSample(obj);
-    //         return;
-    //     }
-    //
-    //     // 处理有效值
-    //     if (obj.value("value_type").toString() == "rms") {
-    //
-    //         processRms(obj);
-    //         return;
-    //     }
-    //
-    //     // 处理相量值
-    //     if (obj.value("value_type").toString() == "phasor") {
-    //         processPhasor(obj);
-    //         return;
-    //     }
-    //
-    // }
-    //
-    //
 }
 
 void RealTimeDataClient::onRateTimerTimeout() {
