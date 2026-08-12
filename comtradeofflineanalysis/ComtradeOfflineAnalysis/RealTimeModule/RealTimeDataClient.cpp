@@ -9,6 +9,7 @@
 
 #include "DataValueType.h"
 #include "MonitorWidgets/MonitorDataType.h"
+#include "Database/databasemanager.h"
 
 // 匿名命名空间，封装解析协议用到的纯净工具函数
 namespace {
@@ -232,7 +233,7 @@ void RealTimeDataClient::onWsDataReceived(const QString &message) {
 
                 // 2. 解析 data_type (采样值/有效值/相量等)，返回的是 std::optional
                 const auto monitorTypeOpt =
-                    MonitorDataType::fromEnglishString(obj.value("data_type").toString().toStdString());
+                        MonitorDataType::fromEnglishString(obj.value("data_type").toString().toStdString());
 
                 if (!monitorTypeOpt) {
                     qWarning() << "Unknown data_type:" << obj.value("data_type").toString();
@@ -402,45 +403,66 @@ void RealTimeDataClient::processRms(const QJsonObject &obj) {
 }
 
 void RealTimeDataClient::processPhasor(const QJsonObject &obj) {
-    QJsonArray values = obj.value("values").toArray();
-    if (values.isEmpty()) return;
+    // 获取采样值对象
+    QJsonArray values = obj.value("samples").toArray();
+    if (values.isEmpty()) {
+        qDebug() << "Phasor data received but 'samples' array is empty.";
+        return;
+    }
+
+
+    const auto typeStr = obj.value("type").toString(); // 类型字段
+    auto type = (typeStr == "电流" || typeStr == "current") ? PhasorType::Current : PhasorType::Voltage;
+
+    const auto channelId = obj.value("channel_id").toInt();
+
+    QString phaseFlag; // 查询数据库或其他数据源以获取通道的单位和其他信息
+    QString channelName;
+    if (type == PhasorType::Current) {
+        const auto currentObject = DatabaseManager::instance()->loadCurrentModuleChannelConfig(channelId);
+        phaseFlag = currentObject.phase.toUpper();
+        channelName = currentObject.channelName;
+    } else {
+        const auto voltageObject = DatabaseManager::instance()->loadVoltageModuleChannelConfig(channelId);
+        phaseFlag = voltageObject.phase.toUpper();
+        channelName = voltageObject.channelName;
+    }
 
     QVector<PhasorItemData> phasors;
     QVector<PhasorItemData> sequences;
-    double maxMagnitude = 5.0;
-
+    double maxAmplitude = 0.0; // 在 processPhasor 的循环里顺便找最大值
     for (int i = 0; i < values.size(); ++i) {
         QJsonObject val = values[i].toObject();
         PhasorItemData item;
-        item.name = val.value("name").toString();
-        item.rms = val.value("rms").toDouble();
-        item.angle = val.value("angle").toDouble();
 
-        QString typeStr = val.value("type").toString();
-        item.type = (typeStr == "电流" || typeStr == "current") ? PhasorType::Current : PhasorType::Voltage;
+        item.name = channelName; // 通道名称
+        item.type = type; // 标识当前点的类型
+        item.angle = val.value("angle").toDouble(); // 相角
+        item.rms = val.value("amplitude").toDouble(); // 幅值
 
-        if (item.rms > maxMagnitude) maxMagnitude = item.rms;
-
-        if (item.name.startsWith("U1") || item.name.startsWith("I1")) {
-            item.color = Qt::magenta;
-            sequences.append(item);
-        } else if (item.name.startsWith("U2") || item.name.startsWith("I2")) {
-            item.color = Qt::cyan;
-            sequences.append(item);
-        } else if (item.name.contains("0")) {
-            item.color = Qt::white;
-            sequences.append(item);
-        } else {
-            if (item.name.contains("A")) item.color = Qt::yellow;
-            else if (item.name.contains("B")) item.color = Qt::green;
-            else if (item.name.contains("C")) item.color = Qt::red;
-            else item.color = Qt::gray;
-            phasors.append(item);
+        // 维护最大幅值
+        if (item.rms > maxAmplitude) {
+            maxAmplitude = item.rms;
         }
+
+
+        if (phaseFlag.contains("A") || item.name.contains("A")) {
+            item.color = Qt::yellow;
+        } else if (phaseFlag.contains("B") || item.name.contains("B")) {
+            item.color = Qt::green;
+        } else if (phaseFlag.contains("C") || item.name.contains("C")) {
+            item.color = Qt::red;
+        } else {
+            item.color = Qt::gray; // 默认或者未分配相别的颜色
+        }
+
+        // TODO : 支持序分量相关内容处理
+        phasors.append(item);
     }
 
     // 发射相量数据信号 (携带组装好的数据)
-    emit phasorDataParsed(phasors, sequences, maxMagnitude * 1.1);
+    double finalMaxMag = (maxAmplitude == 0 ? 5.0 : maxAmplitude) * 1.1;
+    emit phasorDataParsed(phasors, sequences, finalMaxMag);
 }
 
 // ---------------- 辅助函数实现 ----------------
