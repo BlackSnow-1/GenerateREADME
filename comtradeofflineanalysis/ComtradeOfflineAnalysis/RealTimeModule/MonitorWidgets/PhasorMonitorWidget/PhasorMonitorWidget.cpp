@@ -59,12 +59,12 @@ void PhasorMonitorWidget::setupUI() {
 
     // 右上：相量数据表
     m_tablePhasor = new QTableWidget(this);
-    initTableStyle(m_tablePhasor, {"编号", "相量名称", "有效值(RMS)", "相角"});
+    initTableStyle(m_tablePhasor, {"编号", "相量名称", "有效值(RMS)", "相角(rad)"});
     rightLayout->addWidget(m_tablePhasor);
 
     // 右下：序量数据表
     m_tableSequence = new QTableWidget(this);
-    initTableStyle(m_tableSequence, {"编号", "序量名称", "有效值(RMS)", "相角"});
+    initTableStyle(m_tableSequence, {"编号", "序量名称", "有效值(RMS)", "相角(rad)"});
     rightLayout->addWidget(m_tableSequence);
 
     splitter->addWidget(rightContainer);
