@@ -300,7 +300,7 @@ void RealTimeMonitor::setupToolBar() {
 
     auto *model = qobject_cast<QStandardItemModel *>(m_monitorDataTypeCombo->model());
     if (model) {
-        for (int i = 2; i < m_monitorDataTypeCombo->count(); ++i) {
+        for (int i = 3; i < m_monitorDataTypeCombo->count(); ++i) {
             QStandardItem *item = model->item(i);
             if (item) item->setFlags(item->flags() & ~Qt::ItemIsEnabled & ~Qt::ItemIsSelectable);
         }
@@ -372,11 +372,12 @@ void RealTimeMonitor::onChangeMonitorValueType(const QString &text) {
         return;
     }
 
-    if (selectedType.value() != MonitorDataType::Waveform &&
+    if (selectedType.value() != MonitorDataType::Sample &&
+        selectedType.value() != MonitorDataType::RMS &&
         selectedType.value() != MonitorDataType::Phase) {
         qWarning() << "[onChangeMonitorValueType] 模块暂未开放，忽略切换请求:" << text;
         QSignalBlocker blocker(m_monitorDataTypeCombo);
-        m_monitorDataTypeCombo->setCurrentIndex(MonitorDataType::Waveform);
+        m_monitorDataTypeCombo->setCurrentIndex(MonitorDataType::Phase);
         m_rightStackedWidget->setCurrentWidget(m_scrollArea);
         return;
     }
@@ -384,7 +385,10 @@ void RealTimeMonitor::onChangeMonitorValueType(const QString &text) {
     if (!m_rightStackedWidget) return;
 
     switch (*selectedType) {
-        case MonitorDataType::Waveform:
+        case MonitorDataType::Sample:
+            m_rightStackedWidget->setCurrentWidget(m_scrollArea);
+            break;
+        case MonitorDataType::RMS:
             m_rightStackedWidget->setCurrentWidget(m_scrollArea);
             break;
         case MonitorDataType::Phase:
@@ -707,8 +711,9 @@ void RealTimeMonitor::onSelectAll() {
     connect(m_channelList, &QListWidget::itemChanged, this, &RealTimeMonitor::onChannelCheckStateChanged);
 
     QSet<ChannelKey> selectedKeys;
-    for (int i = 0; i < m_channelList->count(); ++i) selectedKeys.insert(
-        itemDataToChannelKey(m_channelList->item(i)->data(Qt::UserRole)));
+    for (int i = 0; i < m_channelList->count(); ++i)
+        selectedKeys.insert(
+            itemDataToChannelKey(m_channelList->item(i)->data(Qt::UserRole)));
     subscribeChannels(selectedKeys);
 }
 
@@ -723,8 +728,9 @@ void RealTimeMonitor::onDeselectAll() {
 
     QSet<ChannelKey> selectedKeys;
     for (int i = 0; i < m_channelList->count(); ++i) {
-        if (m_channelList->item(i)->checkState() == Qt::Checked) selectedKeys.insert(
-            itemDataToChannelKey(m_channelList->item(i)->data(Qt::UserRole)));
+        if (m_channelList->item(i)->checkState() == Qt::Checked)
+            selectedKeys.insert(
+                itemDataToChannelKey(m_channelList->item(i)->data(Qt::UserRole)));
     }
     subscribeChannels(selectedKeys);
 }
@@ -1142,8 +1148,9 @@ void RealTimeMonitor::suspendRealtimeSubscription() {
     m_subscriptionSuspendedByPage = true;
     m_suspendedSubscribedChannels = m_subscribedChannels;
 
-    if (m_plotCostStatusLabel) m_plotCostStatusLabel->setText(
-        QString("绘图: %1 ms").arg(m_lastRefreshElapsedMs, 0, 'f', 2));
+    if (m_plotCostStatusLabel)
+        m_plotCostStatusLabel->setText(
+            QString("绘图: %1 ms").arg(m_lastRefreshElapsedMs, 0, 'f', 2));
     updateStatisticsWidget();
 
     if (m_plotTimer) m_plotTimer->stop();
@@ -1189,21 +1196,22 @@ void RealTimeMonitor::resumeRealtimeSubscription() {
 }
 
 void RealTimeMonitor::sendSubscribeCommand(const QSet<ChannelKey> &channelKeys) const {
-
     if (!m_dataClient || !m_dataClient->isConnected()) return;
 
     QString requestDataType = "sample";
     if (m_monitorDataTypeCombo) {
         auto selectedType = MonitorDataType::fromDisplayString(m_monitorDataTypeCombo->currentText().toUtf8().data());
-        if (selectedType && *selectedType == MonitorDataType::Phase) {
-            requestDataType = "phase";  // 根据规约确定的内容
-        } else if (selectedType && *selectedType == MonitorDataType::Waveform) {
-            requestDataType = (m_dataDisplayMode == DataDisplayMode::SampleValue) ? "sample" : "rms";
-        }
-    }
-    QString requestValueType = (m_dataType == DataValueType::Primary) ? "primary" : "secondary";
 
-    m_dataClient->subscribe(channelKeys, m_sampleRate, requestDataType, requestValueType);
+        if (!selectedType) {
+            qWarning() << "未知的监控数据类型:" << m_monitorDataTypeCombo->currentText();
+            return;
+        }
+
+        requestDataType = QString::fromUtf8(selectedType.value().toEnglishString());
+    }
+
+    // 发送订阅命令 根据值类型 以及 数据类型
+    m_dataClient->subscribe(channelKeys, m_sampleRate, requestDataType, QString::fromUtf8(m_dataType.toString()));
 }
 
 void RealTimeMonitor::sendUnsubscribeCommand() const {
@@ -1301,7 +1309,6 @@ void RealTimeMonitor::updateSampleRateComboText() const {
 }
 
 void RealTimeMonitor::resendCurrentSubscription() {
-
     // 防御性编程
     if (!m_dataClient || !m_dataClient->isConnected() || !m_realtimePageActive || m_subscriptionSuspendedByPage) return;
 
