@@ -71,15 +71,21 @@ public:
 
     // ---------- 新增：根据英文字符串解析为枚举对象 ----------
     static std::optional<MonitorDataType> fromEnglishString(std::string_view str) {
-        if (str == "Sample")        return Sample;
-        if (str == "RMS")           return RMS;
-        if (str == "Phase")         return Phase;
-        if (str == "Power")         return Power;
-        if (str == "Differential")  return Differential;
-        if (str == "Harmonic")      return Harmonic;
-        if (str == "Analog")        return Analog;
-        if (str == "Digital")       return Digital;
-        if (str == "DeviceStatus")  return DeviceStatus;
+        // 转为小写字符串用于比较
+        std::string lower(str);
+        for (char& c : lower) {
+            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        }
+
+        if (lower == "sample")        return Sample;
+        if (lower == "rms")           return RMS;
+        if (lower == "phase")         return Phase;
+        if (lower == "power")         return Power;
+        if (lower == "differential")  return Differential;
+        if (lower == "harmonic")      return Harmonic;
+        if (lower == "analog")        return Analog;
+        if (lower == "digital")       return Digital;
+        if (lower == "devicestatus")  return DeviceStatus;
         return std::nullopt;
     }
 
