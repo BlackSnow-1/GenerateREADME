@@ -226,11 +226,13 @@ void RealTimeMonitor::setupUI() {
             this, &RealTimeMonitor::onClientChannelListReceived);
 
     connect(m_dataClient, &RealTimeDataClient::waveformDataParsed,
-            this, &RealTimeMonitor::onClientWaveformDataParsed);
+            this, &RealTimeMonitor::onClientWaveformDataParsed); // 绘制采样值
+
     connect(m_dataClient, &RealTimeDataClient::rmsDataParsed,
-            this, &RealTimeMonitor::onClientRmsDataParsed);
+            this, &RealTimeMonitor::onClientRmsDataParsed); // 绘制有效值
+
     connect(m_dataClient, &RealTimeDataClient::phasorDataParsed,
-            this, &RealTimeMonitor::onClientPhasorDataParsed);
+            this, &RealTimeMonitor::onClientPhasorDataParsed); // 绘制相量图
 
     connect(m_dataClient, &RealTimeDataClient::statisticsUpdated,
             this, &RealTimeMonitor::onClientStatisticsUpdated);
@@ -371,7 +373,7 @@ void RealTimeMonitor::onChangeMonitorValueType(const QString &text) {
     }
 
     if (selectedType.value() != MonitorDataType::Waveform &&
-        selectedType.value() != MonitorDataType::Phasor) {
+        selectedType.value() != MonitorDataType::Phase) {
         qWarning() << "[onChangeMonitorValueType] 模块暂未开放，忽略切换请求:" << text;
         QSignalBlocker blocker(m_monitorDataTypeCombo);
         m_monitorDataTypeCombo->setCurrentIndex(MonitorDataType::Waveform);
@@ -385,7 +387,7 @@ void RealTimeMonitor::onChangeMonitorValueType(const QString &text) {
         case MonitorDataType::Waveform:
             m_rightStackedWidget->setCurrentWidget(m_scrollArea);
             break;
-        case MonitorDataType::Phasor:
+        case MonitorDataType::Phase:
             if (!m_phasorWidget) {
                 m_phasorWidget = new PhasorMonitorWidget(this);
                 m_rightStackedWidget->addWidget(m_phasorWidget);
@@ -597,13 +599,13 @@ void RealTimeMonitor::onClientWaveformDataParsed(const ChannelKey &key, const QV
         QTimer::singleShot(0, this, [this]() { rebuildSubplots(); });
         return;
     }
-    auto &buffer = m_dataBuffer[key];
+    auto &buffer = m_dataBuffer[key]; // 取出对应的环形缓冲区
     buffer.setCapacity(currentRingBufferCapacity());
     for (int i = 0; i < times.size(); ++i) {
-        buffer.append(times[i], vals[i]);
+        buffer.append(times[i], vals[i]); // 将数据存入缓冲区
         if (times[i] > m_latestTimestampUs) {
             m_latestTimestampUs = times[i];
-            m_maxTime = times[i] / 1000000.0;
+            m_maxTime = static_cast<double>(m_latestTimestampUs) / 1000000.0;
         }
     }
     m_dirtyChannels.insert(key);
@@ -618,13 +620,13 @@ void RealTimeMonitor::onClientRmsDataParsed(const ChannelKey &key, const QVector
         QTimer::singleShot(0, this, [this]() { rebuildSubplots(); });
         return;
     }
-    auto &buffer = m_rmsDataBuffer[key];
+    auto &buffer = m_rmsDataBuffer[key]; // 取出对应的环形缓冲区
     buffer.setCapacity(currentRingBufferCapacity());
     for (int i = 0; i < times.size(); ++i) {
-        buffer.append(times[i], vals[i]);
+        buffer.append(times[i], vals[i]); // 将数据存入缓冲区
         if (times[i] > m_latestTimestampUs) {
             m_latestTimestampUs = times[i];
-            m_maxTime = times[i] / 1000000.0;
+            m_maxTime = static_cast<double>(m_latestTimestampUs) / 1000000.0;
         }
     }
     m_dirtyChannels.insert(key);
@@ -1187,13 +1189,14 @@ void RealTimeMonitor::resumeRealtimeSubscription() {
 }
 
 void RealTimeMonitor::sendSubscribeCommand(const QSet<ChannelKey> &channelKeys) const {
+
     if (!m_dataClient || !m_dataClient->isConnected()) return;
 
     QString requestDataType = "sample";
     if (m_monitorDataTypeCombo) {
         auto selectedType = MonitorDataType::fromDisplayString(m_monitorDataTypeCombo->currentText().toUtf8().data());
-        if (selectedType && *selectedType == MonitorDataType::Phasor) {
-            requestDataType = "phasor";
+        if (selectedType && *selectedType == MonitorDataType::Phase) {
+            requestDataType = "phase";  // 根据规约确定的内容
         } else if (selectedType && *selectedType == MonitorDataType::Waveform) {
             requestDataType = (m_dataDisplayMode == DataDisplayMode::SampleValue) ? "sample" : "rms";
         }
@@ -1298,11 +1301,17 @@ void RealTimeMonitor::updateSampleRateComboText() const {
 }
 
 void RealTimeMonitor::resendCurrentSubscription() {
+
+    // 防御性编程
     if (!m_dataClient || !m_dataClient->isConnected() || !m_realtimePageActive || m_subscriptionSuspendedByPage) return;
+
+    // 取消订阅
     if (m_subscribedChannels.isEmpty()) {
         sendUnsubscribeCommand();
         return;
     }
+
+    // 重新订阅当前通道
     sendSubscribeCommand(m_subscribedChannels);
 }
 

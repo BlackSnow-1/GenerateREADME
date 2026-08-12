@@ -11,7 +11,7 @@ public:
     // 内部普通枚举
     enum Value {
         Waveform,       // 波形数据
-        Phasor,         // 相量数据
+        Phase,          // 相量数据
         Power,          // 功率监视
         Differential,   // 差流监视
         Harmonic,       // 谐波监视
@@ -27,7 +27,7 @@ public:
     constexpr std::string_view toDisplayString() const {
         switch (m_value) {
             case Waveform:     return "波形数据";
-            case Phasor:       return "相量数据";
+            case Phase:       return "相量数据";
             case Power:        return "功率监视";
             case Differential: return "差流监视";
             case Harmonic:     return "谐波监视";
@@ -41,7 +41,7 @@ public:
     // 【静态方法】根据 UI 中文文本解析为枚举对象
     static std::optional<MonitorDataType> fromDisplayString(std::string_view str) {
         if (str == "波形数据") return Waveform;
-        if (str == "相量数据") return Phasor;
+        if (str == "相量数据") return Phase;
         if (str == "功率监视") return Power;
         if (str == "差流监视") return Differential;
         if (str == "谐波监视") return Harmonic;
@@ -56,7 +56,7 @@ public:
     // 【静态方法】获取包含所有枚举值的标准 C++ 数组 (支持范围 for 循环)
     static constexpr std::array<Value, 8> allValues() {
         return {
-            Waveform, Phasor, Power, Differential, 
+            Waveform, Phase, Power, Differential,
             Harmonic, Analog, Digital, DeviceStatus
         };
     }
