@@ -84,7 +84,7 @@ void RealTimeDataClient::connectToServer(const QString &url, bool longRecordEnab
     connect(m_ws, &WebSocketManager::disconnected, this, &RealTimeDataClient::onWsDisconnected);
     connect(m_ws, &WebSocketManager::textMessageReceived, this, &RealTimeDataClient::onWsDataReceived);
     connect(m_ws, &WebSocketManager::errorOccurred, this, [this](const QString &error) {
-        emit errorOccurred(error);
+        qDebug() << "WebSocket error occurred:" << error;
     });
 
     m_ws->connectToServer();
