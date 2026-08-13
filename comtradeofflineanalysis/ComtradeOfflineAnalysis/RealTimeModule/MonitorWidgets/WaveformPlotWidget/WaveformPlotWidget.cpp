@@ -1,16 +1,9 @@
-//
-// Created by HP on 2026/8/13.
-//
-
-#include "WaveformPlotWidget.h"
-
 #include "WaveformPlotWidget.h"
 #include <QWheelEvent>
 #include <QScrollBar>
 #include <QDateTime>
 
 namespace {
-    // 将 X 轴时间格式化器移到内部
     class RealTimeAxisTicker : public QCPAxisTickerDateTime {
     public:
         RealTimeAxisTicker() { setDateTimeFormat("HH:mm:ss"); }
@@ -80,8 +73,13 @@ void WaveformPlotWidget::clearAllSubplots() {
 }
 
 void WaveformPlotWidget::clearData() {
-    for (auto graph: m_channelGraphs) {
-        if (graph) graph->data()->clear();
+    for (auto it = m_channelPlots.begin(); it != m_channelPlots.end(); ++it) {
+        ChannelKey key = it.key();
+        QCustomPlot *plot = it.value();
+        if (m_channelGraphs.contains(key)) {
+            m_channelGraphs[key]->data()->clear();
+        }
+        if (plot) plot->replot(QCustomPlot::rpQueuedReplot); // 确保视觉上也被清空
     }
 }
 
@@ -89,14 +87,21 @@ bool WaveformPlotWidget::hasPlot(const ChannelKey &key) const {
     return m_channelPlots.contains(key);
 }
 
-void WaveformPlotWidget::clearAndBuild(const QList<ChannelInfo> &allChannels, const QSet<ChannelKey> &subscribed,
-                                       int sampleRate, double timeWindow, bool isPaused) {
-    clearAllSubplots();
+void WaveformPlotWidget::updateLayout(const QList<ChannelInfo> &allChannels, const QSet<ChannelKey> &subscribed,
+                                      int sampleRate, double timeWindow, bool isPaused) {
+    // 1. 找出被取消勾选的通道，将其图表控件安全销毁（不影响保留的通道）
+    QList<ChannelKey> currentKeys = m_channelPlots.keys();
+    for (const ChannelKey &key: currentKeys) {
+        if (!subscribed.contains(key)) {
+            QCustomPlot *plot = m_channelPlots.take(key);
+            m_channelGraphs.remove(key);
+            m_channelAxisRects.remove(key);
+            m_scrollLayout->removeWidget(plot);
+            plot->deleteLater();
+        }
+    }
 
     if (subscribed.isEmpty()) {
-        QLabel *label = new QLabel("等待通道信息...");
-        label->setAlignment(Qt::AlignCenter);
-        m_scrollLayout->addWidget(label);
         m_scrollWidget->setMinimumHeight(200);
         return;
     }
@@ -107,12 +112,21 @@ void WaveformPlotWidget::clearAndBuild(const QList<ChannelInfo> &allChannels, co
     QList<ChannelKey> sortedKeys = subscribed.values();
     std::sort(sortedKeys.begin(), sortedKeys.end());
 
+    // 2. 找出新勾选的通道，为其增量创建图表控件。同时利用重新排版保持通道顺序一致。
     for (const ChannelKey &key: sortedKeys) {
+        if (m_channelPlots.contains(key)) {
+            // 已存在的通道不销毁，只把它拔出来插到布局末尾以维持正确的排序
+            QCustomPlot *existingPlot = m_channelPlots[key];
+            m_scrollLayout->removeWidget(existingPlot);
+            m_scrollLayout->addWidget(existingPlot);
+            continue;
+        }
+
+        // 新增的通道：创建图表
         ChannelInfo info = infoMap.value(key);
         bool isDigital = info.isDigital;
 
         QCustomPlot *plot = new QCustomPlot(m_scrollWidget);
-        // plot->setOpenGl(false);
         plot->setInteractions(isPaused ? QCP::iNone : QCP::iSelectPlottables);
         plot->setBackground(QBrush(Qt::white));
         plot->setMinimumHeight(100);
@@ -148,7 +162,7 @@ void WaveformPlotWidget::clearAndBuild(const QList<ChannelInfo> &allChannels, co
             color.setHsv(color.hue(), 255, 220);
             graph->setPen(QPen(color, 2));
         } else {
-            plot->yAxis->setRange(-100, 100); // 初始量程，后面会被自适应接管
+            plot->yAxis->setRange(-100, 100);
             graph->setLineStyle(QCPGraph::lsLine);
             graph->setScatterStyle(QCPScatterStyle::ssNone);
             graph->setPen(QPen(getChannelColor(key), getProfessionalLineWidth(sampleRate)));
@@ -160,12 +174,35 @@ void WaveformPlotWidget::clearAndBuild(const QList<ChannelInfo> &allChannels, co
         m_channelAxisRects[key] = plot->axisRect();
         m_scrollLayout->addWidget(plot);
     }
+
     m_scrollWidget->setMinimumHeight(sortedKeys.size() * 100 + (sortedKeys.size() - 1) * 5);
 }
 
 void WaveformPlotWidget::setInitialData(const ChannelKey &key, const QVector<double> &times,
                                         const QVector<double> &vals) {
-    if (m_channelGraphs.contains(key)) m_channelGraphs[key]->setData(times, vals, true);
+    if (!m_channelGraphs.contains(key) || !m_channelPlots.contains(key)) return;
+
+    QCPGraph *graph = m_channelGraphs[key];
+    QCustomPlot *plot = m_channelPlots[key];
+
+    // 1. 注入真实数据
+    graph->setData(times, vals, true);
+
+    // 2. 【核心修复】如果数据不为空，立刻强制自适应 Y 轴，杜绝初始默认量程造成的“直线”伪影
+    if (!times.isEmpty()) {
+        // 让 QCustomPlot 立即根据这批数据计算出真实的 Y 轴极值
+        graph->rescaleValueAxis(false, true);
+
+        // 提取刚刚计算出的真实极值，并加上 5% 的留白边界，保持美观
+        double yMin = plot->yAxis->range().lower;
+        double yMax = plot->yAxis->range().upper;
+        double margin = (yMax - yMin) * 0.05;
+
+        // 防止纯直流信号（如全0）导致 margin 为 0，Y 轴上下限一致而崩溃卡死
+        if (margin < 1e-5) margin = 1.0;
+
+        plot->yAxis->setRange(yMin - margin, yMax + margin);
+    }
 }
 
 void WaveformPlotWidget::appendData(const ChannelKey &key, const QVector<double> &times, const QVector<double> &vals) {
@@ -179,7 +216,6 @@ void WaveformPlotWidget::updatePlots(const QSet<ChannelKey> &dirtyChannels, doub
     bool dataUpdated = false;
     int plottedPointCount = 0;
 
-    // 清理窗口左侧的老数据
     for (const ChannelKey &key: dirtyChannels) {
         if (m_pausedChannels.contains(key)) continue;
         QCPGraph *graph = m_channelGraphs.value(key);
@@ -196,20 +232,18 @@ void WaveformPlotWidget::updatePlots(const QSet<ChannelKey> &dirtyChannels, doub
         refreshTimer.start();
 
         ++m_autoScaleFrameCounter;
-        // 【优化】初始前5帧强制适应量程，解决切波形时开局 0.5s 显示直线的 bug
         bool shouldAutoScale = autoScaleY && ((m_autoScaleFrameCounter % 10 == 0) || m_autoScaleFrameCounter <= 5);
 
         if (shouldAutoScale) {
             for (const ChannelKey &key: dirtyChannels) {
                 QCPAxisRect *rect = m_channelAxisRects.value(key);
                 if (rect && m_channelPlots[key]->yAxis->range().size() != 1.0) {
-                    // 开关量排外
                     QCPAxis *yAxis = rect->axis(QCPAxis::atLeft);
                     yAxis->rescale(true);
                     double yMin = yAxis->range().lower;
                     double yMax = yAxis->range().upper;
                     double margin = (yMax - yMin) * 0.05;
-                    if (margin < 1e-5) margin = 1.0; // 防止纯直流导致 Y 轴上下限一致而崩溃卡死
+                    if (margin < 1e-5) margin = 1.0;
                     yAxis->setRange(yMin - margin, yMax + margin);
                 }
             }
@@ -295,9 +329,7 @@ void WaveformPlotWidget::onPlottableClick(QCPAbstractPlottable *plottable, int, 
 
 QColor WaveformPlotWidget::getChannelColor(const ChannelKey &key) {
     uint hueBase = qHash(key.type);
-    // 确保全程使用无符号整数进行计算，保证取模后的结果必定是 0~359 的正数
     uint hue = (hueBase + static_cast<uint>(key.id * 37)) % 360;
-
     return QColor::fromHsv(static_cast<int>(hue), 255, 200);
 }
 

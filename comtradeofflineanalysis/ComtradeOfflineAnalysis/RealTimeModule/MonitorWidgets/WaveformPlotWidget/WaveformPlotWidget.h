@@ -18,9 +18,9 @@ public:
     ~WaveformPlotWidget() override;
 
     // 重新构建所有子图（传入通道信息字典以生成 Y 轴标题）
-    void clearAndBuild(const QList<ChannelInfo>& allChannels, 
-                       const QSet<ChannelKey>& subscribed, 
-                       int sampleRate, double timeWindow, bool isPaused);
+    void updateLayout(const QList<ChannelInfo>& allChannels,
+                          const QSet<ChannelKey>& subscribed,
+                          int sampleRate, double timeWindow, bool isPaused);
                        
     // 清空绘图区域
     void clearAllSubplots();
