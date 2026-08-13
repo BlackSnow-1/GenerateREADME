@@ -40,7 +40,7 @@ public:
 
     // 设置交互状态（暂停/播放）
     void setInteractions(bool paused);
-    bool hasPlot(const ChannelKey& key) const;
+    [[nodiscard]] bool hasPlot(const ChannelKey& key) const;
 
 signals:
     // 将鼠标悬停状态抛给外部修改状态栏
@@ -67,6 +67,6 @@ private:
     int m_autoScaleFrameCounter = 0;
     qint64 m_latestTimestampUs = 0;
 
-    QColor getChannelColor(const ChannelKey &key) const;
+    static QColor getChannelColor(const ChannelKey &key);
     static double getTickStepForWindow(double timeWindowSec);
 };

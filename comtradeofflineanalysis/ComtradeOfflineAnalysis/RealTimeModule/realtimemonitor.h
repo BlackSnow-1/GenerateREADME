@@ -23,7 +23,7 @@
 #include "MonitorWidgets/PhasorMonitorWidget/PhasorMonitorWidget.h"
 #include "Utils/RealtimeRingBuffer.h"
 #include "RealTimeDataClient.h"
-#include "MonitorWidgets/WaveformPlotWidget/WaveformPlotWidget.h"
+#include "MonitorWidgets/WaveformPlotWidget/WaveformPlotWidget.h" // 确保路径正确
 
 class RealTimeMonitor : public QWidget {
     Q_OBJECT
@@ -121,7 +121,7 @@ private:
     QComboBox *m_monitorDataTypeCombo = nullptr;
     QStackedWidget *m_rightStackedWidget = nullptr;
     PhasorMonitorWidget *m_phasorWidget = nullptr;
-    WaveformPlotWidget *m_waveformWidget = nullptr;
+    WaveformPlotWidget *m_waveformWidget = nullptr; // 独家接管波形展示
 
     // 核心数据客户端
     RealTimeDataClient *m_dataClient = nullptr;
@@ -138,11 +138,11 @@ private:
 
     // --- 数据缓冲区 ---
     QMutex m_bufferMutex;
-    QMap<ChannelKey, RealtimeRingBuffer> m_dataBuffer; // 采样波形缓冲
+    QMap<ChannelKey, RealtimeRingBuffer> m_dataBuffer;    // 采样波形缓冲
     QMap<ChannelKey, RealtimeRingBuffer> m_rmsDataBuffer; // 有效值波形缓冲
-    QSet<ChannelKey> m_dirtyChannels;
+    QSet<ChannelKey> m_dirtyChannels;                     // 标记需要重绘的通道
 
-    QVector<PhasorItemData> m_latestPhasors; // 相量快照缓冲
+    QVector<PhasorItemData> m_latestPhasors;   // 相量快照缓冲
     QVector<PhasorItemData> m_latestSequences; // 序量快照缓冲
     double m_latestPhasorMaxMagnitude = 5.0;
     bool m_phasorDirty = false;
@@ -198,7 +198,7 @@ private:
     void clearAllData();
     void rebuildSubplots();
     void updateRingBufferCapacities();
-    int currentRingBufferCapacity() const;
+    [[nodiscard]] int currentRingBufferCapacity() const;
     void updateSampleRateComboText() const;
     void resendCurrentSubscription();
     void updateStatisticsWidget();
