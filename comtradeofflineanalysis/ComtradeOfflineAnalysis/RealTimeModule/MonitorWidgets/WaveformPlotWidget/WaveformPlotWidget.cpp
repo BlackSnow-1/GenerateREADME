@@ -127,6 +127,8 @@ void WaveformPlotWidget::updateLayout(const QList<ChannelInfo> &allChannels, con
         bool isDigital = info.isDigital;
 
         QCustomPlot *plot = new QCustomPlot(m_scrollWidget);
+        // 【新增优化】：开启 OpenGL 硬件加速（需确保编译期已定义宏）
+        plot->setOpenGl(true);
         plot->setInteractions(isPaused ? QCP::iNone : QCP::iSelectPlottables);
         plot->setBackground(QBrush(Qt::white));
         plot->setMinimumHeight(100);
@@ -154,6 +156,9 @@ void WaveformPlotWidget::updateLayout(const QList<ChannelInfo> &allChannels, con
         plot->yAxis->setLabel(QString("%1 - %2 [%3]").arg(info.displayId).arg(info.name).arg(info.key.type));
 
         QCPGraph *graph = plot->addGraph();
+        graph->setAntialiased(false);   // 【新增优化】：关闭数据线条的抗锯齿，极大降低 CPU 渲染开销
+        graph->setAdaptiveSampling(true);// 【新增优化】：开启自适应采样（通常 QCustomPlot 默认开启，但显式指定更稳妥）
+
         if (isDigital) {
             plot->yAxis->setRange(0, 1);
             graph->setLineStyle(QCPGraph::lsStepLeft);

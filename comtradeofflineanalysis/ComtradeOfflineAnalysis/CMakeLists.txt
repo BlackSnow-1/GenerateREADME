@@ -22,6 +22,7 @@ find_package(Qt6 REQUIRED COMPONENTS
         Network
         WebSockets
         Sql
+        OpenGLWidgets
 )
 
 # 自动递归搜索所有源码文件和界面文件
@@ -47,6 +48,9 @@ qt_add_executable(ComtradeOfflineAnalysis
         AppIcon.rc # 在 Linux 下不起作用，但保留以兼顾跨平台配置
 )
 
+# 【修改点 2】：强制该目标在编译时带上开启 OpenGL 的宏
+target_compile_definitions(ComtradeOfflineAnalysis PRIVATE QCUSTOMPLOT_USE_OPENGL)
+
 # 添加包含目录，这样你在代码里 include 就不需要写长路径
 target_include_directories(ComtradeOfflineAnalysis PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
@@ -68,6 +72,7 @@ target_link_libraries(ComtradeOfflineAnalysis PRIVATE
         Qt6::Network
         Qt6::WebSockets
         Qt6::Sql
+        Qt6::OpenGLWidgets
 )
 
 # 链接 lib 目录下的 FFTW3 静态库
