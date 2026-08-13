@@ -232,20 +232,33 @@ void WaveformPlotWidget::updatePlots(const QSet<ChannelKey> &dirtyChannels, doub
         refreshTimer.start();
 
         ++m_autoScaleFrameCounter;
-        bool shouldAutoScale = autoScaleY && ((m_autoScaleFrameCounter % 10 == 0) || m_autoScaleFrameCounter <= 5);
 
-        if (shouldAutoScale) {
-            for (const ChannelKey &key: dirtyChannels) {
-                QCPAxisRect *rect = m_channelAxisRects.value(key);
-                if (rect && m_channelPlots[key]->yAxis->range().size() != 1.0) {
-                    QCPAxis *yAxis = rect->axis(QCPAxis::atLeft);
-                    yAxis->rescale(true);
-                    double yMin = yAxis->range().lower;
-                    double yMax = yAxis->range().upper;
-                    double margin = (yMax - yMin) * 0.05;
-                    if (margin < 1e-5) margin = 1.0;
-                    yAxis->setRange(yMin - margin, yMax + margin);
-                }
+        // 【核心修复】：将判断粒度细化到“每个通道”
+        for (const ChannelKey &key: dirtyChannels) {
+            QCPAxisRect *rect = m_channelAxisRects.value(key);
+            QCustomPlot *plot = m_channelPlots.value(key);
+            if (!rect || !plot) continue;
+
+            // 检查这个通道的 Y 轴是否还是创建时的死板量程 [-100, 100]
+            bool isInitialDefaultRange = (qAbs(plot->yAxis->range().lower - (-100.0)) < 1e-5 &&
+                                          qAbs(plot->yAxis->range().upper - 100.0) < 1e-5);
+
+            // 如果全局触发了 10 帧一次，或者该通道是“新生儿”（首次有数据），都立刻进行自适应
+            bool shouldAutoScale = autoScaleY && ((m_autoScaleFrameCounter % 10 == 0) || isInitialDefaultRange);
+
+            if (shouldAutoScale && plot->yAxis->range().size() != 1.0) {
+                // 开关量(量程为1)排外
+                QCPAxis *yAxis = rect->axis(QCPAxis::atLeft);
+
+                // 防御：如果没有数据，不要算极值
+                if (m_channelGraphs[key]->data()->isEmpty()) continue;
+
+                yAxis->rescale(true);
+                double yMin = yAxis->range().lower;
+                double yMax = yAxis->range().upper;
+                double margin = (yMax - yMin) * 0.05;
+                if (margin < 1e-5) margin = 1.0;
+                yAxis->setRange(yMin - margin, yMax + margin);
             }
         }
 
