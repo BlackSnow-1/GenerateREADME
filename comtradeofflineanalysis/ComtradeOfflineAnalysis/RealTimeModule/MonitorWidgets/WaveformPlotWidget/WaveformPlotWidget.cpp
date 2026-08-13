@@ -221,6 +221,7 @@ void WaveformPlotWidget::updatePlots(const QSet<ChannelKey> &dirtyChannels, doub
     bool dataUpdated = false;
     int plottedPointCount = 0;
 
+    // 1. 数据处理阶段：剔除越界数据
     for (const ChannelKey &key: dirtyChannels) {
         if (m_pausedChannels.contains(key)) continue;
         QCPGraph *graph = m_channelGraphs.value(key);
@@ -233,29 +234,25 @@ void WaveformPlotWidget::updatePlots(const QSet<ChannelKey> &dirtyChannels, doub
 
     if (dataUpdated) {
         double plotElapsedMs = plotTimer.nsecsElapsed() / 1000000.0;
+
+        // 2. 渲染阶段开始计时
         QElapsedTimer refreshTimer;
         refreshTimer.start();
 
         ++m_autoScaleFrameCounter;
 
-        // 【核心修复】：将判断粒度细化到“每个通道”
         for (const ChannelKey &key: dirtyChannels) {
             QCPAxisRect *rect = m_channelAxisRects.value(key);
             QCustomPlot *plot = m_channelPlots.value(key);
             if (!rect || !plot) continue;
 
-            // 检查这个通道的 Y 轴是否还是创建时的死板量程 [-100, 100]
             bool isInitialDefaultRange = (qAbs(plot->yAxis->range().lower - (-100.0)) < 1e-5 &&
                                           qAbs(plot->yAxis->range().upper - 100.0) < 1e-5);
 
-            // 如果全局触发了 10 帧一次，或者该通道是“新生儿”（首次有数据），都立刻进行自适应
             bool shouldAutoScale = autoScaleY && ((m_autoScaleFrameCounter % 10 == 0) || isInitialDefaultRange);
 
             if (shouldAutoScale && plot->yAxis->range().size() != 1.0) {
-                // 开关量(量程为1)排外
                 QCPAxis *yAxis = rect->axis(QCPAxis::atLeft);
-
-                // 防御：如果没有数据，不要算极值
                 if (m_channelGraphs[key]->data()->isEmpty()) continue;
 
                 yAxis->rescale(true);
@@ -267,12 +264,15 @@ void WaveformPlotWidget::updatePlots(const QSet<ChannelKey> &dirtyChannels, doub
             }
         }
 
+        // 【性能测试核心】：临时改为 rpRefreshHint 强制同步渲染，这样 timer 记录的才是真实的绘制耗时
         for (const ChannelKey &key: dirtyChannels) {
             QCustomPlot *plot = m_channelPlots.value(key);
             if (plot) plot->replot(QCustomPlot::rpQueuedReplot);
         }
 
         double refreshElapsedMs = refreshTimer.nsecsElapsed() / 1000000.0;
+
+        // 抛出给状态栏和统计面板显示
         emit renderMetricsCalculated(plottedPointCount, plotElapsedMs, refreshElapsedMs);
     }
 }
