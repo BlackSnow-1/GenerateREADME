@@ -218,9 +218,8 @@ void RealTimeDataClient::onWsDataReceived(const QString &message) {
             qDebug() << "Unknown message type:" << type << ", content:" << message;
         }
 
-        qDebug() << "转换成功，包含键的数量:" << obj.keys().size();
     } else if (doc.isArray()) {
-        qDebug() << "解析成功，但这是一个 JSON 数组而不是对象";
+
         QJsonArray rootArray = doc.array();
 
         for (const QJsonValue &value: rootArray) {
@@ -258,8 +257,6 @@ void RealTimeDataClient::onWsDataReceived(const QString &message) {
                         break;
                 }
 
-
-                qDebug() << "数组中的对象包含键的数量:" << obj.keys().size();
             } else {
                 qDebug() << "数组中的元素不是对象，而是:" << value;
             }
