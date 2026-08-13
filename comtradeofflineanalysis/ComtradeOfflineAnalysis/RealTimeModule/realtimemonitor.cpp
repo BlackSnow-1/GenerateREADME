@@ -1,17 +1,13 @@
 #include "realtimemonitor.h"
-#include <QVBoxLayout>
 #include <QMessageBox>
-#include <QScrollBar>
-#include <QWheelEvent>
-#include <QDebug>
-#include <QByteArray>
 #include <QSettings>
 #include <QUrl>
 #include <QDateTime>
-#include <QStringList>
 #include <QtMath>
 #include <QElapsedTimer>
 #include <QSignalBlocker>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <algorithm>
 
 #include "databasemanager.h"
@@ -94,7 +90,6 @@ RealTimeMonitor::RealTimeMonitor(QWidget *parent)
       , m_detectedSampleRate(0)
       , m_effectiveSampleRate(256)
       , m_latestTimestampUs(0)
-      , m_autoScaleFrameCounter(0)
       , m_lastPointsPerSecond(0)
       , m_lastPacketsPerSecond(0)
       , m_lastPlottedPointCount(0)
@@ -157,19 +152,36 @@ void RealTimeMonitor::setupUI() {
     splitter->setStretchFactor(0, 0);
     splitter->setSizes({200, 500});
 
-    m_scrollArea = new QScrollArea(this);
-    m_scrollArea->setWidgetResizable(true);
-    m_scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    m_scrollArea->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    // 波形展示面板 (使用新提取的独立绘图控件)
+    m_waveformWidget = new WaveformPlotWidget(this);
 
-    m_scrollWidget = new QWidget(m_scrollArea);
-    m_scrollLayout = new QVBoxLayout(m_scrollWidget);
-    m_scrollLayout->setContentsMargins(0, 0, 0, 0);
-    m_scrollLayout->setSpacing(5);
-    m_scrollArea->setWidget(m_scrollWidget);
+    // 接收鼠标悬浮状态
+    connect(m_waveformWidget, &WaveformPlotWidget::mouseHovered, this, [this](qint64 us, double y) {
+        if (us <= 0) m_mousePosLabel->setText("等待数据");
+        else
+            m_mousePosLabel->setText(QString("时间: %1.%2  数值: %3")
+                .arg(QDateTime::fromMSecsSinceEpoch(us / 1000).toString("yyyy-MM-dd HH:mm:ss"))
+                .arg(static_cast<int>(qAbs(us % 1000000)), 6, 10, QChar('0'))
+                .arg(y, 0, 'f', 6));
+    });
+
+    // 接收图表绘制性能指标，用于统计面板展示
+    connect(m_waveformWidget, &WaveformPlotWidget::renderMetricsCalculated, this,
+            [this](int points, double plotMs, double refreshMs) {
+                m_lastPlottedPointCount = points;
+                m_lastPlotElapsedMs = plotMs;
+                m_lastRefreshElapsedMs = refreshMs;
+                m_averagePlotElapsedMs = m_averagePlotElapsedMs <= 0.0
+                                             ? plotMs
+                                             : m_averagePlotElapsedMs * 0.85 + plotMs * 0.15;
+                m_averageRefreshElapsedMs = m_averageRefreshElapsedMs <= 0.0
+                                                ? refreshMs
+                                                : m_averageRefreshElapsedMs * 0.85 + refreshMs * 0.15;
+                updateStatisticsWidget();
+            });
 
     m_rightStackedWidget = new QStackedWidget(splitter);
-    m_rightStackedWidget->addWidget(m_scrollArea);
+    m_rightStackedWidget->addWidget(m_waveformWidget);
     splitter->addWidget(m_rightStackedWidget);
     splitter->setStretchFactor(1, 1);
 
@@ -378,7 +390,7 @@ void RealTimeMonitor::onChangeMonitorValueType(const QString &text) {
         qWarning() << "[onChangeMonitorValueType] 模块暂未开放，忽略切换请求:" << text;
         QSignalBlocker blocker(m_monitorDataTypeCombo);
         m_monitorDataTypeCombo->setCurrentIndex(MonitorDataType::Phase);
-        m_rightStackedWidget->setCurrentWidget(m_scrollArea);
+        m_rightStackedWidget->setCurrentWidget(m_waveformWidget);
         return;
     }
 
@@ -386,10 +398,8 @@ void RealTimeMonitor::onChangeMonitorValueType(const QString &text) {
 
     switch (*selectedType) {
         case MonitorDataType::Sample:
-            m_rightStackedWidget->setCurrentWidget(m_scrollArea);
-            break;
         case MonitorDataType::RMS:
-            m_rightStackedWidget->setCurrentWidget(m_scrollArea);
+            m_rightStackedWidget->setCurrentWidget(m_waveformWidget);
             break;
         case MonitorDataType::Phase:
             if (!m_phasorWidget) {
@@ -411,29 +421,9 @@ void RealTimeMonitor::setupChannelListPlaceholder() {
     QListWidgetItem *placeholder = new QListWidgetItem("等待通道信息...");
     placeholder->setFlags(Qt::NoItemFlags);
     m_channelList->addItem(placeholder);
-    clearAllSubplots();
-    QLabel *label = new QLabel("等待通道信息...");
-    label->setAlignment(Qt::AlignCenter);
-    m_scrollLayout->addWidget(label);
-    m_scrollWidget->setMinimumHeight(200);
-}
 
-void RealTimeMonitor::clearAllSubplots() {
-    for (auto it = m_channelPlots.begin(); it != m_channelPlots.end(); ++it) {
-        if (it.value()) delete it.value();
-    }
-
-    m_channelPlots.clear();
-    m_channelGraphs.clear();
-    m_channelAxisRects.clear();
-    m_plotTimeScratch.clear();
-    m_plotValueScratch.clear();
-    m_dirtyChannels.clear();
-
-    QLayoutItem *child;
-    while ((child = m_scrollLayout->takeAt(0)) != nullptr) {
-        delete child->widget();
-        delete child;
+    if (m_waveformWidget) {
+        m_waveformWidget->clearAndBuild(QList<ChannelInfo>(), QSet<ChannelKey>(), m_sampleRate, m_timeWindowSeconds, m_paused);
     }
 }
 
@@ -541,7 +531,7 @@ void RealTimeMonitor::onClientConnectionStateChanged(bool connected) {
         }
         updateConnectionControls(false);
         clearAllData();
-        clearAllSubplots();
+        if (m_waveformWidget) m_waveformWidget->clearAllSubplots();
         setupChannelListPlaceholder();
     }
 }
@@ -598,20 +588,32 @@ void RealTimeMonitor::onClientWaveformDataParsed(const ChannelKey &key, const QV
                                                  const QVector<double> &vals) {
     if (!m_subscribedChannels.contains(key)) return;
     QMutexLocker locker(&m_bufferMutex);
-    if (!m_channelGraphs.contains(key)) {
-        locker.unlock();
-        QTimer::singleShot(0, this, [this]() { rebuildSubplots(); });
-        return;
-    }
-    auto &buffer = m_dataBuffer[key]; // 取出对应的环形缓冲区
+
+    auto &buffer = m_dataBuffer[key];
     buffer.setCapacity(currentRingBufferCapacity());
+
+    QVector<double> plotTimes;
+    plotTimes.reserve(times.size());
+
     for (int i = 0; i < times.size(); ++i) {
-        buffer.append(times[i], vals[i]); // 将数据存入缓冲区
+        buffer.append(times[i], vals[i]);
+        plotTimes.append(times[i] / 1000000.0);
         if (times[i] > m_latestTimestampUs) {
             m_latestTimestampUs = times[i];
             m_maxTime = static_cast<double>(m_latestTimestampUs) / 1000000.0;
         }
     }
+
+    // 追加画图
+    if (m_dataDisplayMode == DataDisplayMode::SampleValue) {
+        if (!m_waveformWidget->hasPlot(key)) {
+            locker.unlock();
+            QTimer::singleShot(0, this, [this]() { rebuildSubplots(); });
+            return;
+        }
+        m_waveformWidget->appendData(key, plotTimes, vals);
+    }
+
     m_dirtyChannels.insert(key);
 }
 
@@ -619,20 +621,32 @@ void RealTimeMonitor::onClientRmsDataParsed(const ChannelKey &key, const QVector
                                             const QVector<double> &vals) {
     if (!m_subscribedChannels.contains(key)) return;
     QMutexLocker locker(&m_bufferMutex);
-    if (!m_channelGraphs.contains(key)) {
-        locker.unlock();
-        QTimer::singleShot(0, this, [this]() { rebuildSubplots(); });
-        return;
-    }
-    auto &buffer = m_rmsDataBuffer[key]; // 取出对应的环形缓冲区
+
+    auto &buffer = m_rmsDataBuffer[key];
     buffer.setCapacity(currentRingBufferCapacity());
+
+    QVector<double> plotTimes;
+    plotTimes.reserve(times.size());
+
     for (int i = 0; i < times.size(); ++i) {
-        buffer.append(times[i], vals[i]); // 将数据存入缓冲区
+        buffer.append(times[i], vals[i]);
+        plotTimes.append(times[i] / 1000000.0);
         if (times[i] > m_latestTimestampUs) {
             m_latestTimestampUs = times[i];
             m_maxTime = static_cast<double>(m_latestTimestampUs) / 1000000.0;
         }
     }
+
+    // 追加画图
+    if (m_dataDisplayMode == DataDisplayMode::RmsValue) {
+        if (!m_waveformWidget->hasPlot(key)) {
+            locker.unlock();
+            QTimer::singleShot(0, this, [this]() { rebuildSubplots(); });
+            return;
+        }
+        m_waveformWidget->appendData(key, plotTimes, vals);
+    }
+
     m_dirtyChannels.insert(key);
 }
 
@@ -664,6 +678,9 @@ void RealTimeMonitor::onClientStatisticsUpdated(const DataStatistics &stats, int
             .arg(m_sampleRate)
             .arg(m_serverSampleRate > 0 ? QString("%1 Hz").arg(m_serverSampleRate) : QString("-"))
             .arg(m_detectedSampleRate > 0 ? QString("%1 Hz").arg(m_detectedSampleRate) : QString("-")));
+    }
+    if (m_plotCostStatusLabel) {
+        m_plotCostStatusLabel->setText(QString("绘图: %1 ms").arg(m_lastRefreshElapsedMs, 0, 'f', 2));
     }
     updateStatisticsWidget();
 }
@@ -712,8 +729,7 @@ void RealTimeMonitor::onSelectAll() {
 
     QSet<ChannelKey> selectedKeys;
     for (int i = 0; i < m_channelList->count(); ++i)
-        selectedKeys.insert(
-            itemDataToChannelKey(m_channelList->item(i)->data(Qt::UserRole)));
+        selectedKeys.insert(itemDataToChannelKey(m_channelList->item(i)->data(Qt::UserRole)));
     subscribeChannels(selectedKeys);
 }
 
@@ -729,8 +745,7 @@ void RealTimeMonitor::onDeselectAll() {
     QSet<ChannelKey> selectedKeys;
     for (int i = 0; i < m_channelList->count(); ++i) {
         if (m_channelList->item(i)->checkState() == Qt::Checked)
-            selectedKeys.insert(
-                itemDataToChannelKey(m_channelList->item(i)->data(Qt::UserRole)));
+            selectedKeys.insert(itemDataToChannelKey(m_channelList->item(i)->data(Qt::UserRole)));
     }
     subscribeChannels(selectedKeys);
 }
@@ -759,30 +774,26 @@ void RealTimeMonitor::onResetStatistics() {
 void RealTimeMonitor::onPauseResume() {
     m_paused = m_pauseAction->isChecked();
     m_pauseAction->setText(m_paused ? "▶ 恢复" : "⏸ 暂停");
-    if (!m_paused) m_pausedChannels.clear();
 
-    QCP::Interactions interactions = m_paused ? QCP::iNone : QCP::iSelectPlottables;
-    for (auto it = m_channelPlots.begin(); it != m_channelPlots.end(); ++it) {
-        if (it.value()) it.value()->setInteractions(interactions);
+    // 委托给波形控件设置悬浮/点击等交互状态
+    if (m_waveformWidget) {
+        m_waveformWidget->setInteractions(m_paused);
     }
 }
 
 void RealTimeMonitor::onTimeWindowChanged(int index) {
     switch (index) {
-        case 0: m_timeWindowSeconds = 10;
-            break;
-        case 1: m_timeWindowSeconds = 30;
-            break;
-        case 2: m_timeWindowSeconds = 60;
-            break;
-        case 3: m_timeWindowSeconds = 300;
-            break;
-        case 4: m_timeWindowSeconds = 600;
-            break;
+        case 0: m_timeWindowSeconds = 10; break;
+        case 1: m_timeWindowSeconds = 30; break;
+        case 2: m_timeWindowSeconds = 60; break;
+        case 3: m_timeWindowSeconds = 300; break;
+        case 4: m_timeWindowSeconds = 600; break;
         default: m_timeWindowSeconds = 10;
     }
     updateRingBufferCapacities();
-    updateAllXAxes();
+    if (m_waveformWidget) {
+        m_waveformWidget->updateAllXAxes(m_maxTime, m_timeWindowSeconds, m_latestTimestampUs);
+    }
 }
 
 void RealTimeMonitor::onSampleRateChanged(int index) {
@@ -813,6 +824,10 @@ void RealTimeMonitor::onAutoScaleY() {
 void RealTimeMonitor::onUserSelectedDisplayMode(int index) {
     if (index < 0 || index > 1) return;
     m_dataDisplayMode = (index == 0) ? DataDisplayMode::SampleValue : DataDisplayMode::RmsValue;
+
+    // 切换模式时清空原界面的图表数据，防止采样和有效值波形混叠
+    if (m_waveformWidget) m_waveformWidget->clearData();
+
     resendCurrentSubscription();
 }
 
@@ -828,7 +843,7 @@ void RealTimeMonitor::onPlotTimerTimeout() {
 
     QWidget *currentWidget = m_rightStackedWidget->currentWidget();
 
-    if (currentWidget == m_scrollArea) {
+    if (currentWidget == m_waveformWidget) {
         updatePlots();
     } else if (currentWidget == m_phasorWidget && m_phasorWidget) {
         QMutexLocker locker(&m_bufferMutex);
@@ -842,266 +857,41 @@ void RealTimeMonitor::onPlotTimerTimeout() {
 }
 
 void RealTimeMonitor::updatePlots() {
-    if (m_subscribedChannels.isEmpty()) return;
+    if (m_subscribedChannels.isEmpty() || !m_waveformWidget) return;
 
-    QElapsedTimer plotTimer;
-    plotTimer.start();
-    bool dataUpdated = false;
-    int plottedPointCount = 0;
-    const double xMin = m_maxTime > 0 ? m_maxTime - m_timeWindowSeconds : 0.0;
     QSet<ChannelKey> dirtyChannels;
-
     {
         QMutexLocker locker(&m_bufferMutex);
         if (m_dirtyChannels.isEmpty()) return;
         dirtyChannels = m_dirtyChannels;
         m_dirtyChannels.clear();
-
-        auto &targetBuffer = (m_dataDisplayMode == DataDisplayMode::SampleValue) ? m_dataBuffer : m_rmsDataBuffer;
-
-        for (const ChannelKey &channelKey: dirtyChannels) {
-            if (!m_subscribedChannels.contains(channelKey) || m_pausedChannels.contains(channelKey)) continue;
-            if (!targetBuffer.contains(channelKey)) continue;
-
-            const auto &buffer = targetBuffer[channelKey];
-            if (buffer.isEmpty()) continue;
-
-            QVector<double> &times = m_plotTimeScratch[channelKey];
-            QVector<double> &values = m_plotValueScratch[channelKey];
-            buffer.toVectors(xMin, times, values);
-            plottedPointCount += times.size();
-
-            QCPGraph *graph = m_channelGraphs.value(channelKey);
-            if (graph) {
-                graph->setData(times, values, true);
-                dataUpdated = true;
-            }
-        }
     }
 
-    if (dataUpdated) {
-        m_lastPlotElapsedMs = plotTimer.nsecsElapsed() / 1000000.0;
-        QElapsedTimer refreshTimer;
-        refreshTimer.start();
-        updateAllXAxes();
-        ++m_autoScaleFrameCounter;
+    // 1. 让绘图控件自己处理 X轴刷新
+    m_waveformWidget->updateAllXAxes(m_maxTime, m_timeWindowSeconds, m_latestTimestampUs);
 
-        if (m_autoScaleY && (m_autoScaleFrameCounter % 10 == 0)) {
-            for (const ChannelKey &channelKey: dirtyChannels) {
-                if (!m_subscribedChannels.contains(channelKey)) continue;
-                if (!m_channels[m_channelKeyToIndex[channelKey]].isDigital) {
-                    QCPAxisRect *rect = m_channelAxisRects.value(channelKey);
-                    if (rect) {
-                        QCPAxis *yAxis = rect->axis(QCPAxis::atLeft);
-                        yAxis->rescale(true);
-                        double yMin = yAxis->range().lower;
-                        double yMax = yAxis->range().upper;
-                        double margin = (yMax - yMin) * 0.05;
-                        yAxis->setRange(yMin - margin, yMax + margin);
-                    }
-                }
-            }
-        }
-
-        for (const ChannelKey &channelKey: dirtyChannels) {
-            QCustomPlot *plot = m_channelPlots.value(channelKey, nullptr);
-            if (plot) plot->replot(QCustomPlot::rpQueuedReplot);
-        }
-
-        m_lastPlottedPointCount = plottedPointCount;
-        m_lastRefreshElapsedMs = refreshTimer.nsecsElapsed() / 1000000.0;
-        m_averagePlotElapsedMs = m_averagePlotElapsedMs <= 0.0
-                                     ? m_lastPlotElapsedMs
-                                     : m_averagePlotElapsedMs * 0.85 + m_lastPlotElapsedMs * 0.15;
-        m_averageRefreshElapsedMs = m_averageRefreshElapsedMs <= 0.0
-                                        ? m_lastRefreshElapsedMs
-                                        : m_averageRefreshElapsedMs * 0.85 + m_lastRefreshElapsedMs * 0.15;
-        updateStatisticsWidget();
-    }
-}
-
-void RealTimeMonitor::updateAllXAxes() {
-    if (m_maxTime <= 0 || m_latestTimestampUs <= 0) {
-        for (auto it = m_channelAxisRects.begin(); it != m_channelAxisRects.end(); ++it) {
-            QCPAxisRect *rect = it.value();
-            if (rect) {
-                QCPAxis *xAxis = rect->axis(QCPAxis::atBottom);
-                xAxis->setRange(0, m_timeWindowSeconds);
-                xAxis->setTickLabels(false);
-            }
-        }
-        return;
-    }
-
-    double xMin, xMax;
-    double timeWindowSec = m_timeWindowSeconds;
-    xMax = m_maxTime;
-    xMin = m_maxTime - timeWindowSec;
-    if (xMin < 0) {
-        xMin = 0;
-        xMax = timeWindowSec;
-    }
-    if (xMax - xMin < 1.0) xMax = xMin + 1.0;
-
-    QSharedPointer<RealTimeAxisTicker> ticker(new RealTimeAxisTicker);
-    ticker->setTimeWindowSeconds(m_timeWindowSeconds);
-    ticker->setTickCount(5);
-    ticker->setTickStepStrategy(QCPAxisTicker::tssReadability);
-    ticker->setTickStepSeconds(getTickStepForWindow(m_timeWindowSeconds));
-
-    for (auto it = m_channelAxisRects.begin(); it != m_channelAxisRects.end(); ++it) {
-        QCPAxisRect *rect = it.value();
-        if (rect) {
-            QCPAxis *xAxis = rect->axis(QCPAxis::atBottom);
-            xAxis->setRange(xMin, xMax);
-            xAxis->setTicker(ticker);
-            xAxis->setTickLabels(true);
-        }
-    }
+    // 2. 委托界外老数据清理与自适应重绘
+    const double xMin = m_maxTime > 0 ? m_maxTime - m_timeWindowSeconds : 0.0;
+    m_waveformWidget->updatePlots(dirtyChannels, xMin, m_timeWindowSeconds, m_autoScaleY);
 }
 
 void RealTimeMonitor::rebuildSubplots() {
-    if (m_subscribedChannels.isEmpty()) return;
+    if (m_subscribedChannels.isEmpty() || !m_waveformWidget) return;
 
-    QMap<ChannelKey, RealtimeRingBuffer> savedBuffers = m_dataBuffer;
-    QMap<ChannelKey, RealtimeRingBuffer> savedRmsBuffers = m_rmsDataBuffer;
-    double savedMaxTime = m_maxTime;
+    // 让绘图类重建图表布局
+    m_waveformWidget->clearAndBuild(m_channels, m_subscribedChannels, m_sampleRate, m_timeWindowSeconds, m_paused);
 
-    clearAllSubplots();
-
-    QList<ChannelKey> sortedKeys = m_subscribedChannels.values();
-    std::sort(sortedKeys.begin(), sortedKeys.end());
-
-    for (const ChannelKey &channelKey: sortedKeys) {
-        const auto &info = m_channels[m_channelKeyToIndex[channelKey]];
-        bool isDigital = info.isDigital;
-        int desiredHeight = 100;
-
-        QCustomPlot *plot = new QCustomPlot(m_scrollWidget);
-        plot->setOpenGl(false);
-        plot->setInteractions(m_paused ? QCP::iNone : QCP::iSelectPlottables);
-        plot->setBackground(QBrush(Qt::white));
-        plot->setMinimumHeight(desiredHeight);
-        plot->setMaximumHeight(desiredHeight);
-        plot->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-        plot->setMouseTracking(true);
-        plot->installEventFilter(this);
-        connect(plot, &QCustomPlot::plottableClick, this, &RealTimeMonitor::onPlottableClick);
-
-        plot->xAxis->setLabel("");
-        plot->xAxis->setTickLabels(m_latestTimestampUs > 0);
-        QSharedPointer<RealTimeAxisTicker> ticker(new RealTimeAxisTicker);
-        ticker->setTimeWindowSeconds(m_timeWindowSeconds);
-        ticker->setTickCount(5);
-        ticker->setTickStepStrategy(QCPAxisTicker::tssReadability);
-        ticker->setTickStepSeconds(getTickStepForWindow(m_timeWindowSeconds));
-        plot->xAxis->setTicker(ticker);
-        if (m_latestTimestampUs <= 0) plot->xAxis->setRange(0, m_timeWindowSeconds);
-
-        QFont tickFont = plot->xAxis->tickLabelFont();
-        tickFont.setPointSize(8);
-        plot->xAxis->setTickLabelFont(tickFont);
-
-        QFont labelFont = plot->yAxis->labelFont();
-        labelFont.setPointSize(9);
-        plot->yAxis->setLabelFont(labelFont);
-        plot->yAxis->setLabel(QString("%1 - %2 [%3]").arg(info.displayId).arg(info.name).arg(info.key.type));
-
-        QCPGraph *graph = plot->addGraph();
-        if (isDigital) {
-            plot->yAxis->setRange(0, 1);
-            graph->setLineStyle(QCPGraph::lsStepLeft);
-            graph->setScatterStyle(QCPScatterStyle::ssNone);
-            QColor color = getChannelColor(channelKey).toHsv();
-            color.setHsv(color.hue(), 255, 220);
-            graph->setPen(QPen(color, 2));
-        } else {
-            plot->yAxis->setRange(-100, 100);
-            graph->setLineStyle(QCPGraph::lsLine);
-            graph->setScatterStyle(QCPScatterStyle::ssNone);
-            graph->setPen(QPen(getChannelColor(channelKey), getProfessionalLineWidth(m_sampleRate)));
-        }
-        graph->setName(info.name);
-
-        if (savedBuffers.contains(channelKey) && !savedBuffers[channelKey].isEmpty()) {
-            QVector<double> times, values;
-            savedBuffers[channelKey].toVectors(m_maxTime - m_timeWindowSeconds, times, values);
-            graph->setData(times, values, true);
-        }
-
-        m_channelPlots[channelKey] = plot;
-        m_channelGraphs[channelKey] = graph;
-        m_channelAxisRects[channelKey] = plot->axisRect();
-        m_scrollLayout->addWidget(plot);
-    }
-
-    for (auto it = savedBuffers.begin(); it != savedBuffers.end(); ++it) {
-        if (m_subscribedChannels.contains(it.key())) m_dataBuffer[it.key()] = it.value();
-    }
-    for (auto it = savedRmsBuffers.begin(); it != savedRmsBuffers.end(); ++it) {
-        if (m_subscribedChannels.contains(it.key())) m_rmsDataBuffer[it.key()] = it.value();
-    }
-
-    m_scrollWidget->setMinimumHeight(sortedKeys.size() * 100 + (sortedKeys.size() - 1) * 5);
-    m_maxTime = savedMaxTime;
-    updateAllXAxes();
-    updateRingBufferCapacities();
-}
-
-bool RealTimeMonitor::eventFilter(QObject *obj, QEvent *event) {
-    if (event->type() == QEvent::Wheel) {
-        const QWheelEvent *wheelEvent = static_cast<QWheelEvent *>(event);
-        QScrollBar *vScrollBar = m_scrollArea->verticalScrollBar();
-        if (vScrollBar) {
-            vScrollBar->setValue(vScrollBar->value() - wheelEvent->angleDelta().y() / 8);
-            return true;
-        }
-    }
-    if (event->type() == QEvent::MouseMove) {
-        QCustomPlot *plot = qobject_cast<QCustomPlot *>(obj);
-        const QMouseEvent *mouseEvent = static_cast<QMouseEvent *>(event);
-        if (plot && mouseEvent) {
-            if (m_latestTimestampUs <= 0) {
-                m_mousePosLabel->setText(QStringLiteral("等待数据"));
-                return QWidget::eventFilter(obj, event);
-            }
-            const double x = plot->xAxis->pixelToCoord(mouseEvent->pos().x());
-            const double y = plot->yAxis->pixelToCoord(mouseEvent->pos().y());
-            const qint64 us = static_cast<qint64>(x * 1000000.0);
-            m_mousePosLabel->setText(QString("时间: %1.%2  数值: %3")
-                .arg(QDateTime::fromMSecsSinceEpoch(us / 1000).toString("yyyy-MM-dd HH:mm:ss"))
-                .arg(static_cast<int>(qAbs(us % 1000000)), 6, 10, QChar('0'))
-                .arg(y, 0, 'f', 6));
-        }
-    }
-    return QWidget::eventFilter(obj, event);
-}
-
-void RealTimeMonitor::mouseMoveEvent(QMouseEvent *event) {
-    QWidget::mouseMoveEvent(event);
-}
-
-void RealTimeMonitor::onPlottableClick(QCPAbstractPlottable *plottable, int dataIndex, QMouseEvent *event) {
-    Q_UNUSED(dataIndex);
-    Q_UNUSED(event);
-    if (m_paused) return;
-
-    QCPGraph *graph = qobject_cast<QCPGraph *>(plottable);
-    if (!graph) return;
-
-    ChannelKey clickedChannelKey;
-    bool found = false;
-    for (auto it = m_channelGraphs.begin(); it != m_channelGraphs.end(); ++it) {
-        if (it.value() == graph) {
-            clickedChannelKey = it.key();
-            found = true;
-            break;
+    // 回填历史波形缓存，防止重建布局时丢失之前采集的数据
+    auto &targetBuffer = (m_dataDisplayMode == DataDisplayMode::SampleValue) ? m_dataBuffer : m_rmsDataBuffer;
+    for (const ChannelKey &key : m_subscribedChannels) {
+        if (targetBuffer.contains(key) && !targetBuffer[key].isEmpty()) {
+            QVector<double> times, vals;
+            targetBuffer[key].toVectors(m_maxTime - m_timeWindowSeconds, times, vals);
+            m_waveformWidget->setInitialData(key, times, vals);
         }
     }
 
-    if (!found) return;
-    if (m_pausedChannels.contains(clickedChannelKey)) m_pausedChannels.remove(clickedChannelKey);
-    else m_pausedChannels.insert(clickedChannelKey);
+    m_waveformWidget->updateAllXAxes(m_maxTime, m_timeWindowSeconds, m_latestTimestampUs);
 }
 
 void RealTimeMonitor::subscribeChannels(const QSet<ChannelKey> &channelKeys) {
@@ -1186,7 +976,10 @@ void RealTimeMonitor::resumeRealtimeSubscription() {
     }
 
     if (m_paused) {
-        if (!m_subscribedChannels.isEmpty() && m_channelGraphs.isEmpty()) rebuildSubplots();
+        // 如果目前是暂停态且未建图表，让它建出来
+        if (!m_subscribedChannels.isEmpty() && m_waveformWidget && !m_waveformWidget->hasPlot(*m_subscribedChannels.begin())) {
+            rebuildSubplots();
+        }
         if (m_subscribedChannels.isEmpty()) sendUnsubscribeCommand();
         else sendSubscribeCommand(m_subscribedChannels);
         updateChannelCount();
@@ -1206,7 +999,6 @@ void RealTimeMonitor::sendSubscribeCommand(const QSet<ChannelKey> &channelKeys) 
             qWarning() << "未知的监控数据类型:" << m_monitorDataTypeCombo->currentText();
             return;
         }
-
         requestDataType = QString::fromUtf8(selectedType.value().toEnglishString());
     }
 
@@ -1234,17 +1026,14 @@ void RealTimeMonitor::clearAllData() {
 
     updateStatisticsWidget();
     updateRingBufferCapacities();
-    for (auto graph: m_channelGraphs) if (graph) graph->data()->clear();
+
+    if (m_waveformWidget) {
+        m_waveformWidget->clearData();
+    }
 }
 
 void RealTimeMonitor::sendCommand(const QJsonObject &cmd) {
     if (m_dataClient) m_dataClient->sendCommand(cmd);
-}
-
-QColor RealTimeMonitor::getChannelColor(const ChannelKey &key) const {
-    uint hueBase = qHash(key.type);
-    int hue = (static_cast<int>(hueBase) + key.id * 37) % 360;
-    return QColor::fromHsv(hue, 255, 200);
 }
 
 void RealTimeMonitor::updateConnectionStatus(bool connected) {
@@ -1309,16 +1098,11 @@ void RealTimeMonitor::updateSampleRateComboText() const {
 }
 
 void RealTimeMonitor::resendCurrentSubscription() {
-    // 防御性编程
     if (!m_dataClient || !m_dataClient->isConnected() || !m_realtimePageActive || m_subscriptionSuspendedByPage) return;
-
-    // 取消订阅
     if (m_subscribedChannels.isEmpty()) {
         sendUnsubscribeCommand();
         return;
     }
-
-    // 重新订阅当前通道
     sendSubscribeCommand(m_subscribedChannels);
 }
 
@@ -1341,18 +1125,6 @@ void RealTimeMonitor::updateStatisticsWidget() {
 
         m_statisticsWidget->updateStatistics(metrics, m_statistics);
     }
-}
-
-double RealTimeMonitor::getTickStepForWindow(double timeWindowSec) {
-    if (timeWindowSec <= 0.5) return 0.1;
-    if (timeWindowSec <= 1.0) return 0.2;
-    if (timeWindowSec <= 2.0) return 0.5;
-    if (timeWindowSec <= 5.0) return 1.0;
-    if (timeWindowSec <= 10.0) return 2.0;
-    if (timeWindowSec <= 30.0) return 6.0;
-    if (timeWindowSec <= 60.0) return 12.0;
-    if (timeWindowSec <= 300.0) return 60.0;
-    return 120.0;
 }
 
 QList<RealTimeMonitor::ChannelInfoSimple> RealTimeMonitor::getChannelList() const {

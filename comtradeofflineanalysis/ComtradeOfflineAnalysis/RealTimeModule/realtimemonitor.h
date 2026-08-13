@@ -1,60 +1,35 @@
 #ifndef REALTIMEMONITOR_H
 #define REALTIMEMONITOR_H
 
+#include <QWidget>
 #include <QVBoxLayout>
+#include <QPointer>
+#include <QToolBar>
+#include <QStatusBar>
+#include <QListWidget>
+#include <QPushButton>
+#include <QDialog>
+#include <QLabel>
+#include <QAction>
+#include <QComboBox>
+#include <QLineEdit>
+#include <QSpinBox>
+#include <QStackedWidget>
 
 #include "ChannelKey.h"
 #include "DataDisplayMode.h"
 #include "DataValueType.h"
-#include "../WebsocketManager/qcustomplot.h"
 #include "DataStatisticsWidget/DataStatisticsWidget.h"
 #include "MonitorWidgets/PhasorMonitorWidget/PhasorMonitorWidget.h"
 #include "Utils/RealtimeRingBuffer.h"
-
-// 引入我们新建的客户端类
 #include "RealTimeDataClient.h"
-
-class RealTimeAxisTicker : public QCPAxisTickerDateTime {
-public:
-    RealTimeAxisTicker() {
-        setDateTimeFormat("HH:mm:ss");
-    }
-
-    void setTimeWindowSeconds(const double seconds) { m_timeWindowSec = seconds; }
-    void setTickStepSeconds(const double stepSec) { m_tickStepSec = stepSec; }
-
-    QString getTickLabel(double tick, const QLocale &locale, QChar formatChar, int precision) override {
-        Q_UNUSED(locale);
-        Q_UNUSED(formatChar);
-        Q_UNUSED(precision);
-        const QDateTime dt = QDateTime::fromMSecsSinceEpoch(static_cast<qint64>(tick * 1000.0));
-        return m_timeWindowSec <= 60.0 ? dt.toString("HH:mm:ss") : dt.toString("HH:mm");
-    }
-
-protected:
-    double getTickStep(const QCPRange &range) override {
-        if (m_tickStepSec > 0) return m_tickStepSec;
-        return QCPAxisTickerDateTime::getTickStep(range);
-    }
-
-private:
-    double m_timeWindowSec = 10.0;
-    double m_tickStepSec = 0.0;
-};
-
-inline double getProfessionalLineWidth(int sampleRate) {
-    if (sampleRate <= 128) return 2.0;
-
-    if (sampleRate <= 256) return 1.5;
-    return 1.0;
-}
+#include "MonitorWidgets/WaveformPlotWidget/WaveformPlotWidget.h"
 
 class RealTimeMonitor : public QWidget {
     Q_OBJECT
 
 public:
     explicit RealTimeMonitor(QWidget *parent = nullptr);
-
     ~RealTimeMonitor() override;
 
     void start();
@@ -69,98 +44,55 @@ public:
     };
 
     [[nodiscard]] QList<ChannelInfoSimple> getChannelList() const;
-
     [[nodiscard]] bool isWebSocketConnected() const;
 
     void sendDebugCommand(const QString &json);
-
     void setRealtimePageActive(bool active);
-
     void setLongRecordEnabled(bool enabled);
-
     [[nodiscard]] bool getLongRecordEnabled() const;
 
     QPointer<RealTimeDataClient> getRealTimeDataClient() const { return m_dataClient; }
 
-
 signals:
     void recordingComplete(const QString &recordingId, const QString &filePath);
-
     void webSocketError(const QString &error);
-
     void openRecordingFileRequested(const QString &cfgPath);
-
-protected:
-    bool eventFilter(QObject *obj, QEvent *event) override;
-
-    void mouseMoveEvent(QMouseEvent *event) override;
 
 private slots:
     // UI 交互槽函数
     void updatePlots();
-
     void onChannelCheckStateChanged(QListWidgetItem *item);
-
     void onSelectAll();
-
     void onDeselectAll();
-
     void onClearSelection();
-
     void onPauseResume();
-
     void onTimeWindowChanged(int index);
-
     void onSampleRateChanged(int index);
-
     void onSampleRateEditingFinished();
-
     void onAutoScaleY();
-
     void onUserSelectedDisplayMode(int index);
-
     void onUserSelectedValueType(const QString &text);
-
     void onConnectButtonClicked();
-
     void onDisconnectButtonClicked();
-
     void onConnectionConfigChanged();
-
     void onOpenRecordingFileRequested(const QString &cfgPath);
-
-    void onPlottableClick(QCPAbstractPlottable *plottable, int dataIndex, QMouseEvent *event);
-
     void onShowStatistics();
-
     void onResetStatistics();
-
     void onChangeMonitorValueType(const QString &text);
-
     void onPlotTimerTimeout();
-
     void applySampleRate(int sampleRate, bool resendSubscription);
 
     // --- 接收 DataClient 数据的槽函数 ---
     void onClientConnectionStateChanged(bool connected);
-
     void onClientChannelListReceived(const QList<ChannelInfo> &channels);
-
     void onClientWaveformDataParsed(const ChannelKey &key, const QVector<qint64> &times, const QVector<double> &vals);
-
     void onClientRmsDataParsed(const ChannelKey &key, const QVector<qint64> &times, const QVector<double> &vals);
-
-    void onClientPhasorDataParsed(const QVector<PhasorItemData> &phasors, const QVector<PhasorItemData> &seqs,
-                                  double maxMag);
-
+    void onClientPhasorDataParsed(const QVector<PhasorItemData> &phasors, const QVector<PhasorItemData> &seqs, double maxMag);
     void onClientStatisticsUpdated(const DataStatistics &stats, int pointsPerSec, int packetsPerSec,
                                    int serverSampleRate, int detectedSampleRate, int effectiveSampleRate);
 
 private:
     // UI 组件
-    QScrollArea *m_scrollArea{};
-    QWidget *m_scrollWidget{};
-    QVBoxLayout *m_scrollLayout{};
     QToolBar *m_toolBar{};
     QStatusBar *m_statusBar{};
     QListWidget *m_channelList{};
@@ -185,10 +117,11 @@ private:
     QSpinBox *m_wsPortSpin{};
     QPushButton *m_connectButton{};
     QPushButton *m_disconnectButton{};
-    QTimer *m_connectionRestartTimer;
+    QTimer *m_connectionRestartTimer{};
     QComboBox *m_monitorDataTypeCombo = nullptr;
     QStackedWidget *m_rightStackedWidget = nullptr;
     PhasorMonitorWidget *m_phasorWidget = nullptr;
+    WaveformPlotWidget *m_waveformWidget = nullptr;
 
     // 核心数据客户端
     RealTimeDataClient *m_dataClient = nullptr;
@@ -201,13 +134,7 @@ private:
     QList<ChannelInfo> m_channels;
     QMap<ChannelKey, int> m_channelKeyToIndex;
     QSet<ChannelKey> m_subscribedChannels;
-    QSet<ChannelKey> m_pausedChannels;
     QSet<ChannelKey> m_suspendedSubscribedChannels;
-
-    // 图表对象
-    QMap<ChannelKey, QCustomPlot *> m_channelPlots;
-    QMap<ChannelKey, QCPAxisRect *> m_channelAxisRects;
-    QMap<ChannelKey, QCPGraph *> m_channelGraphs;
 
     // --- 数据缓冲区 ---
     QMutex m_bufferMutex;
@@ -220,13 +147,10 @@ private:
     double m_latestPhasorMaxMagnitude = 5.0;
     bool m_phasorDirty = false;
 
-    // 绘图临时变量与状态
-    QMap<ChannelKey, QVector<double> > m_plotTimeScratch;
-    QMap<ChannelKey, QVector<double> > m_plotValueScratch;
-    QTimer *m_plotTimer;
+    // 绘图时间状态
+    QTimer *m_plotTimer{};
     double m_maxTime{};
-    qint64 m_latestTimestampUs;
-    int m_autoScaleFrameCounter;
+    qint64 m_latestTimestampUs{};
 
     // 状态机控制
     bool m_paused;
@@ -256,69 +180,34 @@ private:
 
     // 辅助函数
     void setupUI();
-
     void setupToolBar();
-
     void setupChannelListPlaceholder();
-
     void loadConnectionSettings();
-
     void saveConnectionSettings() const;
-
     QString buildWebSocketUrl() const;
-
     void connectToConfiguredServer();
-
     void disconnectFromServer();
-
     void scheduleReconnectToConfiguredServer();
-
     void updateConnectionControls(bool connected);
-
     void requestChannelList();
-
     void subscribeChannels(const QSet<ChannelKey> &channelKeys);
-
     void suspendRealtimeSubscription();
-
     void resumeRealtimeSubscription();
-
     void sendSubscribeCommand(const QSet<ChannelKey> &channelKeys) const;
-
     void sendUnsubscribeCommand() const;
-
     void clearAllData();
-
     void rebuildSubplots();
-
-    void clearAllSubplots();
-
-    void updateAllXAxes();
-
     void updateRingBufferCapacities();
-
     int currentRingBufferCapacity() const;
-
     void updateSampleRateComboText() const;
-
     void resendCurrentSubscription();
-
     void updateStatisticsWidget();
-
     void sendLongRecordConfig();
-
     void sendCommand(const QJsonObject &cmd);
-
-    [[nodiscard]] QColor getChannelColor(const ChannelKey &key) const;
-
     void updateConnectionStatus(bool connected);
-
     void updateChannelCount();
 
-    static double getTickStepForWindow(double timeWindowSec);
-
     static ChannelKey itemDataToChannelKey(const QVariant &data);
-
     static QVariant channelKeyToItemData(const ChannelKey &key);
 };
 
