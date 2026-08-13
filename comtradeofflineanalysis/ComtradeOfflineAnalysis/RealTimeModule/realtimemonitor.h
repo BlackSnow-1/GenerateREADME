@@ -90,7 +90,7 @@ private slots:
     void onClientPhasorDataParsed(const QVector<PhasorItemData> &phasors, const QVector<PhasorItemData> &seqs, double maxMag);
     void onClientStatisticsUpdated(const DataStatistics &stats, int pointsPerSec, int packetsPerSec,
                                    int serverSampleRate, int detectedSampleRate, int effectiveSampleRate);
-
+    void onVisibleChannelsChanged(const QSet<ChannelKey>& visibleKeys);
 private:
     // UI 组件
     QToolBar *m_toolBar{};
@@ -134,7 +134,8 @@ private:
     QList<ChannelInfo> m_channels;
     QMap<ChannelKey, int> m_channelKeyToIndex;
     QSet<ChannelKey> m_subscribedChannels;
-    QSet<ChannelKey> m_suspendedSubscribedChannels;
+    // QSet<ChannelKey> m_suspendedSubscribedChannels;
+    QSet<ChannelKey> m_activeServerSubscription;  // 【你需要新增的】：记录当前真正发给服务端的通道
 
     // --- 数据缓冲区 ---
     QMutex m_bufferMutex;

@@ -160,12 +160,16 @@ void WaveformPlotWidget::performDelayedViewportCheck() {
 void WaveformPlotWidget::updateVisiblePlots() {
     if (m_sortedKeys.isEmpty()) return;
 
-    int viewTop = m_scrollArea->verticalScrollBar()->value();
-    int viewBottom = viewTop + m_scrollArea->viewport()->height();
+    int scrollY = m_scrollArea->verticalScrollBar()->value();
+    int viewportHeight = m_scrollArea->viewport()->height();
 
-    // 适当缩小预加载上下文（从 150 改为 100），减少滚动时瞬时生成的图表数量
-    viewTop -= 100;
-    viewBottom += 100;
+    int renderTop = scrollY - 100;
+    int renderBottom = scrollY + viewportHeight + 100;
+    int subscribeTop = scrollY - 800;
+    int subscribeBottom = scrollY + viewportHeight + 800;
+
+    // 👇 【这里！这就是它来的地方】声明一个空的集合，用来临时收集这次算出来的通道
+    QSet<ChannelKey> currentSubscribeKeys;
 
     for (int i = 0; i < m_sortedKeys.size(); ++i) {
         ChannelKey key = m_sortedKeys[i];
@@ -175,9 +179,15 @@ void WaveformPlotWidget::updateVisiblePlots() {
         int yTop = i * 105;
         int yBottom = yTop + 100;
 
-        bool isVisible = (yBottom >= viewTop) && (yTop <= viewBottom);
+        bool isToSubscribe = (yBottom >= subscribeTop) && (yTop <= subscribeBottom);
 
-        if (isVisible) {
+        // 👇 【使用】：如果这个通道在预加载区间内，就把它塞进我们刚声明的收集器里
+        if (isToSubscribe) {
+            currentSubscribeKeys.insert(key);
+        }
+
+        bool isToRender = (yBottom >= renderTop) && (yTop <= renderBottom);
+        if (isToRender) {
             if (!m_channelPlots.contains(key)) {
                 createPlotForKey(key, dummy);
                 emit plotBecameVisible(key);
@@ -188,8 +198,14 @@ void WaveformPlotWidget::updateVisiblePlots() {
             }
         }
     }
-}
 
+    // 👇 【对比】：把这次刚收集到的 currentSubscribeKeys，和我们类里记录的旧名单 (m_lastVisibleKeys) 做对比。
+    // 如果不一样，说明用户滚动导致该订阅的通道变了，才向外发射信号。
+    if (currentSubscribeKeys != m_lastVisibleKeys) {
+        m_lastVisibleKeys = currentSubscribeKeys; // 更新旧名单
+        emit visibleChannelsChanged(currentSubscribeKeys); // 把新名单发给主界面
+    }
+}
 void WaveformPlotWidget::createPlotForKey(const ChannelKey &key, QWidget *parentDummy) {
     ChannelInfo info = m_channelInfoMap.value(key);
     bool isDigital = info.isDigital;

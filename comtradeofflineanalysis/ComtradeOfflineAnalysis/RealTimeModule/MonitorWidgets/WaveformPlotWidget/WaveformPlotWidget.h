@@ -37,9 +37,8 @@ public:
 signals:
     void mouseHovered(qint64 timestampUs, double value);
     void renderMetricsCalculated(int plottedPoints, double plotMs, double refreshMs);
-
-    // 【新增信号】：当图表滚入屏幕时，向父组件索要历史数据
-    void plotBecameVisible(const ChannelKey &key);
+    void plotBecameVisible(const ChannelKey &key); // 当图表滚入屏幕时，向父组件索要历史数据
+    void visibleChannelsChanged(const QSet<ChannelKey>& visibleKeys);// 👇 【新增】：通知外部当前视口及缓冲区内需要预加载的通道
 
 protected:
     bool eventFilter(QObject *obj, QEvent *event) override;
@@ -85,6 +84,7 @@ private:
     QMap<ChannelKey, QCPGraph *> m_channelGraphs;
 
     QSet<ChannelKey> m_pausedChannels;
+    QSet<ChannelKey> m_lastVisibleKeys;    // 👇 【新增】：记录上一次发出的可见列表，防止重复发送相同数据
 
     int m_autoScaleFrameCounter = 0;
     qint64 m_latestTimestampUs = 0;

@@ -155,6 +155,9 @@ void RealTimeMonitor::setupUI() {
     // 波形展示面板 (使用新提取的独立绘图控件)
     m_waveformWidget = new WaveformPlotWidget(this);
 
+    connect(m_waveformWidget, &WaveformPlotWidget::visibleChannelsChanged,
+            this, &RealTimeMonitor::onVisibleChannelsChanged);
+
     // 【新增绑定】：当图表滚入屏幕被创建时，响应回填数据的请求
     connect(m_waveformWidget, &WaveformPlotWidget::plotBecameVisible, this, [this](const ChannelKey &key) {
         QMutexLocker locker(&m_bufferMutex);
@@ -236,10 +239,7 @@ void RealTimeMonitor::setupUI() {
             this, &RealTimeMonitor::onClientConnectionStateChanged);
 
     connect(m_dataClient, &RealTimeDataClient::errorOccurred, this, [this](const QString &err) {
-        // err 是包含错误信息的 QString
-        const QByteArray rawBytes = err.toUtf8();
-        // 将二进制流转成用空格隔开的十六进制大写字符，例如 "77 00 C2 80 58 ..."
-        qWarning().noquote() << "WebSocket 接收到非法报文 (HEX):" << rawBytes.toHex(' ').toUpper();
+        qWarning() << "WebSocket 接收到非法报文:";
 
         if (!m_dataClient->isConnected()) {
             m_isConnecting = false;
@@ -533,23 +533,40 @@ void RealTimeMonitor::onConnectionConfigChanged() {
 // =================== Client Signal Receivers ===================
 
 void RealTimeMonitor::onClientConnectionStateChanged(bool connected) {
+    // 打印连接状态改变信息
+    qDebug() << "WebSocket connection state changed:" << (connected ? "connected" : "disconnected");
+
     m_isConnecting = false;
     if (connected) {
         m_manualDisconnect = false;
         updateConnectionStatus(true);
         updateConnectionControls(true);
-    } else {
-        if (m_manualDisconnect) {
-            updateConnectionStatus(false);
-        } else {
-            m_connStatusLabel->setText(QString("连接状态: 重连中 %1").arg(buildWebSocketUrl()));
-            m_connStatusLabel->setStyleSheet("color: orange;");
-        }
-        updateConnectionControls(false);
-        clearAllData();
-        if (m_waveformWidget) m_waveformWidget->clearAllSubplots();
-        setupChannelListPlaceholder();
+        return;
     }
+
+    if (m_manualDisconnect) {
+        // 用户主动断开：无错误，打印提示
+        qDebug() << "Manual disconnect, no error.";
+        updateConnectionStatus(false);
+    } else {
+        m_connStatusLabel->setText(QString("连接状态: 重连中 %1").arg(buildWebSocketUrl()));
+        m_connStatusLabel->setStyleSheet("color: orange;");
+
+        // 尝试获取 QWebSocket 对象并打印错误码和具体原因
+        if (auto *socket = qobject_cast<QWebSocket *>(sender())) {
+            qDebug() << "Socket error code:" << socket->error()
+                    << "Error string:" << socket->errorString();
+        } else {
+            qDebug() << "Cannot retrieve QWebSocket from sender, error info unavailable.";
+        }
+    }
+    // 断开后的通用处理：更新控件状态、清理数据、清空波形、设置占位符
+    updateConnectionControls(false);
+    clearAllData();
+    if (m_waveformWidget) {
+        m_waveformWidget->clearAllSubplots();
+    }
+    setupChannelListPlaceholder();
 }
 
 void RealTimeMonitor::onClientChannelListReceived(const QList<ChannelInfo> &channels) {
@@ -928,9 +945,7 @@ void RealTimeMonitor::rebuildSubplots() {
 
 void RealTimeMonitor::subscribeChannels(const QSet<ChannelKey> &channelKeys) {
     QSet<ChannelKey> desiredChannelKeys = channelKeys;
-    if (m_subscriptionSuspendedByPage && !m_suspendedSubscribedChannels.isEmpty()) {
-        desiredChannelKeys = m_suspendedSubscribedChannels;
-    }
+
     if (!m_channelKeyToIndex.isEmpty()) {
         QSet<ChannelKey> validChannelKeys;
         for (const ChannelKey &key: desiredChannelKeys) {
@@ -955,45 +970,19 @@ void RealTimeMonitor::subscribeChannels(const QSet<ChannelKey> &channelKeys) {
     updateChannelCount();
 
     if (m_waveformWidget) {
-        // 更新 UI 布局
+        // 调用 updateLayout 会自动触发 WaveformPlotWidget 内部的 updateVisiblePlots
+        // 进而发射 visibleChannelsChanged 信号，网络命令在那边统一处理！
         m_waveformWidget->updateLayout(m_channels, m_subscribedChannels, m_sampleRate, m_timeWindowSeconds, m_paused);
-
-        // 【核心修复】：加上互斥锁，且仅对【新增】的通道提取并注入缓存，绝不触碰没动的通道
-        {
-            QMutexLocker locker(&m_bufferMutex);
-            auto &targetBuffer = (m_dataDisplayMode == DataDisplayMode::SampleValue) ? m_dataBuffer : m_rmsDataBuffer;
-            for (const ChannelKey &key: addedChannels) {
-                if (targetBuffer.contains(key) && !targetBuffer[key].isEmpty()) {
-                    QVector<double> times, vals;
-                    targetBuffer[key].toVectors(m_maxTime - m_timeWindowSeconds, times, vals);
-                    m_waveformWidget->setInitialData(key, times, vals);
-                }
-            }
-        }
-        m_waveformWidget->updateAllXAxes(m_maxTime, m_timeWindowSeconds, m_latestTimestampUs);
     }
 
     if (!m_realtimePageActive || m_subscriptionSuspendedByPage) return;
     if (!m_dataClient || !m_dataClient->isConnected()) return;
-
-    if (m_paused) {
-        if (desiredChannelKeys.isEmpty()) sendUnsubscribeCommand();
-        else sendSubscribeCommand(desiredChannelKeys);
-        return;
-    }
-
-    if (desiredChannelKeys.isEmpty()) {
-        sendUnsubscribeCommand();
-        return;
-    }
-
-    sendSubscribeCommand(desiredChannelKeys);
 }
 
 void RealTimeMonitor::suspendRealtimeSubscription() {
     if (m_subscriptionSuspendedByPage) return;
     m_subscriptionSuspendedByPage = true;
-    m_suspendedSubscribedChannels = m_subscribedChannels;
+    m_activeServerSubscription.clear(); // 清空服务端的活跃记录
 
     if (m_plotCostStatusLabel)
         m_plotCostStatusLabel->setText(
@@ -1005,45 +994,13 @@ void RealTimeMonitor::suspendRealtimeSubscription() {
 }
 
 void RealTimeMonitor::resumeRealtimeSubscription() {
-    if (m_plotTimer && !m_plotTimer->isActive()) m_plotTimer->start(50);
     if (!m_subscriptionSuspendedByPage) return;
-
     m_subscriptionSuspendedByPage = false;
-    m_subscribedChannels = m_suspendedSubscribedChannels;
-    m_suspendedSubscribedChannels.clear();
 
-    if (!m_channelKeyToIndex.isEmpty()) {
-        QSet<ChannelKey> validChannelKeys;
-        for (const ChannelKey &key: m_subscribedChannels) {
-            if (m_channelKeyToIndex.contains(key)) validChannelKeys.insert(key);
-        }
-        m_subscribedChannels = validChannelKeys;
-    }
+    if (m_plotTimer && !m_plotTimer->isActive()) m_plotTimer->start(50);
 
-    if (m_channelList) {
-        const bool wasBlocked = m_channelList->blockSignals(true);
-        for (int i = 0; i < m_channelList->count(); ++i) {
-            QListWidgetItem *item = m_channelList->item(i);
-            if (!item || !(item->flags() & Qt::ItemIsUserCheckable)) continue;
-            item->setCheckState(m_subscribedChannels.contains(itemDataToChannelKey(item->data(Qt::UserRole)))
-                                    ? Qt::Checked
-                                    : Qt::Unchecked);
-        }
-        m_channelList->blockSignals(wasBlocked);
-    }
-
-    if (m_paused) {
-        // 如果目前是暂停态且未建图表，让它建出来
-        if (!m_subscribedChannels.isEmpty() && m_waveformWidget && !m_waveformWidget->hasPlot(
-                *m_subscribedChannels.begin())) {
-            rebuildSubplots();
-        }
-        if (m_subscribedChannels.isEmpty()) sendUnsubscribeCommand();
-        else sendSubscribeCommand(m_subscribedChannels);
-        updateChannelCount();
-        return;
-    }
-    subscribeChannels(m_subscribedChannels);
+    // 页面恢复了，直接触发一次计算，它会自动对比视口和用户的勾选，发送正确的订阅
+    resendCurrentSubscription();
 }
 
 void RealTimeMonitor::sendSubscribeCommand(const QSet<ChannelKey> &channelKeys) const {
@@ -1157,11 +1114,32 @@ void RealTimeMonitor::updateSampleRateComboText() const {
 
 void RealTimeMonitor::resendCurrentSubscription() {
     if (!m_dataClient || !m_dataClient->isConnected() || !m_realtimePageActive || m_subscriptionSuspendedByPage) return;
+
     if (m_subscribedChannels.isEmpty()) {
         sendUnsubscribeCommand();
         return;
     }
-    sendSubscribeCommand(m_subscribedChannels);
+
+    // 路由分发：判断当前处于哪个监控界面
+    QWidget *currentWidget = m_rightStackedWidget->currentWidget();
+
+    if (currentWidget == m_waveformWidget) {
+        // 【波形模式】：严格使用视口动态订阅列表，保护性能
+        if (m_activeServerSubscription.isEmpty()) {
+            sendUnsubscribeCommand();
+        } else {
+            sendSubscribeCommand(m_activeServerSubscription);
+        }
+    } else {
+        // 【相量模式 (或其它模式)】：直接使用用户实际勾选的列表 (m_subscribedChannels)
+        // 因为只需展示单一/少量通道，直接下发不会造成网络和渲染负担
+        sendSubscribeCommand(m_subscribedChannels);
+
+        // 补充说明：如果你想在底层代码级别强制只请求 1 个通道，也可以这样写：
+        // QSet<ChannelKey> singleChannel;
+        // singleChannel.insert(*m_subscribedChannels.begin());
+        // sendSubscribeCommand(singleChannel);
+    }
 }
 
 void RealTimeMonitor::updateStatisticsWidget() {
@@ -1225,5 +1203,27 @@ void RealTimeMonitor::onOpenRecordingFileRequested(const QString &cfgPath) {
     if (mw) {
         QString fileName = cfgPath.left(cfgPath.size() - 4);
         mw->openExternalFile(fileName);
+    }
+}
+
+void RealTimeMonitor::onVisibleChannelsChanged(const QSet<ChannelKey>& visibleKeys) {
+    if (m_paused || m_subscriptionSuspendedByPage || !m_dataClient || !m_dataClient->isConnected()) {
+        return;
+    }
+
+    // 核心逻辑：真实要订阅的内容 = 用户勾选的列表 ∩ 屏幕当前正在显示的列表
+    QSet<ChannelKey> targetSubscription = m_subscribedChannels.intersect(visibleKeys);
+
+    // 如果目标订阅列表和当前活跃订阅不一致，向服务器发起切换
+    if (targetSubscription != m_activeServerSubscription) {
+        m_activeServerSubscription = targetSubscription;
+
+        if (m_activeServerSubscription.isEmpty()) {
+            sendUnsubscribeCommand();
+        } else {
+            sendSubscribeCommand(m_activeServerSubscription);
+        }
+
+        qDebug() << "动态订阅更新，当前向服务器请求的通道数：" << m_activeServerSubscription.size();
     }
 }
