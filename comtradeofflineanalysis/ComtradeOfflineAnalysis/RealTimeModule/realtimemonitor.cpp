@@ -155,6 +155,17 @@ void RealTimeMonitor::setupUI() {
     // 波形展示面板 (使用新提取的独立绘图控件)
     m_waveformWidget = new WaveformPlotWidget(this);
 
+    // 【新增绑定】：当图表滚入屏幕被创建时，响应回填数据的请求
+    connect(m_waveformWidget, &WaveformPlotWidget::plotBecameVisible, this, [this](const ChannelKey &key) {
+        QMutexLocker locker(&m_bufferMutex);
+        auto &targetBuffer = (m_dataDisplayMode == DataDisplayMode::SampleValue) ? m_dataBuffer : m_rmsDataBuffer;
+        if (targetBuffer.contains(key) && !targetBuffer[key].isEmpty()) {
+            QVector<double> times, vals;
+            targetBuffer[key].toVectors(m_maxTime - m_timeWindowSeconds, times, vals);
+            m_waveformWidget->setInitialData(key, times, vals);
+        }
+    });
+
     // 接收鼠标悬浮状态
     connect(m_waveformWidget, &WaveformPlotWidget::mouseHovered, this, [this](qint64 us, double y) {
         if (us <= 0) m_mousePosLabel->setText("等待数据");
@@ -225,7 +236,11 @@ void RealTimeMonitor::setupUI() {
             this, &RealTimeMonitor::onClientConnectionStateChanged);
 
     connect(m_dataClient, &RealTimeDataClient::errorOccurred, this, [this](const QString &err) {
-        qWarning() << "WebSocket 错误:" << err;
+        // err 是包含错误信息的 QString
+        const QByteArray rawBytes = err.toUtf8();
+        // 将二进制流转成用空格隔开的十六进制大写字符，例如 "77 00 C2 80 58 ..."
+        qWarning().noquote() << "WebSocket 接收到非法报文 (HEX):" << rawBytes.toHex(' ').toUpper();
+
         if (!m_dataClient->isConnected()) {
             m_isConnecting = false;
             m_connStatusLabel->setText(QString("连接状态: 重连中 %1").arg(buildWebSocketUrl()));
@@ -423,7 +438,8 @@ void RealTimeMonitor::setupChannelListPlaceholder() {
     m_channelList->addItem(placeholder);
 
     if (m_waveformWidget) {
-        m_waveformWidget->updateLayout(QList<ChannelInfo>(), QSet<ChannelKey>(), m_sampleRate, m_timeWindowSeconds, m_paused);
+        m_waveformWidget->updateLayout(QList<ChannelInfo>(), QSet<ChannelKey>(), m_sampleRate, m_timeWindowSeconds,
+                                       m_paused);
     }
 }
 
@@ -614,6 +630,11 @@ void RealTimeMonitor::onClientWaveformDataParsed(const ChannelKey &key, const QV
         m_waveformWidget->appendData(key, plotTimes, vals);
     }
 
+    // 【关键】：这里绝对不要再判断或者触发 rebuild，直接交给绘图层！图表在屏幕外没创建？绘图层自己会无视它！
+    if (m_dataDisplayMode == DataDisplayMode::SampleValue && m_waveformWidget) {
+        m_waveformWidget->appendData(key, plotTimes, vals);
+    }
+
     m_dirtyChannels.insert(key);
 }
 
@@ -644,6 +665,10 @@ void RealTimeMonitor::onClientRmsDataParsed(const ChannelKey &key, const QVector
             QTimer::singleShot(0, this, [this]() { rebuildSubplots(); });
             return;
         }
+        m_waveformWidget->appendData(key, plotTimes, vals);
+    }
+    // 【关键】：这里绝对不要再判断或者触发 rebuild，直接交给绘图层！图表在屏幕外没创建？绘图层自己会无视它！
+    if (m_dataDisplayMode == DataDisplayMode::RmsValue && m_waveformWidget) {
         m_waveformWidget->appendData(key, plotTimes, vals);
     }
 
@@ -783,11 +808,16 @@ void RealTimeMonitor::onPauseResume() {
 
 void RealTimeMonitor::onTimeWindowChanged(int index) {
     switch (index) {
-        case 0: m_timeWindowSeconds = 10; break;
-        case 1: m_timeWindowSeconds = 30; break;
-        case 2: m_timeWindowSeconds = 60; break;
-        case 3: m_timeWindowSeconds = 300; break;
-        case 4: m_timeWindowSeconds = 600; break;
+        case 0: m_timeWindowSeconds = 10;
+            break;
+        case 1: m_timeWindowSeconds = 30;
+            break;
+        case 2: m_timeWindowSeconds = 60;
+            break;
+        case 3: m_timeWindowSeconds = 300;
+            break;
+        case 4: m_timeWindowSeconds = 600;
+            break;
         default: m_timeWindowSeconds = 10;
     }
     updateRingBufferCapacities();
@@ -885,7 +915,7 @@ void RealTimeMonitor::rebuildSubplots() {
     {
         QMutexLocker locker(&m_bufferMutex);
         auto &targetBuffer = (m_dataDisplayMode == DataDisplayMode::SampleValue) ? m_dataBuffer : m_rmsDataBuffer;
-        for (const ChannelKey &key : m_subscribedChannels) {
+        for (const ChannelKey &key: m_subscribedChannels) {
             if (targetBuffer.contains(key) && !targetBuffer[key].isEmpty()) {
                 QVector<double> times, vals;
                 targetBuffer[key].toVectors(m_maxTime - m_timeWindowSeconds, times, vals);
@@ -915,7 +945,7 @@ void RealTimeMonitor::subscribeChannels(const QSet<ChannelKey> &channelKeys) {
 
     if (!removedChannels.isEmpty()) {
         QMutexLocker locker(&m_bufferMutex);
-        for (const auto &key : removedChannels) {
+        for (const auto &key: removedChannels) {
             m_dataBuffer.remove(key);
             m_rmsDataBuffer.remove(key);
         }
@@ -932,7 +962,7 @@ void RealTimeMonitor::subscribeChannels(const QSet<ChannelKey> &channelKeys) {
         {
             QMutexLocker locker(&m_bufferMutex);
             auto &targetBuffer = (m_dataDisplayMode == DataDisplayMode::SampleValue) ? m_dataBuffer : m_rmsDataBuffer;
-            for (const ChannelKey &key : addedChannels) {
+            for (const ChannelKey &key: addedChannels) {
                 if (targetBuffer.contains(key) && !targetBuffer[key].isEmpty()) {
                     QVector<double> times, vals;
                     targetBuffer[key].toVectors(m_maxTime - m_timeWindowSeconds, times, vals);
@@ -1004,7 +1034,8 @@ void RealTimeMonitor::resumeRealtimeSubscription() {
 
     if (m_paused) {
         // 如果目前是暂停态且未建图表，让它建出来
-        if (!m_subscribedChannels.isEmpty() && m_waveformWidget && !m_waveformWidget->hasPlot(*m_subscribedChannels.begin())) {
+        if (!m_subscribedChannels.isEmpty() && m_waveformWidget && !m_waveformWidget->hasPlot(
+                *m_subscribedChannels.begin())) {
             rebuildSubplots();
         }
         if (m_subscribedChannels.isEmpty()) sendUnsubscribeCommand();

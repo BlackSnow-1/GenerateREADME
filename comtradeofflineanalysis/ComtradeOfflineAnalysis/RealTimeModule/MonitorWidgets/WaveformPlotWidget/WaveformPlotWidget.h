@@ -6,9 +6,10 @@
 #include <QMap>
 #include <QSet>
 #include <QLabel>
+#include <QScrollBar>
 
 #include "RealTimeModule/ChannelKey.h"
-#include "RealTimeModule/RealTimeDataClient.h" // 需要用到 ChannelInfo
+#include "RealTimeModule/RealTimeDataClient.h"
 #include "../WebsocketManager/qcustomplot.h"
 
 class WaveformPlotWidget : public QWidget {
@@ -17,51 +18,72 @@ public:
     explicit WaveformPlotWidget(QWidget *parent = nullptr);
     ~WaveformPlotWidget() override;
 
-    // 重新构建所有子图（传入通道信息字典以生成 Y 轴标题）
+    // 核心改进：生成轻量级占位符布局
     void updateLayout(const QList<ChannelInfo>& allChannels,
-                          const QSet<ChannelKey>& subscribed,
-                          int sampleRate, double timeWindow, bool isPaused);
-                       
-    // 清空绘图区域
+                      const QSet<ChannelKey>& subscribed,
+                      int sampleRate, double timeWindow, bool isPaused);
+
     void clearAllSubplots();
     void clearData();
 
-    // 初始状态下直接设定全量数据（用于切换通道、暂停恢复时的回填）
     void setInitialData(const ChannelKey& key, const QVector<double>& times, const QVector<double>& vals);
-    
-    // 增量追加数据（用于定时接收波形）
     void appendData(const ChannelKey& key, const QVector<double>& times, const QVector<double>& vals);
 
-    // 触发图表重新绘制并自适应量程，清理超出窗口的数据
     void updatePlots(const QSet<ChannelKey>& dirtyChannels, double xMin, double timeWindow, bool autoScaleY);
-    
-    // 统一更新 X 轴范围
     void updateAllXAxes(double maxTime, double timeWindowSec, qint64 latestTimestampUs);
-
-    // 设置交互状态（暂停/播放）
     void setInteractions(bool paused);
     [[nodiscard]] bool hasPlot(const ChannelKey& key) const;
 
 signals:
-    // 将鼠标悬停状态抛给外部修改状态栏
     void mouseHovered(qint64 timestampUs, double value);
-    // 抛出绘制耗时，供统计面板使用
     void renderMetricsCalculated(int plottedPoints, double plotMs, double refreshMs);
+
+    // 【新增信号】：当图表滚入屏幕时，向父组件索要历史数据
+    void plotBecameVisible(const ChannelKey &key);
 
 protected:
     bool eventFilter(QObject *obj, QEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
 
 private slots:
     void onPlottableClick(QCPAbstractPlottable *plottable, int dataIndex, QMouseEvent *event);
 
+    // 【核心懒加载】：检查哪些图表滚入了屏幕，哪些滚出了屏幕
+    void updateVisiblePlots();
+
+    void onScrollValueChanged(int value);
+    void performDelayedViewportCheck(); // 实际执行懒加载计算的函数
+
 private:
+    void createPlotForKey(const ChannelKey &key, QWidget *parentDummy);
+    void destroyPlotForKey(const ChannelKey &key);
+    void batchReplotVisiblePlots();
+
+private:
+
+    QTimer *m_scrollDebounceTimer; // 图像渲染定时器
+    QTimer *m_renderBatchTimer; // 专属的批量渲染定时器
+
     QScrollArea *m_scrollArea;
     QWidget *m_scrollWidget;
     QVBoxLayout *m_scrollLayout;
-    
+
+    // 数据模型与状态记录
+    QList<ChannelKey> m_sortedKeys;
+    QMap<ChannelKey, ChannelInfo> m_channelInfoMap;
+    int m_currentSampleRate = 256;
+    double m_currentTimeWindow = 10.0;
+    double m_currentMaxTime = 0.0;
+    bool m_isPaused = false;
+
+    // 【新增】：占位符映射表 (轻量级空盒子)
+    QMap<ChannelKey, QWidget*> m_dummyWidgets;
+
+    // 真实图表映射表 (仅在屏幕内可见时实例化)
     QMap<ChannelKey, QCustomPlot *> m_channelPlots;
     QMap<ChannelKey, QCPAxisRect *> m_channelAxisRects;
     QMap<ChannelKey, QCPGraph *> m_channelGraphs;
+
     QSet<ChannelKey> m_pausedChannels;
 
     int m_autoScaleFrameCounter = 0;

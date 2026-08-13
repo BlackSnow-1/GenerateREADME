@@ -1,7 +1,7 @@
 #include "WaveformPlotWidget.h"
 #include <QWheelEvent>
-#include <QScrollBar>
 #include <QDateTime>
+#include <QDebug>
 
 namespace {
     class RealTimeAxisTicker : public QCPAxisTickerDateTime {
@@ -52,34 +52,41 @@ WaveformPlotWidget::WaveformPlotWidget(QWidget *parent) : QWidget(parent) {
     m_scrollArea->setWidget(m_scrollWidget);
 
     layout->addWidget(m_scrollArea);
+
+    // 初始化定时器
+    m_scrollDebounceTimer = new QTimer(this);
+    m_scrollDebounceTimer->setSingleShot(true);
+    m_scrollDebounceTimer->setInterval(50);
+    connect(m_scrollDebounceTimer, &QTimer::timeout, this, &WaveformPlotWidget::performDelayedViewportCheck);
+
+    // 绑定到新的槽函数
+    connect(m_scrollArea->verticalScrollBar(), &QScrollBar::valueChanged, this,
+            &WaveformPlotWidget::onScrollValueChanged);
+
+
+    // 【新增】：初始化批量渲染定时器
+    m_renderBatchTimer = new QTimer(this);
+    connect(m_renderBatchTimer, &QTimer::timeout, this, &WaveformPlotWidget::batchReplotVisiblePlots);
+    m_renderBatchTimer->start(40); // 每 40ms 触发一次批量重绘（可根据流畅度调整为 33~50ms）
+
 }
 
 WaveformPlotWidget::~WaveformPlotWidget() = default;
 
 void WaveformPlotWidget::clearAllSubplots() {
-    for (auto plot: m_channelPlots) {
-        if (plot) delete plot;
-    }
-    m_channelPlots.clear();
-    m_channelGraphs.clear();
-    m_channelAxisRects.clear();
-    m_pausedChannels.clear();
+    // 销毁所有图表和占位符
+    for (auto key: m_channelPlots.keys()) destroyPlotForKey(key);
+    for (auto dummy: m_dummyWidgets) dummy->deleteLater();
 
-    QLayoutItem *child;
-    while ((child = m_scrollLayout->takeAt(0)) != nullptr) {
-        delete child->widget();
-        delete child;
-    }
+    m_dummyWidgets.clear();
+    m_sortedKeys.clear();
+    m_channelInfoMap.clear();
+    m_pausedChannels.clear();
 }
 
 void WaveformPlotWidget::clearData() {
-    for (auto it = m_channelPlots.begin(); it != m_channelPlots.end(); ++it) {
-        ChannelKey key = it.key();
-        QCustomPlot *plot = it.value();
-        if (m_channelGraphs.contains(key)) {
-            m_channelGraphs[key]->data()->clear();
-        }
-        if (plot) plot->replot(QCustomPlot::rpQueuedReplot); // 确保视觉上也被清空
+    for (auto graph: m_channelGraphs) {
+        if (graph) graph->data()->clear();
     }
 }
 
@@ -89,129 +96,218 @@ bool WaveformPlotWidget::hasPlot(const ChannelKey &key) const {
 
 void WaveformPlotWidget::updateLayout(const QList<ChannelInfo> &allChannels, const QSet<ChannelKey> &subscribed,
                                       int sampleRate, double timeWindow, bool isPaused) {
-    // 1. 找出被取消勾选的通道，将其图表控件安全销毁（不影响保留的通道）
-    QList<ChannelKey> currentKeys = m_channelPlots.keys();
+    m_currentSampleRate = sampleRate;
+    m_currentTimeWindow = timeWindow;
+    m_isPaused = isPaused;
+
+    for (const auto &ch: allChannels) m_channelInfoMap[ch.key] = ch;
+
+    // 1. 删除被取消订阅的占位符和图表
+    QList<ChannelKey> currentKeys = m_dummyWidgets.keys();
     for (const ChannelKey &key: currentKeys) {
         if (!subscribed.contains(key)) {
-            QCustomPlot *plot = m_channelPlots.take(key);
-            m_channelGraphs.remove(key);
-            m_channelAxisRects.remove(key);
-            m_scrollLayout->removeWidget(plot);
-            plot->deleteLater();
+            destroyPlotForKey(key);
+            QWidget *dummy = m_dummyWidgets.take(key);
+            m_scrollLayout->removeWidget(dummy);
+            dummy->deleteLater();
         }
     }
 
-    if (subscribed.isEmpty()) {
+    m_sortedKeys = subscribed.values();
+    std::sort(m_sortedKeys.begin(), m_sortedKeys.end());
+
+    if (m_sortedKeys.isEmpty()) {
         m_scrollWidget->setMinimumHeight(200);
         return;
     }
 
-    QMap<ChannelKey, ChannelInfo> infoMap;
-    for (const auto &ch: allChannels) infoMap[ch.key] = ch;
+    // 2. 为新的订阅创建【轻量级占位符】（注意：这里不创建 QCustomPlot）
+    for (int i = 0; i < m_sortedKeys.size(); ++i) {
+        ChannelKey key = m_sortedKeys[i];
+        if (!m_dummyWidgets.contains(key)) {
+            QWidget *dummy = new QWidget(m_scrollWidget);
+            dummy->setFixedHeight(100); // 写死高度，撑起滚动条
 
-    QList<ChannelKey> sortedKeys = subscribed.values();
-    std::sort(sortedKeys.begin(), sortedKeys.end());
+            QVBoxLayout *l = new QVBoxLayout(dummy);
+            l->setContentsMargins(0, 0, 0, 0);
 
-    // 2. 找出新勾选的通道，为其增量创建图表控件。同时利用重新排版保持通道顺序一致。
-    for (const ChannelKey &key: sortedKeys) {
-        if (m_channelPlots.contains(key)) {
-            // 已存在的通道不销毁，只把它拔出来插到布局末尾以维持正确的排序
-            QCustomPlot *existingPlot = m_channelPlots[key];
-            m_scrollLayout->removeWidget(existingPlot);
-            m_scrollLayout->addWidget(existingPlot);
-            continue;
+            m_dummyWidgets[key] = dummy;
         }
-
-        // 新增的通道：创建图表
-        ChannelInfo info = infoMap.value(key);
-        bool isDigital = info.isDigital;
-
-        QCustomPlot *plot = new QCustomPlot(m_scrollWidget);
-        // 【新增优化】：开启 OpenGL 硬件加速（需确保编译期已定义宏）
-        plot->setOpenGl(true);
-        plot->setInteractions(isPaused ? QCP::iNone : QCP::iSelectPlottables);
-        plot->setBackground(QBrush(Qt::white));
-        plot->setMinimumHeight(100);
-        plot->setMaximumHeight(100);
-        plot->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-        plot->setMouseTracking(true);
-        plot->installEventFilter(this);
-        connect(plot, &QCustomPlot::plottableClick, this, &WaveformPlotWidget::onPlottableClick);
-
-        plot->xAxis->setLabel("");
-        QSharedPointer<RealTimeAxisTicker> ticker(new RealTimeAxisTicker);
-        ticker->setTimeWindowSeconds(timeWindow);
-        ticker->setTickCount(5);
-        ticker->setTickStepStrategy(QCPAxisTicker::tssReadability);
-        ticker->setTickStepSeconds(getTickStepForWindow(timeWindow));
-        plot->xAxis->setTicker(ticker);
-        plot->xAxis->setRange(0, timeWindow);
-
-        QFont tickFont = plot->xAxis->tickLabelFont();
-        tickFont.setPointSize(8);
-        plot->xAxis->setTickLabelFont(tickFont);
-        QFont labelFont = plot->yAxis->labelFont();
-        labelFont.setPointSize(9);
-        plot->yAxis->setLabelFont(labelFont);
-        plot->yAxis->setLabel(QString("%1 - %2 [%3]").arg(info.displayId).arg(info.name).arg(info.key.type));
-
-        QCPGraph *graph = plot->addGraph();
-        graph->setAntialiased(false);   // 【新增优化】：关闭数据线条的抗锯齿，极大降低 CPU 渲染开销
-        graph->setAdaptiveSampling(true);// 【新增优化】：开启自适应采样（通常 QCustomPlot 默认开启，但显式指定更稳妥）
-
-        if (isDigital) {
-            plot->yAxis->setRange(0, 1);
-            graph->setLineStyle(QCPGraph::lsStepLeft);
-            graph->setScatterStyle(QCPScatterStyle::ssNone);
-            QColor color = getChannelColor(key).toHsv();
-            color.setHsv(color.hue(), 255, 220);
-            graph->setPen(QPen(color, 2));
-        } else {
-            plot->yAxis->setRange(-100, 100);
-            graph->setLineStyle(QCPGraph::lsLine);
-            graph->setScatterStyle(QCPScatterStyle::ssNone);
-            graph->setPen(QPen(getChannelColor(key), getProfessionalLineWidth(sampleRate)));
-        }
-        graph->setName(info.name);
-
-        m_channelPlots[key] = plot;
-        m_channelGraphs[key] = graph;
-        m_channelAxisRects[key] = plot->axisRect();
-        m_scrollLayout->addWidget(plot);
+        // 按排序插入到布局
+        m_scrollLayout->insertWidget(i, m_dummyWidgets[key]);
     }
 
-    m_scrollWidget->setMinimumHeight(sortedKeys.size() * 100 + (sortedKeys.size() - 1) * 5);
+    m_scrollWidget->setMinimumHeight(m_sortedKeys.size() * 105);
+
+    // 强制更新一次可见区域图表
+    QTimer::singleShot(0, this, &WaveformPlotWidget::updateVisiblePlots);
 }
+
+// 当滚动条变动时，不立即计算，而是重启防抖定时器
+void WaveformPlotWidget::onScrollValueChanged(int value) {
+    Q_UNUSED(value);
+    if (m_scrollDebounceTimer) {
+        m_scrollDebounceTimer->start(); // 重新计时，过滤高频滚动噪声
+    }
+}
+
+// 延迟触发的真正视口检查
+void WaveformPlotWidget::performDelayedViewportCheck() {
+    updateVisiblePlots();
+}
+
+// 【核心算法】：懒加载与资源回收
+void WaveformPlotWidget::updateVisiblePlots() {
+    if (m_sortedKeys.isEmpty()) return;
+
+    int viewTop = m_scrollArea->verticalScrollBar()->value();
+    int viewBottom = viewTop + m_scrollArea->viewport()->height();
+
+    // 适当缩小预加载上下文（从 150 改为 100），减少滚动时瞬时生成的图表数量
+    viewTop -= 100;
+    viewBottom += 100;
+
+    for (int i = 0; i < m_sortedKeys.size(); ++i) {
+        ChannelKey key = m_sortedKeys[i];
+        QWidget *dummy = m_dummyWidgets.value(key);
+        if (!dummy) continue;
+
+        int yTop = i * 105;
+        int yBottom = yTop + 100;
+
+        bool isVisible = (yBottom >= viewTop) && (yTop <= viewBottom);
+
+        if (isVisible) {
+            if (!m_channelPlots.contains(key)) {
+                createPlotForKey(key, dummy);
+                emit plotBecameVisible(key);
+            }
+        } else {
+            if (m_channelPlots.contains(key)) {
+                destroyPlotForKey(key);
+            }
+        }
+    }
+}
+
+void WaveformPlotWidget::createPlotForKey(const ChannelKey &key, QWidget *parentDummy) {
+    ChannelInfo info = m_channelInfoMap.value(key);
+    bool isDigital = info.isDigital;
+
+    QCustomPlot *plot = new QCustomPlot(parentDummy);
+
+    // 【性能优化】：在这里你可以放心开启 OpenGL 了！因为全场永远只有这 10 个实例！
+#ifdef QCUSTOMPLOT_USE_OPENGL
+    plot->setOpenGl(true);
+#endif
+
+    plot->setInteractions(m_isPaused ? QCP::iNone : QCP::iSelectPlottables);
+    plot->setBackground(QBrush(Qt::white));
+    plot->setMouseTracking(true);
+    plot->installEventFilter(this);
+    connect(plot, &QCustomPlot::plottableClick, this, &WaveformPlotWidget::onPlottableClick);
+
+    plot->xAxis->setLabel("");
+    QSharedPointer<RealTimeAxisTicker> ticker(new RealTimeAxisTicker);
+    ticker->setTimeWindowSeconds(m_currentTimeWindow);
+    ticker->setTickCount(5);
+    ticker->setTickStepStrategy(QCPAxisTicker::tssReadability);
+    ticker->setTickStepSeconds(getTickStepForWindow(m_currentTimeWindow));
+    plot->xAxis->setTicker(ticker);
+
+    // 继承当前的全局时间轴状态
+    double xMin = m_currentMaxTime - m_currentTimeWindow;
+    if (xMin < 0) xMin = 0;
+    plot->xAxis->setRange(xMin, m_currentMaxTime);
+    plot->xAxis->setTickLabels(m_latestTimestampUs > 0);
+
+    QFont tickFont = plot->xAxis->tickLabelFont();
+    tickFont.setPointSize(8);
+    plot->xAxis->setTickLabelFont(tickFont);
+    QFont labelFont = plot->yAxis->labelFont();
+    labelFont.setPointSize(9);
+    plot->yAxis->setLabelFont(labelFont);
+    plot->yAxis->setLabel(QString("%1 - %2 [%3]").arg(info.displayId).arg(info.name).arg(info.key.type));
+
+    QCPGraph *graph = plot->addGraph();
+    graph->setAntialiased(false);
+    graph->setAdaptiveSampling(true);
+
+    if (isDigital) {
+        plot->yAxis->setRange(0, 1);
+        graph->setLineStyle(QCPGraph::lsStepLeft);
+        graph->setScatterStyle(QCPScatterStyle::ssNone);
+        QColor color = getChannelColor(key).toHsv();
+        color.setHsv(color.hue(), 255, 220);
+        graph->setPen(QPen(color, 2));
+    } else {
+        plot->yAxis->setRange(-100, 100);
+        graph->setLineStyle(QCPGraph::lsLine);
+        graph->setScatterStyle(QCPScatterStyle::ssNone);
+        graph->setPen(QPen(getChannelColor(key), getProfessionalLineWidth(m_currentSampleRate)));
+    }
+    graph->setName(info.name);
+
+    m_channelPlots[key] = plot;
+    m_channelGraphs[key] = graph;
+    m_channelAxisRects[key] = plot->axisRect();
+
+    parentDummy->layout()->addWidget(plot);
+}
+
+void WaveformPlotWidget::destroyPlotForKey(const ChannelKey &key) {
+    if (!m_channelPlots.contains(key)) return;
+
+    QCustomPlot *plot = m_channelPlots.take(key);
+    m_channelGraphs.remove(key);
+    m_channelAxisRects.remove(key);
+
+    // 从占位符布局中移除并销毁
+    plot->setParent(nullptr);
+    plot->deleteLater();
+}
+
+void WaveformPlotWidget::resizeEvent(QResizeEvent *event) {
+    QWidget::resizeEvent(event);
+    updateVisiblePlots(); // 窗口尺寸改变可能会暴露更多区域，触发检查
+}
+
+void WaveformPlotWidget::batchReplotVisiblePlots() {
+    // 只有当前有可见图表时才执行批量刷新
+    if (m_channelPlots.isEmpty()) return;
+
+    // 遍历当前在屏幕内可见（懒加载生效中）的图表
+    for (auto it = m_channelPlots.begin(); it != m_channelPlots.end(); ++it) {
+        QCustomPlot *plot = it.value();
+        if (plot) {
+            // 批量异步重绘，让 GPU 集中处理合成
+            plot->replot(QCustomPlot::rpQueuedReplot);
+        }
+    }
+}
+
+// ============== 后面几个函数保持之前的逻辑 ==============
 
 void WaveformPlotWidget::setInitialData(const ChannelKey &key, const QVector<double> &times,
                                         const QVector<double> &vals) {
     if (!m_channelGraphs.contains(key) || !m_channelPlots.contains(key)) return;
-
     QCPGraph *graph = m_channelGraphs[key];
     QCustomPlot *plot = m_channelPlots[key];
 
-    // 1. 注入真实数据
     graph->setData(times, vals, true);
-
-    // 2. 【核心修复】如果数据不为空，立刻强制自适应 Y 轴，杜绝初始默认量程造成的“直线”伪影
     if (!times.isEmpty()) {
-        // 让 QCustomPlot 立即根据这批数据计算出真实的 Y 轴极值
         graph->rescaleValueAxis(false, true);
-
-        // 提取刚刚计算出的真实极值，并加上 5% 的留白边界，保持美观
         double yMin = plot->yAxis->range().lower;
         double yMax = plot->yAxis->range().upper;
         double margin = (yMax - yMin) * 0.05;
-
-        // 防止纯直流信号（如全0）导致 margin 为 0，Y 轴上下限一致而崩溃卡死
         if (margin < 1e-5) margin = 1.0;
-
         plot->yAxis->setRange(yMin - margin, yMax + margin);
     }
 }
 
 void WaveformPlotWidget::appendData(const ChannelKey &key, const QVector<double> &times, const QVector<double> &vals) {
-    if (m_channelGraphs.contains(key)) m_channelGraphs[key]->addData(times, vals);
+    // 【关键】：如果这个图表滚出屏幕被销毁了，这里直接略过，坚决不进行图表计算，大幅节省 CPU！
+    if (m_channelGraphs.contains(key)) { m_channelGraphs[key]->addData(times, vals); }
 }
 
 void WaveformPlotWidget::updatePlots(const QSet<ChannelKey> &dirtyChannels, double xMin, double timeWindow,
@@ -221,7 +317,6 @@ void WaveformPlotWidget::updatePlots(const QSet<ChannelKey> &dirtyChannels, doub
     bool dataUpdated = false;
     int plottedPointCount = 0;
 
-    // 1. 数据处理阶段：剔除越界数据
     for (const ChannelKey &key: dirtyChannels) {
         if (m_pausedChannels.contains(key)) continue;
         QCPGraph *graph = m_channelGraphs.value(key);
@@ -234,11 +329,8 @@ void WaveformPlotWidget::updatePlots(const QSet<ChannelKey> &dirtyChannels, doub
 
     if (dataUpdated) {
         double plotElapsedMs = plotTimer.nsecsElapsed() / 1000000.0;
-
-        // 2. 渲染阶段开始计时
         QElapsedTimer refreshTimer;
         refreshTimer.start();
-
         ++m_autoScaleFrameCounter;
 
         for (const ChannelKey &key: dirtyChannels) {
@@ -248,7 +340,6 @@ void WaveformPlotWidget::updatePlots(const QSet<ChannelKey> &dirtyChannels, doub
 
             bool isInitialDefaultRange = (qAbs(plot->yAxis->range().lower - (-100.0)) < 1e-5 &&
                                           qAbs(plot->yAxis->range().upper - 100.0) < 1e-5);
-
             bool shouldAutoScale = autoScaleY && ((m_autoScaleFrameCounter % 10 == 0) || isInitialDefaultRange);
 
             if (shouldAutoScale && plot->yAxis->range().size() != 1.0) {
@@ -264,21 +355,23 @@ void WaveformPlotWidget::updatePlots(const QSet<ChannelKey> &dirtyChannels, doub
             }
         }
 
-        // 【性能测试核心】：临时改为 rpRefreshHint 强制同步渲染，这样 timer 记录的才是真实的绘制耗时
-        for (const ChannelKey &key: dirtyChannels) {
-            QCustomPlot *plot = m_channelPlots.value(key);
-            if (plot) plot->replot(QCustomPlot::rpQueuedReplot);
-        }
+        // 绘制交由专门的定时器处理
+        // 把 QueueReplot 改回来，恢复异步调度，防止 UI 线程阻塞
+        // for (const ChannelKey &key: dirtyChannels) {
+        //     QCustomPlot *plot = m_channelPlots.value(key);
+        //     if (plot) plot->replot(QCustomPlot::rpQueuedReplot);
+        // }
 
         double refreshElapsedMs = refreshTimer.nsecsElapsed() / 1000000.0;
-
-        // 抛出给状态栏和统计面板显示
         emit renderMetricsCalculated(plottedPointCount, plotElapsedMs, refreshElapsedMs);
     }
 }
 
 void WaveformPlotWidget::updateAllXAxes(double maxTime, double timeWindowSec, qint64 latestTimestampUs) {
+    m_currentMaxTime = maxTime;
+    m_currentTimeWindow = timeWindowSec;
     m_latestTimestampUs = latestTimestampUs;
+
     double xMin = maxTime - timeWindowSec;
     double xMax = maxTime;
     if (xMin < 0) {
@@ -301,6 +394,7 @@ void WaveformPlotWidget::updateAllXAxes(double maxTime, double timeWindowSec, qi
 }
 
 void WaveformPlotWidget::setInteractions(bool paused) {
+    m_isPaused = paused;
     if (!paused) m_pausedChannels.clear();
     QCP::Interactions interactions = paused ? QCP::iNone : QCP::iSelectPlottables;
     for (auto plot: std::as_const(m_channelPlots)) {
