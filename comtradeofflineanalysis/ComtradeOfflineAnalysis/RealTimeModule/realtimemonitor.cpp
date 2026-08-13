@@ -423,7 +423,7 @@ void RealTimeMonitor::setupChannelListPlaceholder() {
     m_channelList->addItem(placeholder);
 
     if (m_waveformWidget) {
-        m_waveformWidget->clearAndBuild(QList<ChannelInfo>(), QSet<ChannelKey>(), m_sampleRate, m_timeWindowSeconds, m_paused);
+        m_waveformWidget->updateLayout(QList<ChannelInfo>(), QSet<ChannelKey>(), m_sampleRate, m_timeWindowSeconds, m_paused);
     }
 }
 
@@ -879,18 +879,20 @@ void RealTimeMonitor::rebuildSubplots() {
     if (m_subscribedChannels.isEmpty() || !m_waveformWidget) return;
 
     // 让绘图类重建图表布局
-    m_waveformWidget->clearAndBuild(m_channels, m_subscribedChannels, m_sampleRate, m_timeWindowSeconds, m_paused);
+    m_waveformWidget->updateLayout(m_channels, m_subscribedChannels, m_sampleRate, m_timeWindowSeconds, m_paused);
 
-    // 回填历史波形缓存，防止重建布局时丢失之前采集的数据
-    auto &targetBuffer = (m_dataDisplayMode == DataDisplayMode::SampleValue) ? m_dataBuffer : m_rmsDataBuffer;
-    for (const ChannelKey &key : m_subscribedChannels) {
-        if (targetBuffer.contains(key) && !targetBuffer[key].isEmpty()) {
-            QVector<double> times, vals;
-            targetBuffer[key].toVectors(m_maxTime - m_timeWindowSeconds, times, vals);
-            m_waveformWidget->setInitialData(key, times, vals);
+    // 【核心修复】：加上互斥锁
+    {
+        QMutexLocker locker(&m_bufferMutex);
+        auto &targetBuffer = (m_dataDisplayMode == DataDisplayMode::SampleValue) ? m_dataBuffer : m_rmsDataBuffer;
+        for (const ChannelKey &key : m_subscribedChannels) {
+            if (targetBuffer.contains(key) && !targetBuffer[key].isEmpty()) {
+                QVector<double> times, vals;
+                targetBuffer[key].toVectors(m_maxTime - m_timeWindowSeconds, times, vals);
+                m_waveformWidget->setInitialData(key, times, vals);
+            }
         }
     }
-
     m_waveformWidget->updateAllXAxes(m_maxTime, m_timeWindowSeconds, m_latestTimestampUs);
 }
 
@@ -907,30 +909,55 @@ void RealTimeMonitor::subscribeChannels(const QSet<ChannelKey> &channelKeys) {
         desiredChannelKeys = validChannelKeys;
     }
 
+    // 分离出：哪些是取消的通道，哪些是新勾选的通道
+    QSet<ChannelKey> removedChannels = m_subscribedChannels - desiredChannelKeys;
+    QSet<ChannelKey> addedChannels = desiredChannelKeys - m_subscribedChannels;
+
+    if (!removedChannels.isEmpty()) {
+        QMutexLocker locker(&m_bufferMutex);
+        for (const auto &key : removedChannels) {
+            m_dataBuffer.remove(key);
+            m_rmsDataBuffer.remove(key);
+        }
+    }
+
     m_subscribedChannels = desiredChannelKeys;
     updateChannelCount();
+
+    if (m_waveformWidget) {
+        // 更新 UI 布局
+        m_waveformWidget->updateLayout(m_channels, m_subscribedChannels, m_sampleRate, m_timeWindowSeconds, m_paused);
+
+        // 【核心修复】：加上互斥锁，且仅对【新增】的通道提取并注入缓存，绝不触碰没动的通道
+        {
+            QMutexLocker locker(&m_bufferMutex);
+            auto &targetBuffer = (m_dataDisplayMode == DataDisplayMode::SampleValue) ? m_dataBuffer : m_rmsDataBuffer;
+            for (const ChannelKey &key : addedChannels) {
+                if (targetBuffer.contains(key) && !targetBuffer[key].isEmpty()) {
+                    QVector<double> times, vals;
+                    targetBuffer[key].toVectors(m_maxTime - m_timeWindowSeconds, times, vals);
+                    m_waveformWidget->setInitialData(key, times, vals);
+                }
+            }
+        }
+        m_waveformWidget->updateAllXAxes(m_maxTime, m_timeWindowSeconds, m_latestTimestampUs);
+    }
 
     if (!m_realtimePageActive || m_subscriptionSuspendedByPage) return;
     if (!m_dataClient || !m_dataClient->isConnected()) return;
 
     if (m_paused) {
-        m_subscribedChannels = desiredChannelKeys;
-        updateChannelCount();
+        if (desiredChannelKeys.isEmpty()) sendUnsubscribeCommand();
+        else sendSubscribeCommand(desiredChannelKeys);
         return;
     }
 
-    m_subscribedChannels = desiredChannelKeys;
-    clearAllData();
-    rebuildSubplots();
-
     if (desiredChannelKeys.isEmpty()) {
         sendUnsubscribeCommand();
-        updateChannelCount();
         return;
     }
 
     sendSubscribeCommand(desiredChannelKeys);
-    updateChannelCount();
 }
 
 void RealTimeMonitor::suspendRealtimeSubscription() {
