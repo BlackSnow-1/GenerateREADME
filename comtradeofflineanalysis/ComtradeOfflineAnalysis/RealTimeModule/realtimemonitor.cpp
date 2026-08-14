@@ -977,6 +977,12 @@ void RealTimeMonitor::subscribeChannels(const QSet<ChannelKey> &channelKeys) {
 
     if (!m_realtimePageActive || m_subscriptionSuspendedByPage) return;
     if (!m_dataClient || !m_dataClient->isConnected()) return;
+
+    // 👇【新增这段代码】👇
+    // 如果当前不是波形模式，波形控件不会/不应接管订阅逻辑，我们需要主动发送订阅
+    if (m_rightStackedWidget->currentWidget() != m_waveformWidget) {
+        resendCurrentSubscription();
+    }
 }
 
 void RealTimeMonitor::suspendRealtimeSubscription() {
@@ -1207,10 +1213,18 @@ void RealTimeMonitor::onOpenRecordingFileRequested(const QString &cfgPath) {
 }
 
 void RealTimeMonitor::onVisibleChannelsChanged(const QSet<ChannelKey>& visibleKeys) {
+
     if (m_paused || m_subscriptionSuspendedByPage || !m_dataClient || !m_dataClient->isConnected()) {
         return;
     }
 
+    // 👇【新增这段代码】👇
+    // 如果在相量等其他模式下，立刻忽略波形界面发来的可视区域变更事件！
+    // 否则它会把你本来要看的所有相量通道给错误地过滤掉！
+    if (m_rightStackedWidget->currentWidget() != m_waveformWidget) {
+        return;
+    }
+    
     // 核心逻辑：真实要订阅的内容 = 用户勾选的列表 ∩ 屏幕当前正在显示的列表
     QSet<ChannelKey> targetSubscription = m_subscribedChannels.intersect(visibleKeys);
 
