@@ -82,7 +82,13 @@ void RealTimeDataClient::connectToServer(const QString &url, bool longRecordEnab
     m_ws = new WebSocketManager(url, this);
     connect(m_ws, &WebSocketManager::connected, this, &RealTimeDataClient::onWsConnected);
     connect(m_ws, &WebSocketManager::disconnected, this, &RealTimeDataClient::onWsDisconnected);
-    connect(m_ws, &WebSocketManager::textMessageReceived, this, &RealTimeDataClient::onWsDataReceived);
+    // connect(m_ws, &WebSocketManager::textMessageReceived, this, &RealTimeDataClient::onWsDataReceived);
+
+    // 使用二进制序列
+    connect(m_ws, &WebSocketManager::binaryMessageReceived, this, [this](const QByteArray &message) {
+        onWsDataReceived(QString::fromUtf8(message));
+    });
+
     connect(m_ws, &WebSocketManager::errorOccurred, this, [this](const QString &error) {
         qDebug() << "WebSocket error occurred:" << error;
     });
@@ -217,9 +223,7 @@ void RealTimeDataClient::onWsDataReceived(const QString &message) {
         else {
             qDebug() << "Unknown message type:" << type << ", content:" << message;
         }
-
     } else if (doc.isArray()) {
-
         QJsonArray rootArray = doc.array();
 
         for (const QJsonValue &value: rootArray) {
@@ -256,7 +260,6 @@ void RealTimeDataClient::onWsDataReceived(const QString &message) {
                         // 处理其他尚未实现具体 process 逻辑的类型
                         break;
                 }
-
             } else {
                 qDebug() << "数组中的元素不是对象，而是:" << value;
             }

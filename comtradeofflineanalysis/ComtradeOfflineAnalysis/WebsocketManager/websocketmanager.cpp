@@ -9,11 +9,17 @@ WebSocketManager::WebSocketManager(const QString &url, QObject *parent)
             this, &WebSocketManager::onConnected);
     connect(&m_webSocket, &QWebSocket::disconnected,
             this, &WebSocketManager::onDisconnected);
+
+    // 处理文本ascii格式消息使用
     connect(&m_webSocket, &QWebSocket::textMessageReceived,
             this, &WebSocketManager::onTextMessageReceived);
     connect(&m_webSocket,
             QOverload<QAbstractSocket::SocketError>::of(&QWebSocket::error),
             this, &WebSocketManager::onError);
+
+    // 处理二进制消息使用
+    connect(&m_webSocket, &QWebSocket::binaryMessageReceived, this, &WebSocketManager::onBinaryMessageReceived);
+
 
     m_reconnectTimer.setInterval(3000);
     connect(&m_reconnectTimer, &QTimer::timeout,
@@ -49,7 +55,11 @@ void WebSocketManager::onConnected()
 
 void WebSocketManager::onDisconnected()
 {
-//    qDebug() << "WebSocketManager: [断开连接]";
+    // 🚨 打印最关键的断开状态码和原因！
+    qDebug() << "[WebSocket 异常排查] 断开状态码 (Close Code):" << m_webSocket.closeCode();
+    qDebug() << "[WebSocket 异常排查] 断开原因 (Close Reason):" << m_webSocket.closeReason();
+    qDebug() << "[WebSocket 异常排查] 底层网络错误 (Socket Error):" << m_webSocket.errorString();
+
     emit disconnected();
 
     if (!m_reconnectEnabled) {
@@ -149,4 +159,9 @@ void WebSocketManager::tryReconnect()
 //    qDebug() << "WebSocketManager: [重连中...] attempt" << m_reconnectAttempts
 //             << "next retry in" << interval << "ms";
     connectToServer();
+}
+
+void WebSocketManager::onBinaryMessageReceived(const QByteArray &message)
+{
+    emit binaryMessageReceived(message);
 }
