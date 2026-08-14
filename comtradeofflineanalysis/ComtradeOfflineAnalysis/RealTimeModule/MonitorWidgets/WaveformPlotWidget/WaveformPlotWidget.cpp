@@ -74,9 +74,15 @@ WaveformPlotWidget::WaveformPlotWidget(QWidget *parent) : QWidget(parent) {
 WaveformPlotWidget::~WaveformPlotWidget() = default;
 
 void WaveformPlotWidget::clearAllSubplots() {
+
     // 销毁所有图表和占位符
     for (auto key: m_channelPlots.keys()) destroyPlotForKey(key);
-    for (auto dummy: m_dummyWidgets) dummy->deleteLater();
+
+    // 【修改】：先隐藏，再销毁
+    for (auto dummy: m_dummyWidgets) {
+        dummy->hide();
+        dummy->deleteLater();
+    }
 
     m_dummyWidgets.clear();
     m_sortedKeys.clear();
@@ -100,47 +106,69 @@ void WaveformPlotWidget::updateLayout(const QList<ChannelInfo> &allChannels, con
     m_currentTimeWindow = timeWindow;
     m_isPaused = isPaused;
 
-    for (const auto &ch: allChannels) m_channelInfoMap[ch.key] = ch;
+    // 提取所有通道的Key，用于比对
+    QSet<ChannelKey> allKeys;
+    for (const auto &ch: allChannels) {
+        m_channelInfoMap[ch.key] = ch;
+        allKeys.insert(ch.key);
+    }
 
-    // 1. 删除被取消订阅的占位符和图表
+
+    // 1. 处理废弃的通道和取消订阅的图表
     QList<ChannelKey> currentKeys = m_dummyWidgets.keys();
     for (const ChannelKey &key: currentKeys) {
-        if (!subscribed.contains(key)) {
+        if (!allKeys.contains(key)) {
+            // 场景 A: 通道已经完全不存在于 allChannels 中
+            // -> 彻底销毁真实图表和占位符
             destroyPlotForKey(key);
             QWidget *dummy = m_dummyWidgets.take(key);
             m_scrollLayout->removeWidget(dummy);
             dummy->deleteLater();
         }
+        else if (!subscribed.contains(key)) {
+            // 场景 B: 通道在 allChannels 里，但被取消了订阅
+            // -> 销毁内存占用大的真实图表，但【保留占位符 dummy】，维持布局撑开
+            destroyPlotForKey(key);
+        }
     }
 
-    m_sortedKeys = subscribed.values();
+    // 将 sortedKeys 的数据源从 subscribed 改为所有的通道
+    m_sortedKeys = allKeys.values();
     std::sort(m_sortedKeys.begin(), m_sortedKeys.end());
 
+    // 如果没有任何通道，直接返回
     if (m_sortedKeys.isEmpty()) {
-        m_scrollWidget->setMinimumHeight(200);
         return;
     }
 
-    // 2. 为新的订阅创建【轻量级占位符】（注意：这里不创建 QCustomPlot）
+    // 2. 为所有的通道（全量）创建或调整【轻量级占位符】
     for (int i = 0; i < m_sortedKeys.size(); ++i) {
         ChannelKey key = m_sortedKeys[i];
         if (!m_dummyWidgets.contains(key)) {
             QWidget *dummy = new QWidget(m_scrollWidget);
-            dummy->setFixedHeight(100); // 写死高度，撑起滚动条
+
+            // 【核心】：写死高度 100。
+            // 配合构造函数里的 m_scrollLayout->setSpacing(5);
+            // 100(高度) + 5(间距) = 刚好符合你算法里的 105！
+            dummy->setFixedHeight(100);
 
             QVBoxLayout *l = new QVBoxLayout(dummy);
             l->setContentsMargins(0, 0, 0, 0);
 
             m_dummyWidgets[key] = dummy;
+            // 插入到对应的坑位
+            m_scrollLayout->insertWidget(i, dummy);
+
+            // 【关键防御】：强制显示。防止 Qt Layout 系统将其折叠为 0 像素
+            dummy->show();
         }
-        // 按排序插入到布局
+
+        // 使用 insertWidget 强制保证布局中的 UI 顺序与 m_sortedKeys 数组顺序完全一致
         m_scrollLayout->insertWidget(i, m_dummyWidgets[key]);
     }
 
-    m_scrollWidget->setMinimumHeight(m_sortedKeys.size() * 105);
-
-    // 强制更新一次可见区域图表
-    QTimer::singleShot(0, this, &WaveformPlotWidget::updateVisiblePlots);
+    // 3. 重新计算当前视口，把应该显示的图表真实创建出来
+    updateVisiblePlots();
 }
 
 // 当滚动条变动时，不立即计算，而是重启防抖定时器
@@ -206,6 +234,7 @@ void WaveformPlotWidget::updateVisiblePlots() {
         emit visibleChannelsChanged(currentSubscribeKeys); // 把新名单发给主界面
     }
 }
+
 void WaveformPlotWidget::createPlotForKey(const ChannelKey &key, QWidget *parentDummy) {
     ChannelInfo info = m_channelInfoMap.value(key);
     bool isDigital = info.isDigital;
@@ -279,7 +308,7 @@ void WaveformPlotWidget::destroyPlotForKey(const ChannelKey &key) {
     m_channelAxisRects.remove(key);
 
     // 从占位符布局中移除并销毁
-    plot->setParent(nullptr);
+    plot->hide();
     plot->deleteLater();
 }
 
@@ -372,11 +401,6 @@ void WaveformPlotWidget::updatePlots(const QSet<ChannelKey> &dirtyChannels, doub
         }
 
         // 绘制交由专门的定时器处理
-        // 把 QueueReplot 改回来，恢复异步调度，防止 UI 线程阻塞
-        // for (const ChannelKey &key: dirtyChannels) {
-        //     QCustomPlot *plot = m_channelPlots.value(key);
-        //     if (plot) plot->replot(QCustomPlot::rpQueuedReplot);
-        // }
 
         double refreshElapsedMs = refreshTimer.nsecsElapsed() / 1000000.0;
         emit renderMetricsCalculated(plottedPointCount, plotElapsedMs, refreshElapsedMs);
