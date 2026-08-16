@@ -971,9 +971,31 @@ void RealTimeMonitor::subscribeChannels(const QSet<ChannelKey> &channelKeys) {
     updateChannelCount();
 
     if (m_waveformWidget) {
+
+        // ==========================================================
+        // 【新增的核心过滤逻辑】：动态决定右侧展示哪些通道
+        // ==========================================================
+        QList<ChannelInfo> displayChannelInfos;
+        QSet<ChannelKey> displayChannelKeys;
+
+        // int maxDisplayCount = 16; // 假设你的动态策略是：最多只展示前 10 个被勾选的通道
+        // int currentCount = 0;
+
+        for (const auto& ch : m_channels) {
+            // 过滤条件：必须是当前已勾选的通道
+            if (m_subscribedChannels.contains(ch.key)) {
+                displayChannelInfos.append(ch);
+                displayChannelKeys.insert(ch.key);
+                // currentCount++;
+            }
+        }
+
         // 调用 updateLayout 会自动触发 WaveformPlotWidget 内部的 updateVisiblePlots
         // 进而发射 visibleChannelsChanged 信号，网络命令在那边统一处理！
-        m_waveformWidget->updateLayout(m_channels, m_subscribedChannels, m_sampleRate, m_timeWindowSeconds, m_paused);
+        m_waveformWidget->updateLayout(
+            displayChannelInfos,
+            displayChannelKeys,
+            m_sampleRate, m_timeWindowSeconds, m_paused);
     }
 
     if (!m_realtimePageActive || m_subscriptionSuspendedByPage) return;
