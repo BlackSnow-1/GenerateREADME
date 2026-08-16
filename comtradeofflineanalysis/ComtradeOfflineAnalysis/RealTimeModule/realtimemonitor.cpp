@@ -642,16 +642,6 @@ void RealTimeMonitor::onClientWaveformDataParsed(const ChannelKey &key, const QV
         }
     }
 
-    // 追加画图
-    if (m_dataDisplayMode == DataDisplayMode::SampleValue) {
-        if (!m_waveformWidget->hasPlot(key)) {
-            locker.unlock();
-            QTimer::singleShot(0, this, [this]() { rebuildSubplots(); });
-            return;
-        }
-        m_waveformWidget->appendData(key, plotTimes, vals);
-    }
-
     // 【关键】：这里绝对不要再判断或者触发 rebuild，直接交给绘图层！图表在屏幕外没创建？绘图层自己会无视它！
     if (m_dataDisplayMode == DataDisplayMode::SampleValue && m_waveformWidget) {
         m_waveformWidget->appendData(key, plotTimes, vals);
@@ -680,15 +670,6 @@ void RealTimeMonitor::onClientRmsDataParsed(const ChannelKey &key, const QVector
         }
     }
 
-    // 追加画图
-    if (m_dataDisplayMode == DataDisplayMode::RmsValue) {
-        if (!m_waveformWidget->hasPlot(key)) {
-            locker.unlock();
-            QTimer::singleShot(0, this, [this]() { rebuildSubplots(); });
-            return;
-        }
-        m_waveformWidget->appendData(key, plotTimes, vals);
-    }
     // 【关键】：这里绝对不要再判断或者触发 rebuild，直接交给绘图层！图表在屏幕外没创建？绘图层自己会无视它！
     if (m_dataDisplayMode == DataDisplayMode::RmsValue && m_waveformWidget) {
         m_waveformWidget->appendData(key, plotTimes, vals);
@@ -769,14 +750,24 @@ void RealTimeMonitor::onChannelCheckStateChanged(QListWidgetItem *item) {
 }
 
 void RealTimeMonitor::onSelectAll() {
+
     if (m_paused) return;
+
+    // 防止多次触发性能提示框
     disconnect(m_channelList, &QListWidget::itemChanged, this, &RealTimeMonitor::onChannelCheckStateChanged);
-    for (int i = 0; i < m_channelList->count(); ++i) m_channelList->item(i)->setCheckState(Qt::Checked);
+
+    for (int i = 0; i < m_channelList->count(); ++i) { m_channelList->item(i)->setCheckState(Qt::Checked);}
+
+    // 设置过后重新连接
     connect(m_channelList, &QListWidget::itemChanged, this, &RealTimeMonitor::onChannelCheckStateChanged);
 
     QSet<ChannelKey> selectedKeys;
-    for (int i = 0; i < m_channelList->count(); ++i)
+    for (int i = 0; i < m_channelList->count(); ++i) {
         selectedKeys.insert(itemDataToChannelKey(m_channelList->item(i)->data(Qt::UserRole)));
+    }
+
+    qDebug() << "[全选调试] 触发全选，当前勾选通道数:" << selectedKeys.size();
+
     subscribeChannels(selectedKeys);
 }
 
@@ -949,6 +940,8 @@ void RealTimeMonitor::rebuildSubplots() {
 }
 
 void RealTimeMonitor::subscribeChannels(const QSet<ChannelKey> &channelKeys) {
+
+    qDebug() << "channelKeys : " << channelKeys.size();
     QSet<ChannelKey> desiredChannelKeys = channelKeys;
 
     if (!m_channelKeyToIndex.isEmpty()) {
@@ -961,7 +954,10 @@ void RealTimeMonitor::subscribeChannels(const QSet<ChannelKey> &channelKeys) {
 
     // 分离出：哪些是取消的通道，哪些是新勾选的通道
     QSet<ChannelKey> removedChannels = m_subscribedChannels - desiredChannelKeys;
+    qDebug() << "removedChannels :" << removedChannels.size();
+
     QSet<ChannelKey> addedChannels = desiredChannelKeys - m_subscribedChannels;
+    qDebug() << "addedChannels :" << addedChannels.size();
 
     if (!removedChannels.isEmpty()) {
         QMutexLocker locker(&m_bufferMutex);
@@ -1230,7 +1226,7 @@ void RealTimeMonitor::onVisibleChannelsChanged(const QSet<ChannelKey> &visibleKe
     }
 
     // 核心逻辑：真实要订阅的内容 = 用户勾选的列表 ∩ 屏幕当前正在显示的列表
-    QSet<ChannelKey> targetSubscription = m_subscribedChannels.intersect(visibleKeys);
+    QSet<ChannelKey> targetSubscription = m_subscribedChannels & visibleKeys;
 
     // 如果目标订阅列表和当前活跃订阅不一致，向服务器发起切换
     if (targetSubscription != m_activeServerSubscription) {
