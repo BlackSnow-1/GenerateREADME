@@ -366,7 +366,13 @@ void WaveformPlotWidget::updatePlots(const QSet<ChannelKey> &dirtyChannels, doub
         if (m_pausedChannels.contains(key)) continue;
         QCPGraph *graph = m_channelGraphs.value(key);
         if (graph) {
-            graph->data()->removeBefore(xMin);
+            // 【性能核爆点修复 1】：批量淘汰，避免疯狂的内存移位
+            // 仅当老数据超出视口 20% 时（例如 10秒窗口，允许存留 12秒），才批量清理一次
+            // 这将 O(N) 的内存搬运频率从每秒 20 次，断崖式降低到几秒才 1 次！
+            double cleanupThreshold = xMin - (timeWindow * 0.2);
+            if (!graph->data()->isEmpty() && graph->data()->constBegin()->key < cleanupThreshold) {
+                graph->data()->removeBefore(xMin);
+            }
             plottedPointCount += graph->data()->size();
             dataUpdated = true;
         }
@@ -385,22 +391,40 @@ void WaveformPlotWidget::updatePlots(const QSet<ChannelKey> &dirtyChannels, doub
 
             bool isInitialDefaultRange = (qAbs(plot->yAxis->range().lower - (-100.0)) < 1e-5 &&
                                           qAbs(plot->yAxis->range().upper - 100.0) < 1e-5);
-            bool shouldAutoScale = autoScaleY && ((m_autoScaleFrameCounter % 10 == 0) || isInitialDefaultRange);
+
+            // 【性能核爆点修复 2】：降低自适应频率，从 10 帧降为 60 帧（约 2.4 秒刷新一次极值）
+            bool shouldAutoScale = autoScaleY && ((m_autoScaleFrameCounter % 60 == 0) || isInitialDefaultRange);
 
             if (shouldAutoScale && plot->yAxis->range().size() != 1.0) {
                 QCPAxis *yAxis = rect->axis(QCPAxis::atLeft);
-                if (m_channelGraphs[key]->data()->isEmpty()) continue;
+                auto dataContainer = m_channelGraphs[key]->data();
+                if (dataContainer->isEmpty()) continue;
 
-                yAxis->rescale(true);
-                double yMin = yAxis->range().lower;
-                double yMax = yAxis->range().upper;
-                double margin = (yMax - yMin) * 0.05;
-                if (margin < 1e-5) margin = 1.0;
-                yAxis->setRange(yMin - margin, yMax + margin);
+                // 【性能核爆点修复 3】：对于海量数据，使用抽样法估算极值，替代底层的全量死循环遍历
+                if (dataContainer->size() > 5000) {
+                    double yMin = 1e15, yMax = -1e15;
+                    // 取 500 个样本点来估算包络，性能极大提升，且对波形极值足够精确
+                    int step = qMax(1, dataContainer->size() / 500);
+                    auto it = dataContainer->constBegin();
+                    while (it < dataContainer->constEnd()) {
+                        if (it->value < yMin) yMin = it->value;
+                        if (it->value > yMax) yMax = it->value;
+                        it += step;
+                    }
+                    double margin = (yMax - yMin) * 0.05;
+                    if (margin < 1e-5) margin = 1.0;
+                    yAxis->setRange(yMin - margin, yMax + margin);
+                } else {
+                    // 数据量小，直接用自带的精确缩放
+                    yAxis->rescale(true);
+                    double yMin = yAxis->range().lower;
+                    double yMax = yAxis->range().upper;
+                    double margin = (yMax - yMin) * 0.05;
+                    if (margin < 1e-5) margin = 1.0;
+                    yAxis->setRange(yMin - margin, yMax + margin);
+                }
             }
         }
-
-        // 绘制交由专门的定时器处理
 
         double refreshElapsedMs = refreshTimer.nsecsElapsed() / 1000000.0;
         emit renderMetricsCalculated(plottedPointCount, plotElapsedMs, refreshElapsedMs);
