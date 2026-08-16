@@ -390,7 +390,7 @@ void WaveformPlotWidget::setInitialData(const ChannelKey &key, const QVector<dou
 void WaveformPlotWidget::appendData(const ChannelKey &key, const QVector<double> &times, const QVector<double> &vals) {
 
     // 👇 新增调试打印（注意：高频数据下这行会刷屏，如果嫌多可以只打印 size）
-    qDebug() << "[绘图类-实时追加] 通道" << key.type << " "<<  key.id << "追加点数:" << times.size();
+    // qDebug() << "[绘图类-实时追加] 通道" << key.type << " "<<  key.id << "追加点数:" << times.size();
 
     // 【关键】：如果这个图表滚出屏幕被销毁了，这里直接略过，坚决不进行图表计算，大幅节省 CPU！
     if (m_channelGraphs.contains(key)) { m_channelGraphs[key]->addData(times, vals); }
