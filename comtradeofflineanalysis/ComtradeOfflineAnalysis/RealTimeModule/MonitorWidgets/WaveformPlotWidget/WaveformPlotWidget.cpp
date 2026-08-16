@@ -52,6 +52,19 @@ WaveformPlotWidget::WaveformPlotWidget(QWidget *parent) : QWidget(parent) {
     m_scrollArea->setWidget(m_scrollWidget);
 
     layout->addWidget(m_scrollArea);
+    // 1. 实例化离屏渲染管理器
+    m_renderManager = new OffscreenRenderManager(this);
+
+    // 2. 接收底层画好的图像，并贴到对应的 QCustomPlot 贴图层上
+    connect(m_renderManager, &OffscreenRenderManager::imageReady, this, [this](ChannelKey key, QImage img) {
+        if (!m_channelPixmaps.contains(key) || img.isNull()) return;
+        m_channelPixmaps[key]->setPixmap(QPixmap::fromImage(img));
+
+        // 贴图完成后，通知 QCustomPlot 进行轻量级重绘
+        if (m_channelPlots.contains(key)) {
+            m_channelPlots[key]->replot(QCustomPlot::rpQueuedReplot);
+        }
+    });
 
     // 初始化定时器
     m_scrollDebounceTimer = new QTimer(this);
@@ -68,15 +81,13 @@ WaveformPlotWidget::WaveformPlotWidget(QWidget *parent) : QWidget(parent) {
     m_renderBatchTimer = new QTimer(this);
     connect(m_renderBatchTimer, &QTimer::timeout, this, &WaveformPlotWidget::batchReplotVisiblePlots);
     m_renderBatchTimer->start(40); // 每 40ms 触发一次批量重绘（可根据流畅度调整为 33~50ms）
-
 }
 
 WaveformPlotWidget::~WaveformPlotWidget() = default;
 
 void WaveformPlotWidget::clearAllSubplots() {
-
     // 销毁所有图表和占位符
-    for (auto key: m_channelPlots.keys()) destroyPlotForKey(key);
+    for (const auto &key: m_channelPlots.keys()) { destroyPlotForKey(key); }
 
     // 【修改】：先隐藏，再销毁
     for (auto dummy: m_dummyWidgets) {
@@ -124,8 +135,7 @@ void WaveformPlotWidget::updateLayout(const QList<ChannelInfo> &allChannels, con
             QWidget *dummy = m_dummyWidgets.take(key);
             m_scrollLayout->removeWidget(dummy);
             dummy->deleteLater();
-        }
-        else if (!subscribed.contains(key)) {
+        } else if (!subscribed.contains(key)) {
             // 场景 B: 通道在 allChannels 里，但被取消了订阅
             // -> 销毁内存占用大的真实图表，但【保留占位符 dummy】，维持布局撑开
             destroyPlotForKey(key);
@@ -137,9 +147,9 @@ void WaveformPlotWidget::updateLayout(const QList<ChannelInfo> &allChannels, con
     std::sort(m_sortedKeys.begin(), m_sortedKeys.end());
 
     // 如果没有任何通道，直接返回
-    if (m_sortedKeys.isEmpty()) {
-        return;
-    }
+    // if (m_sortedKeys.isEmpty()) {
+    //     return;
+    // }
 
     // 2. 为所有的通道（全量）创建或调整【轻量级占位符】
     for (int i = 0; i < m_sortedKeys.size(); ++i) {
@@ -275,33 +285,60 @@ void WaveformPlotWidget::createPlotForKey(const ChannelKey &key, QWidget *parent
     plot->yAxis->setLabel(QString("%1 - %2 [%3]").arg(info.displayId).arg(info.name).arg(info.key.type));
 
     QCPGraph *graph = plot->addGraph();
-    graph->setAntialiased(false);
-    graph->setAdaptiveSampling(true);
-
-    if (isDigital) {
-        plot->yAxis->setRange(0, 1);
-        graph->setLineStyle(QCPGraph::lsStepLeft);
-        graph->setScatterStyle(QCPScatterStyle::ssNone);
-        QColor color = getChannelColor(key).toHsv();
-        color.setHsv(color.hue(), 255, 220);
-        graph->setPen(QPen(color, 2));
-    } else {
-        plot->yAxis->setRange(-100, 100);
-        graph->setLineStyle(QCPGraph::lsLine);
-        graph->setScatterStyle(QCPScatterStyle::ssNone);
-        graph->setPen(QPen(getChannelColor(key), getProfessionalLineWidth(m_currentSampleRate)));
-    }
+    // 【修改点 1】：隐藏原生曲线，它现在只作为数据容器和计算自适应极值的标尺
+    graph->setVisible(false);
     graph->setName(info.name);
+
+    // 【修改点 2】：添加离屏贴图层 (QCPItemPixmap)
+    auto *pixmapItem = new QCPItemPixmap(plot);
+    pixmapItem->setScaled(true, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    // 将贴图锚点与坐标轴强绑定，使图表缩放时贴图能自动跟随
+    pixmapItem->topLeft->setType(QCPItemPosition::ptPlotCoords);
+    pixmapItem->bottomRight->setType(QCPItemPosition::ptPlotCoords);
 
     m_channelPlots[key] = plot;
     m_channelGraphs[key] = graph;
+    m_channelPixmaps[key] = pixmapItem;
     m_channelAxisRects[key] = plot->axisRect();
 
+    // 【修改点 3】：向离屏管理器注册该通道，分配独立的底层渲染工人
+    m_renderManager->registerChannel(key);
+
     parentDummy->layout()->addWidget(plot);
+
+
+
+    // if (isDigital) {
+    //     plot->yAxis->setRange(0, 1);
+    //     graph->setLineStyle(QCPGraph::lsStepLeft);
+    //     graph->setScatterStyle(QCPScatterStyle::ssNone);
+    //     QColor color = getChannelColor(key).toHsv();
+    //     color.setHsv(color.hue(), 255, 220);
+    //     graph->setPen(QPen(color, 2));
+    // } else {
+    //     plot->yAxis->setRange(-100, 100);
+    //     graph->setLineStyle(QCPGraph::lsLine);
+    //     graph->setScatterStyle(QCPScatterStyle::ssNone);
+    //     graph->setPen(QPen(getChannelColor(key), getProfessionalLineWidth(m_currentSampleRate)));
+    // }
+    // graph->setName(info.name);
+    //
+    // m_channelPlots[key] = plot;
+    // m_channelGraphs[key] = graph;
+    // m_channelAxisRects[key] = plot->axisRect();
+    //
+    // parentDummy->layout()->addWidget(plot);
 }
 
 void WaveformPlotWidget::destroyPlotForKey(const ChannelKey &key) {
+
     if (!m_channelPlots.contains(key)) return;
+
+    // 【修改点 4】：注销通道，销毁底层对应的线程与工人
+    m_renderManager->unregisterChannel(key);
+
+    // 移除贴图映射
+    m_channelPixmaps.remove(key);
 
     QCustomPlot *plot = m_channelPlots.take(key);
     m_channelGraphs.remove(key);
@@ -351,6 +388,10 @@ void WaveformPlotWidget::setInitialData(const ChannelKey &key, const QVector<dou
 }
 
 void WaveformPlotWidget::appendData(const ChannelKey &key, const QVector<double> &times, const QVector<double> &vals) {
+
+    // 👇 新增调试打印（注意：高频数据下这行会刷屏，如果嫌多可以只打印 size）
+    qDebug() << "[绘图类-实时追加] 通道" << key.type << " "<<  key.id << "追加点数:" << times.size();
+
     // 【关键】：如果这个图表滚出屏幕被销毁了，这里直接略过，坚决不进行图表计算，大幅节省 CPU！
     if (m_channelGraphs.contains(key)) { m_channelGraphs[key]->addData(times, vals); }
 }
@@ -362,13 +403,11 @@ void WaveformPlotWidget::updatePlots(const QSet<ChannelKey> &dirtyChannels, doub
     bool dataUpdated = false;
     int plottedPointCount = 0;
 
+    // 1. 数据淘汰
     for (const ChannelKey &key: dirtyChannels) {
         if (m_pausedChannels.contains(key)) continue;
         QCPGraph *graph = m_channelGraphs.value(key);
         if (graph) {
-            // 【性能核爆点修复 1】：批量淘汰，避免疯狂的内存移位
-            // 仅当老数据超出视口 20% 时（例如 10秒窗口，允许存留 12秒），才批量清理一次
-            // 这将 O(N) 的内存搬运频率从每秒 20 次，断崖式降低到几秒才 1 次！
             double cleanupThreshold = xMin - (timeWindow * 0.2);
             if (!graph->data()->isEmpty() && graph->data()->constBegin()->key < cleanupThreshold) {
                 graph->data()->removeBefore(xMin);
@@ -387,23 +426,20 @@ void WaveformPlotWidget::updatePlots(const QSet<ChannelKey> &dirtyChannels, doub
         for (const ChannelKey &key: dirtyChannels) {
             QCPAxisRect *rect = m_channelAxisRects.value(key);
             QCustomPlot *plot = m_channelPlots.value(key);
-            if (!rect || !plot) continue;
+            if (!rect || !plot || !m_channelPixmaps.contains(key)) continue;
+
+            auto dataContainer = m_channelGraphs[key]->data();
+            if (dataContainer->isEmpty()) continue;
 
             bool isInitialDefaultRange = (qAbs(plot->yAxis->range().lower - (-100.0)) < 1e-5 &&
                                           qAbs(plot->yAxis->range().upper - 100.0) < 1e-5);
-
-            // 【性能核爆点修复 2】：降低自适应频率，从 10 帧降为 60 帧（约 2.4 秒刷新一次极值）
             bool shouldAutoScale = autoScaleY && ((m_autoScaleFrameCounter % 60 == 0) || isInitialDefaultRange);
 
+            // 2. 自适应 Y 轴缩放
             if (shouldAutoScale && plot->yAxis->range().size() != 1.0) {
                 QCPAxis *yAxis = rect->axis(QCPAxis::atLeft);
-                auto dataContainer = m_channelGraphs[key]->data();
-                if (dataContainer->isEmpty()) continue;
-
-                // 【性能核爆点修复 3】：对于海量数据，使用抽样法估算极值，替代底层的全量死循环遍历
                 if (dataContainer->size() > 5000) {
                     double yMin = 1e15, yMax = -1e15;
-                    // 取 500 个样本点来估算包络，性能极大提升，且对波形极值足够精确
                     int step = qMax(1, dataContainer->size() / 500);
                     auto it = dataContainer->constBegin();
                     while (it < dataContainer->constEnd()) {
@@ -415,7 +451,6 @@ void WaveformPlotWidget::updatePlots(const QSet<ChannelKey> &dirtyChannels, doub
                     if (margin < 1e-5) margin = 1.0;
                     yAxis->setRange(yMin - margin, yMax + margin);
                 } else {
-                    // 数据量小，直接用自带的精确缩放
                     yAxis->rescale(true);
                     double yMin = yAxis->range().lower;
                     double yMax = yAxis->range().upper;
@@ -424,6 +459,34 @@ void WaveformPlotWidget::updatePlots(const QSet<ChannelKey> &dirtyChannels, doub
                     yAxis->setRange(yMin - margin, yMax + margin);
                 }
             }
+
+            // =========================================================
+            // 3. 提取快照并请求后台离屏渲染
+            // =========================================================
+            int width = rect->width();
+            int height = rect->height();
+            double currentXMin = rect->axis(QCPAxis::atBottom)->range().lower;
+            double currentXMax = rect->axis(QCPAxis::atBottom)->range().upper;
+            double currentYMin = rect->axis(QCPAxis::atLeft)->range().lower;
+            double currentYMax = rect->axis(QCPAxis::atLeft)->range().upper;
+
+            // 设置贴图的边框坐标，确保贴图正确覆盖在坐标系内
+            m_channelPixmaps[key]->topLeft->setCoords(currentXMin, currentYMax);
+            m_channelPixmaps[key]->bottomRight->setCoords(currentXMax, currentYMin);
+
+            QVector<double> times, vals;
+            times.reserve(dataContainer->size());
+            vals.reserve(dataContainer->size());
+            for (auto it = dataContainer->constBegin(); it != dataContainer->constEnd(); ++it) {
+                if (it->key < currentXMin || it->key > currentXMax) continue; // 仅提取视口内数据
+                times.append(it->key);
+                vals.append(it->value);
+            }
+
+            // 发送给离屏渲染管理器
+            m_renderManager->requestRender(key, width, height, times, vals,
+                                           currentXMin, currentXMax, currentYMin, currentYMax,
+                                           getChannelColor(key), m_channelInfoMap[key].isDigital);
         }
 
         double refreshElapsedMs = refreshTimer.nsecsElapsed() / 1000000.0;

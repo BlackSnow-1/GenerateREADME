@@ -10,6 +10,7 @@
 
 #include "RealTimeModule/ChannelKey.h"
 #include "RealTimeModule/RealTimeDataClient.h"
+#include "RealTimeModule/Utils/OffscreenRenderManager.h"
 #include "../WebsocketManager/qcustomplot.h"
 
 class WaveformPlotWidget : public QWidget {
@@ -78,10 +79,13 @@ private:
     // 【新增】：占位符映射表 (轻量级空盒子)
     QMap<ChannelKey, QWidget*> m_dummyWidgets;
 
-    // 真实图表映射表 (仅在屏幕内可见时实例化)
+    // --- QCustomPlot 核心组件 ---
     QMap<ChannelKey, QCustomPlot *> m_channelPlots;
     QMap<ChannelKey, QCPAxisRect *> m_channelAxisRects;
     QMap<ChannelKey, QCPGraph *> m_channelGraphs;
+
+    OffscreenRenderManager *m_renderManager{};         // 离屏渲染包工头
+    QMap<ChannelKey, QCPItemPixmap *> m_channelPixmaps; // 承载后台画好的图像
 
     QSet<ChannelKey> m_pausedChannels;
     QSet<ChannelKey> m_lastVisibleKeys;    // 👇 【新增】：记录上一次发出的可见列表，防止重复发送相同数据
