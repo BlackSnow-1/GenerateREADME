@@ -86,6 +86,15 @@ void RealTimeDataClient::connectToServer(const QString &url, bool longRecordEnab
 
     // 使用二进制序列
     connect(m_ws, &WebSocketManager::binaryMessageReceived, this, [this](const QByteArray &message) {
+
+        // 1. 在收到的第一时间获取高精度时间戳 (毫秒或微秒)
+        qint64 receiveTimeMs = QDateTime::currentMSecsSinceEpoch();
+
+        // 2. 打印原始报文大小和接收时间戳（不管你的 JSON 格式怎么变，这里都能打印）
+        qDebug() << "[WS原始接收] 收到数据包 | 时间戳:" << receiveTimeMs
+                 << "ms | 字节大小:" << message.size() << "bytes";
+
+        // 3. 继续走后面的业务解析
         onWsDataReceived(QString::fromUtf8(message));
     });
 
