@@ -104,7 +104,12 @@ RealTimeMonitor::RealTimeMonitor(QWidget *parent)
 }
 
 RealTimeMonitor::~RealTimeMonitor() {
-    if (m_plotTimer) m_plotTimer->stop();
+    if (m_dataClient) {
+        disconnect(m_dataClient, &RealTimeDataClient::connectionStateChanged,
+                   this, &RealTimeMonitor::onClientConnectionStateChanged);
+    }
+
+    if (m_plotTimer) { m_plotTimer->stop(); }
     if (m_dataClient) {
         m_dataClient->disconnectFromServer();
         m_dataClient->deleteLater();
@@ -1212,8 +1217,7 @@ void RealTimeMonitor::onOpenRecordingFileRequested(const QString &cfgPath) {
     }
 }
 
-void RealTimeMonitor::onVisibleChannelsChanged(const QSet<ChannelKey>& visibleKeys) {
-
+void RealTimeMonitor::onVisibleChannelsChanged(const QSet<ChannelKey> &visibleKeys) {
     if (m_paused || m_subscriptionSuspendedByPage || !m_dataClient || !m_dataClient->isConnected()) {
         return;
     }
@@ -1224,7 +1228,7 @@ void RealTimeMonitor::onVisibleChannelsChanged(const QSet<ChannelKey>& visibleKe
     if (m_rightStackedWidget->currentWidget() != m_waveformWidget) {
         return;
     }
-    
+
     // 核心逻辑：真实要订阅的内容 = 用户勾选的列表 ∩ 屏幕当前正在显示的列表
     QSet<ChannelKey> targetSubscription = m_subscribedChannels.intersect(visibleKeys);
 
