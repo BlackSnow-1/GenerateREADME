@@ -431,33 +431,49 @@ void WaveformPlotWidget::updatePlots(const QSet<ChannelKey> &dirtyChannels, doub
             auto dataContainer = m_channelGraphs[key]->data();
             if (dataContainer->isEmpty()) continue;
 
-            bool isInitialDefaultRange = (qAbs(plot->yAxis->range().lower - (-100.0)) < 1e-5 &&
-                                          qAbs(plot->yAxis->range().upper - 100.0) < 1e-5);
+            bool isInitialDefaultRange = (qAbs(plot->yAxis->range().size() - 5.0) < 1e-5 ||
+                                          qAbs(plot->yAxis->range().size() - 200.0) < 1e-5);
+
             bool shouldAutoScale = autoScaleY && ((m_autoScaleFrameCounter % 60 == 0) || isInitialDefaultRange);
 
             // 2. 自适应 Y 轴缩放
             if (shouldAutoScale && plot->yAxis->range().size() != 1.0) {
                 QCPAxis *yAxis = rect->axis(QCPAxis::atLeft);
-                if (dataContainer->size() > 5000) {
-                    double yMin = 1e15, yMax = -1e15;
-                    int step = qMax(1, dataContainer->size() / 500);
-                    auto it = dataContainer->constBegin();
-                    while (it < dataContainer->constEnd()) {
-                        if (it->value < yMin) yMin = it->value;
-                        if (it->value > yMax) yMax = it->value;
+
+                // 【核心修复】：彻底废弃 yAxis->rescale(true)
+                // 无论数据量多少，强制使用手动极值查找
+                double yMin = 1e15, yMax = -1e15;
+
+                // 如果数据量巨大，按比例抽稀查找极值以保证性能；如果数据量小（如刚启动），则逐点查找
+                int size = dataContainer->size();
+                int step = qMax(1, dataContainer->size() / 500);
+                auto it = dataContainer->constBegin();
+
+                // 【核心修复】：使用索引控制循环，坚决防止迭代器越过 end()
+                for (int i = 0; i < size; i += step) {
+                    if (it->value < yMin) yMin = it->value;
+                    if (it->value > yMax) yMax = it->value;
+
+                    // 仅当后面还有足够的步长时，才推进迭代器
+                    if (i + step < size) {
                         it += step;
                     }
-                    double margin = (yMax - yMin) * 0.05;
-                    if (margin < 1e-5) margin = 1.0;
-                    yAxis->setRange(yMin - margin, yMax + margin);
-                } else {
-                    yAxis->rescale(true);
-                    double yMin = yAxis->range().lower;
-                    double yMax = yAxis->range().upper;
-                    double margin = (yMax - yMin) * 0.05;
-                    if (margin < 1e-5) margin = 1.0;
-                    yAxis->setRange(yMin - margin, yMax + margin);
                 }
+
+                // 防止取不到有效值（比如容器全为空）
+                if (yMin > yMax) {
+                    yMin = 0.0;
+                    yMax = 5.0;
+                }
+
+                // 计算上下 5% 的留白边距
+                double margin = (yMax - yMin) * 0.05;
+
+                // 【关键防护】：如果是一条完美的直线（比如一直输出 10.09），margin 会为 0，导致坐标轴卡死
+                // 这里强制给一个 1.0 的最小边距
+                if (margin < 1e-5) margin = 1.0;
+
+                yAxis->setRange(yMin - margin, yMax + margin);
             }
 
             // =========================================================
