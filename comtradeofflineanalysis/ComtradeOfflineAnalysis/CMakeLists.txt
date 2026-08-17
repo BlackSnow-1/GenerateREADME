@@ -47,12 +47,16 @@ set(PROJECT_RESOURCES
         res.qrc
 )
 
+# 【新增配置】：仅在 Windows 平台下编译 .rc 资源文件，防止跨平台报错
+if(WIN32)
+    list(APPEND PROJECT_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/AppIcon.rc")
+endif()
+
 # 定义可执行程序
 qt_add_executable(ComtradeOfflineAnalysis
         MANUAL_FINALIZATION
         ${PROJECT_SOURCES}
         ${PROJECT_RESOURCES}
-        AppIcon.rc # 在 Linux 下不起作用，但保留以兼顾跨平台配置
 )
 
 # 【修改点 2】：强制该目标在编译时带上开启 OpenGL 的宏

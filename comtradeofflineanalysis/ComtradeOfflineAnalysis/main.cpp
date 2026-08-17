@@ -37,9 +37,9 @@ int main(int argc, char *argv[])
 
     QApplication a(argc, argv);
     // 设置全局图标
-    QIcon icon{":/res/Icon/Coslight.ico"};
+    QIcon icon{":/FaultRecorderSystem/res/FaultRecorderSystemIcons/FaultRecorderSystem.ico"};
     if (icon.isNull()) {
-        qDebug() << "错误：未能找到或加载图标文件 ':/images/your_logo.png'";
+        qDebug() << "错误：未能找到或加载图标文件 ':/FaultRecorderSystem/res/FaultRecorderSystemIcons/FaultRecorderSystem.ico'";
         return 0;
     }
     QApplication::setWindowIcon(icon);
