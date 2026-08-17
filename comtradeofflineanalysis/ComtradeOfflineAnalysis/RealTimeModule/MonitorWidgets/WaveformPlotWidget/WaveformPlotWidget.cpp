@@ -307,7 +307,6 @@ void WaveformPlotWidget::createPlotForKey(const ChannelKey &key, QWidget *parent
     parentDummy->layout()->addWidget(plot);
 
 
-
     // if (isDigital) {
     //     plot->yAxis->setRange(0, 1);
     //     graph->setLineStyle(QCPGraph::lsStepLeft);
@@ -331,7 +330,6 @@ void WaveformPlotWidget::createPlotForKey(const ChannelKey &key, QWidget *parent
 }
 
 void WaveformPlotWidget::destroyPlotForKey(const ChannelKey &key) {
-
     if (!m_channelPlots.contains(key)) return;
 
     // 【修改点 4】：注销通道，销毁底层对应的线程与工人
@@ -388,7 +386,6 @@ void WaveformPlotWidget::setInitialData(const ChannelKey &key, const QVector<dou
 }
 
 void WaveformPlotWidget::appendData(const ChannelKey &key, const QVector<double> &times, const QVector<double> &vals) {
-
     // 👇 新增调试打印（注意：高频数据下这行会刷屏，如果嫌多可以只打印 size）
     // qDebug() << "[绘图类-实时追加] 通道" << key.type << " "<<  key.id << "追加点数:" << times.size();
 
@@ -451,12 +448,14 @@ void WaveformPlotWidget::updatePlots(const QSet<ChannelKey> &dirtyChannels, doub
 
                 // 【核心修复】：使用索引控制循环，坚决防止迭代器越过 end()
                 for (int i = 0; i < size; i += step) {
-                    if (it->value < yMin) yMin = it->value;
-                    if (it->value > yMax) yMax = it->value;
+                    yMin = std::min(yMin, it->value);
+                    yMax = std::max(yMax, it->value);
 
                     // 仅当后面还有足够的步长时，才推进迭代器
                     if (i + step < size) {
                         it += step;
+                    }else {
+                        break;
                     }
                 }
 
