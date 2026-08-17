@@ -69,7 +69,7 @@ WaveformPlotWidget::WaveformPlotWidget(QWidget *parent) : QWidget(parent) {
     // 初始化定时器
     m_scrollDebounceTimer = new QTimer(this);
     m_scrollDebounceTimer->setSingleShot(true);
-    m_scrollDebounceTimer->setInterval(50);
+    m_scrollDebounceTimer->setInterval(33);
     connect(m_scrollDebounceTimer, &QTimer::timeout, this, &WaveformPlotWidget::performDelayedViewportCheck);
 
     // 绑定到新的槽函数
@@ -80,7 +80,7 @@ WaveformPlotWidget::WaveformPlotWidget(QWidget *parent) : QWidget(parent) {
     // 【新增】：初始化批量渲染定时器
     m_renderBatchTimer = new QTimer(this);
     connect(m_renderBatchTimer, &QTimer::timeout, this, &WaveformPlotWidget::batchReplotVisiblePlots);
-    m_renderBatchTimer->start(40); // 每 40ms 触发一次批量重绘（可根据流畅度调整为 33~50ms）
+    m_renderBatchTimer->start(33); // 每 40ms 触发一次批量重绘（可根据流畅度调整为 33~50ms）
 }
 
 WaveformPlotWidget::~WaveformPlotWidget() = default;
