@@ -103,6 +103,12 @@ int main(int argc, char *argv[])
         }
     }
 
+    // 打印当前路径信息，方便排查文件找不到的问题
+    qDebug() << "================ 路径信息 ================";
+    qDebug() << "当前工作目录 (Current Path):" << QDir::currentPath();
+    qDebug() << "程序所在目录 (App Dir):     " << QCoreApplication::applicationDirPath();
+    qDebug() << "==========================================";
+
     QTranslator translator;
     if (g_SoftSetting.m_Language == SoftSetting::Chinese)
     {
