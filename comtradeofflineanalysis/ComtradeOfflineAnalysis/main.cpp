@@ -36,8 +36,8 @@ int main(int argc, char *argv[])
             QFileInfo(argv[0]).absoluteDir().absoluteFilePath("platforminputcontexts").toLocal8Bit());
 
     QApplication a(argc, argv);
-    QFont f("Arial",10);
-    a.setFont(f);
+    const QFont f("Arial",10);
+    QApplication::setFont(f);
 
     g_LastOpenPath =".";
     LoadLastOpenPath();
@@ -104,16 +104,29 @@ int main(int argc, char *argv[])
     }
 
     QTranslator translator;
-    if(g_SoftSetting.m_Language == SoftSetting::Chinese)
+    if (g_SoftSetting.m_Language == SoftSetting::Chinese)
     {
-        translator.load("zh_CN.qm");
-        a.installTranslator(&translator);
+        // 尝试加载中文语言包
+        if (translator.load("zh_CN.qm")) {
+            qDebug() << "成功加载中文语言包 (zh_CN.qm)";
+        } else {
+            qWarning() << "警告: 无法加载中文语言包 (zh_CN.qm)！请检查文件是否存在或路径是否正确。";
+        }
+        QApplication::installTranslator(&translator);
     }
     else
     {
-        translator.load("zh_EN.qm");
-        a.installTranslator(&translator);
+        // 尝试加载英文语言包
+        if (translator.load("zh_EN.qm")) {
+            qDebug() << "成功加载英文语言包 (zh_EN.qm)";
+        } else {
+            qWarning() << "警告: 无法加载英文语言包 (zh_EN.qm)！请检查文件是否存在或路径是否正确。";
+        }
+        QApplication::installTranslator(&translator);
     }
+
+
+    // 主界面
     MainWindow w;
     w.show();
 
