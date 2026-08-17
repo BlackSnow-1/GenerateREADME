@@ -149,5 +149,5 @@ int main(int argc, char *argv[])
         }
     }
 
-    return a.exec();
+    return QApplication::exec();
 }
