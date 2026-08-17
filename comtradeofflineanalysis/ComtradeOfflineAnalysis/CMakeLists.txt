@@ -1,9 +1,16 @@
 cmake_minimum_required(VERSION 3.16)
 
 # 定义子项目名称和 C++ 标准
-project(ComtradeOfflineAnalysis VERSION 1.0 LANGUAGES CXX)
+project(ComtradeOfflineAnalysis VERSION 1.0.0.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# 【新增】：配置头文件，读取 .in 模板，生成到当前二进制构建目录
+configure_file(
+        "${CMAKE_CURRENT_SOURCE_DIR}/version.h.in"
+        "${CMAKE_CURRENT_BINARY_DIR}/version.h"
+)
+
 
 # 开启 Qt MOC/RCC/UIC 自动生成
 set(CMAKE_AUTOMOC ON)
@@ -53,6 +60,7 @@ target_compile_definitions(ComtradeOfflineAnalysis PRIVATE QCUSTOMPLOT_USE_OPENG
 
 # 添加包含目录，这样你在代码里 include 就不需要写长路径
 target_include_directories(ComtradeOfflineAnalysis PRIVATE
+        ${CMAKE_CURRENT_BINARY_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/Config
         ${CMAKE_CURRENT_SOURCE_DIR}/ConfigWidgets

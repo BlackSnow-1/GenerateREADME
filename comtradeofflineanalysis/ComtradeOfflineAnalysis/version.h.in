@@ -1,0 +1,11 @@
+#ifndef VERSION_H
+#define VERSION_H
+
+// 获取 CMake 中 project() 定义的版本号
+#define APP_VERSION_MAJOR @ComtradeOfflineAnalysis_VERSION_MAJOR@
+#define APP_VERSION_MINOR @ComtradeOfflineAnalysis_VERSION_MINOR@
+
+// 字符串形式的完整版本号 (例如 "1.0")
+#define APP_VERSION_STRING "@ComtradeOfflineAnalysis_VERSION@"
+
+#endif // VERSION_H

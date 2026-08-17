@@ -577,8 +577,8 @@ bool MainWindow::CheckComtradeFile(ComtradeData *pComtradeData, QString cfgpath,
 }
 
 void MainWindow::slotAbout() {
-    AboutDialog dlg;
-    dlg.exec();
+    auto dlg = new AboutDialog();
+    dlg->show();
 }
 
 void MainWindow::slotCloseFile(QString &strFileName) {
