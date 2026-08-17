@@ -36,6 +36,16 @@ int main(int argc, char *argv[])
             QFileInfo(argv[0]).absoluteDir().absoluteFilePath("platforminputcontexts").toLocal8Bit());
 
     QApplication a(argc, argv);
+    // 设置全局图标
+    QIcon icon{":/res/Icon/Coslight.ico"};
+    if (icon.isNull()) {
+        qDebug() << "错误：未能找到或加载图标文件 ':/images/your_logo.png'";
+        return 0;
+    }
+    QApplication::setWindowIcon(QIcon{":/res/Icon/Coslight.ico"});
+
+
+    // 设置字体
     const QFont f("Arial",10);
     QApplication::setFont(f);
 
