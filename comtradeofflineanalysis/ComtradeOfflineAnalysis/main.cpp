@@ -42,7 +42,7 @@ int main(int argc, char *argv[])
         qDebug() << "错误：未能找到或加载图标文件 ':/images/your_logo.png'";
         return 0;
     }
-    QApplication::setWindowIcon(QIcon{":/res/Icon/Coslight.ico"});
+    QApplication::setWindowIcon(icon);
 
 
     // 设置字体
