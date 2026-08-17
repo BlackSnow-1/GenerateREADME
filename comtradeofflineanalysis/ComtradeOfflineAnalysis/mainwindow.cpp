@@ -238,7 +238,7 @@ void MainWindow::setupUI() {
     // 创建实时监视页面
     m_realTimeMonitor = new RealTimeMonitor(this);
     m_realTimeMonitor->start();
-    m_tabWidget->addTab(m_realTimeMonitor, QIcon(":/res/Icon/Play.ico"), "实时监视");
+    m_tabWidget->addTab(m_realTimeMonitor, QIcon(":/FaultRecorderSystem/res/FaultRecorderSystemIcons/Real-timeMonitoring.ico"), u8"实时监视");
 
 
     connect(m_realTimeMonitor, &RealTimeMonitor::openRecordingFileRequested, this, [this](const QString &cfgPath) {
@@ -248,7 +248,7 @@ void MainWindow::setupUI() {
 
     // 参数配置页面
     m_configWindow = new ConfigMainWindow(centralWidget);
-    m_tabWidget->addTab(m_configWindow, QIcon(":/res/Icon/Setting.ico"), "参数配置");
+    m_tabWidget->addTab(m_configWindow, QIcon(":/FaultRecorderSystem/res/FaultRecorderSystemIcons/ParameterConfiguration.ico"), u8"参数配置");
 
     // 波形显示页面（TabbedView）
     QWidget *waveTab = new QWidget();
@@ -266,7 +266,7 @@ void MainWindow::setupUI() {
     m_waveMdiArea->setBackground(Qt::NoBrush);
     m_waveMdiArea->setStyleSheet("QMdiArea{border-image: url(./image/bkgnd.png);}");
     waveLayout->addWidget(m_waveMdiArea);
-    m_tabWidget->addTab(waveTab, QIcon(":/res/Icon/CutWave.ico"), "波形显示");
+    m_tabWidget->addTab(waveTab, QIcon(":/FaultRecorderSystem/res/FaultRecorderSystemIcons/WaveformDisplay.ico"), u8"波形显示");
 
     // 默认显示实时监视页面（Tab 0）
     m_tabWidget->setCurrentIndex(0);

@@ -299,12 +299,12 @@ void RealTimeMonitor::setupToolBar() {
     m_wsPortSpin->setMaximumWidth(90);
     m_toolBar->addWidget(m_wsPortSpin);
 
-    m_connectButton = new QPushButton("连接", this);
+    m_connectButton = new QPushButton(QIcon(":/FaultRecorderSystem/res/FaultRecorderSystemIcons/Connect.ico"),"连接", this);
     m_connectButton->setMinimumWidth(70);
     connect(m_connectButton, &QPushButton::clicked, this, &RealTimeMonitor::onConnectButtonClicked);
     m_toolBar->addWidget(m_connectButton);
 
-    m_disconnectButton = new QPushButton("断开", this);
+    m_disconnectButton = new QPushButton(QIcon(":/FaultRecorderSystem/res/FaultRecorderSystemIcons/Disconnect.ico"),"断开", this);
     m_disconnectButton->setMinimumWidth(70);
     connect(m_disconnectButton, &QPushButton::clicked, this, &RealTimeMonitor::onDisconnectButtonClicked);
     m_toolBar->addWidget(m_disconnectButton);
@@ -320,7 +320,9 @@ void RealTimeMonitor::setupToolBar() {
     connect(m_wsPortSpin, QOverload<int>::of(&QSpinBox::valueChanged),
             this, &RealTimeMonitor::onConnectionConfigChanged);
 
-    m_pauseAction = m_toolBar->addAction("⏸ 暂停");
+    m_pauseAction = m_toolBar->addAction(QIcon(":/FaultRecorderSystem/res/FaultRecorderSystemIcons/PauseMonitoring.ico"), "暂停");
+
+    m_toolBar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     m_pauseAction->setCheckable(true);
     connect(m_pauseAction, &QAction::triggered, this, &RealTimeMonitor::onPauseResume);
     m_toolBar->addSeparator();
@@ -369,17 +371,23 @@ void RealTimeMonitor::setupToolBar() {
     m_toolBar->addWidget(m_sampleRateCombo);
     m_toolBar->addSeparator();
 
-    m_toolBar->addWidget(new QLabel("数据类型: ", this));
-    m_dataTypeCombo = new QComboBox(this);
-    m_dataTypeCombo->addItems({"采样值", "有效值"});
-    m_dataTypeCombo->setCurrentIndex(0);
-    connect(m_dataTypeCombo, &QComboBox::currentIndexChanged,
-            this, &RealTimeMonitor::onUserSelectedDisplayMode);
-    m_toolBar->addWidget(m_dataTypeCombo);
+    // m_toolBar->addWidget(new QLabel("数据类型: ", this));
+    // m_dataTypeCombo = new QComboBox(this);
+    // m_dataTypeCombo->addItems({"采样值", "有效值"});
+    // m_dataTypeCombo->setCurrentIndex(0);
+    // connect(m_dataTypeCombo, &QComboBox::currentIndexChanged,
+    //         this, &RealTimeMonitor::onUserSelectedDisplayMode);
+    // m_toolBar->addWidget(m_dataTypeCombo);
 
     m_toolBar->addWidget(new QLabel(u8"值类型: ", this));
     QComboBox *valueTypeCombo = new QComboBox(this);
-    valueTypeCombo->addItems({"一次值", "二次值"});
+
+    valueTypeCombo->addItem(QIcon(":/FaultRecorderSystem/res/FaultRecorderSystemIcons/DisplayPrimaryValue.ico"), u8"一次值");
+    valueTypeCombo->addItem(QIcon(":/FaultRecorderSystem/res/FaultRecorderSystemIcons/DisplaySecondaryValue.ico"), u8"二次值");
+
+    // 将下拉框内的图标放大到 20x20
+    valueTypeCombo->setIconSize(QSize(20, 20));
+
     valueTypeCombo->setCurrentIndex(0);
     m_toolBar->addWidget(valueTypeCombo);
     connect(valueTypeCombo, &QComboBox::currentTextChanged,
