@@ -4,30 +4,26 @@
 #include <QApplication>
 
 ComboBoxDelegate::ComboBoxDelegate(QObject *parent)
-    : QItemDelegate(parent)
-{
+    : QItemDelegate(parent) {
 }
 
 QWidget *ComboBoxDelegate::createEditor(QWidget *parent,
-                                         const QStyleOptionViewItem &option,
-                                         const QModelIndex &index) const
-{
+                                        const QStyleOptionViewItem &option,
+                                        const QModelIndex &index) const {
     Q_UNUSED(option);
     Q_UNUSED(index);
 
     QComboBox *comboBox = new QComboBox(parent);
     comboBox->addItem("0变1触发", 1);
     comboBox->addItem("1变0触发", 2);
-    // comboBox->addItem("变化触发", 3);
     comboBox->setEditable(false);
 
     return comboBox;
 }
 
 void ComboBoxDelegate::setEditorData(QWidget *editor,
-                                     const QModelIndex &index) const
-{
-    QComboBox *comboBox = qobject_cast<QComboBox*>(editor);
+                                     const QModelIndex &index) const {
+    QComboBox *comboBox = qobject_cast<QComboBox *>(editor);
     if (!comboBox) return;
 
     QString value = index.model()->data(index, Qt::EditRole).toString();
@@ -35,7 +31,6 @@ void ComboBoxDelegate::setEditorData(QWidget *editor,
     int idx = -1;
     if (value == "0变1触发") idx = 0;
     else if (value == "1变0触发") idx = 1;
-    // else if (value == "变化触发") idx = 2;
 
     if (idx >= 0) {
         comboBox->setCurrentIndex(idx);
@@ -44,9 +39,8 @@ void ComboBoxDelegate::setEditorData(QWidget *editor,
 
 void ComboBoxDelegate::setModelData(QWidget *editor,
                                     QAbstractItemModel *model,
-                                    const QModelIndex &index) const
-{
-    QComboBox *comboBox = qobject_cast<QComboBox*>(editor);
+                                    const QModelIndex &index) const {
+    QComboBox *comboBox = qobject_cast<QComboBox *>(editor);
     if (!comboBox) return;
 
     QString text = comboBox->currentText();
@@ -55,18 +49,15 @@ void ComboBoxDelegate::setModelData(QWidget *editor,
 
 void ComboBoxDelegate::updateEditorGeometry(QWidget *editor,
                                             const QStyleOptionViewItem &option,
-                                            const QModelIndex &index) const
-{
+                                            const QModelIndex &index) const {
     Q_UNUSED(index);
     editor->setGeometry(option.rect);
 }
 
 // DigitalChannelConfigWidget 实现
 DigitalChannelConfigWidget::DigitalChannelConfigWidget(QWidget *parent)
-    : QWidget(parent)
-{
-    m_triggerOptions << "0变1触发" << "1变0触发" ;
-    // << "变化触发";
+    : QWidget(parent) {
+    m_triggerOptions << "0变1触发" << "1变0触发";
     setupUI();
     QTimer::singleShot(100, this, [this]() {
         loadChannelsFromModuleConfig();
@@ -74,8 +65,7 @@ DigitalChannelConfigWidget::DigitalChannelConfigWidget(QWidget *parent)
     });
 }
 
-void DigitalChannelConfigWidget::setupUI()
-{
+void DigitalChannelConfigWidget::setupUI() {
     QVBoxLayout *mainLayout = new QVBoxLayout(this);
     mainLayout->setContentsMargins(10, 10, 10, 10);
     mainLayout->setSpacing(10);
@@ -101,11 +91,11 @@ void DigitalChannelConfigWidget::setupUI()
 
     // 列宽调整 - 移除stretchLastSection防止最后一列自动拉伸
     m_tableView->horizontalHeader()->setStretchLastSection(false);
-    m_tableView->setColumnWidth(0, 60);   // 全局ID
-    m_tableView->setColumnWidth(1, 100);  // 设备内通道号
-    m_tableView->setColumnWidth(2, 240);  // 通道名称
-    m_tableView->setColumnWidth(3, 100);  // 是否投入
-    m_tableView->setColumnWidth(4, 100);  // 触发方式
+    m_tableView->setColumnWidth(0, 60); // 全局ID
+    m_tableView->setColumnWidth(1, 100); // 设备内通道号
+    m_tableView->setColumnWidth(2, 240); // 通道名称
+    m_tableView->setColumnWidth(3, 100); // 是否投入
+    m_tableView->setColumnWidth(4, 100); // 触发方式
 
     m_comboBoxDelegate = new ComboBoxDelegate(this);
     m_tableView->setItemDelegateForColumn(4, m_comboBoxDelegate);
@@ -133,8 +123,7 @@ void DigitalChannelConfigWidget::setupUI()
     mainLayout->addWidget(buttonWidget);
 }
 
-int DigitalChannelConfigWidget::getDeviceChannelNumber(int channelId)
-{
+int DigitalChannelConfigWidget::getDeviceChannelNumber(int channelId) {
     if (m_deviceChannelNumberCache.contains(channelId)) {
         return m_deviceChannelNumberCache[channelId];
     }
@@ -145,13 +134,11 @@ int DigitalChannelConfigWidget::getDeviceChannelNumber(int channelId)
     return deviceNumber;
 }
 
-void DigitalChannelConfigWidget::loadChannelsFromModuleConfig()
-{
+void DigitalChannelConfigWidget::loadChannelsFromModuleConfig() {
     DatabaseManager::instance()->syncDigitalChannelsFromModuleConfig();
 }
 
-void DigitalChannelConfigWidget::loadConfigs()
-{
+void DigitalChannelConfigWidget::loadConfigs() {
     disconnect(m_model, &QStandardItemModel::itemChanged, this, &DigitalChannelConfigWidget::onCellChanged);
 
     m_model->removeRows(0, m_model->rowCount());
@@ -160,7 +147,7 @@ void DigitalChannelConfigWidget::loadConfigs()
 
     QList<DigitalChannelConfig> configs = DatabaseManager::instance()->getAllDigitalChannelConfigs();
 
-    for (const auto& config : configs) {
+    for (const auto &config: configs) {
         int row = m_model->rowCount();
         m_model->insertRow(row);
 
@@ -194,9 +181,10 @@ void DigitalChannelConfigWidget::loadConfigs()
         // 触发方式
         QString triggerText;
         switch (config.triggerMode) {
-            case 1: triggerText = "0变1触发"; break;
-            case 2: triggerText = "1变0触发"; break;
-            default: triggerText = "变化触发"; break;
+            case 1: triggerText = "0变1触发";
+                break;
+            default: triggerText = "1变0触发";
+                break;
         }
         QStandardItem *triggerModeItem = new QStandardItem(triggerText);
         triggerModeItem->setTextAlignment(Qt::AlignCenter);
@@ -211,8 +199,7 @@ void DigitalChannelConfigWidget::loadConfigs()
     qDebug() << "Loaded" << m_model->rowCount() << "digital channel configs";
 }
 
-void DigitalChannelConfigWidget::onSaveClicked()
-{
+void DigitalChannelConfigWidget::onSaveClicked() {
     bool allSuccess = true;
     int savedCount = 0;
 
@@ -246,11 +233,10 @@ void DigitalChannelConfigWidget::onSaveClicked()
     loadConfigs();
 }
 
-void DigitalChannelConfigWidget::onSyncClicked()
-{
+void DigitalChannelConfigWidget::onSyncClicked() {
     int result = QMessageBox::question(this, "确认同步",
-        "同步将从Kafka开关量模块配置更新通道列表，是否继续？",
-        QMessageBox::Yes | QMessageBox::No);
+                                       "同步将从Kafka开关量模块配置更新通道列表，是否继续？",
+                                       QMessageBox::Yes | QMessageBox::No);
 
     if (result == QMessageBox::Yes) {
         if (DatabaseManager::instance()->syncDigitalChannelsFromModuleConfig()) {
@@ -262,11 +248,10 @@ void DigitalChannelConfigWidget::onSyncClicked()
     }
 }
 
-void DigitalChannelConfigWidget::onResetClicked()
-{
+void DigitalChannelConfigWidget::onResetClicked() {
     int result = QMessageBox::question(this, "确认重置",
-        "确定要重置所有值为默认值吗？",
-        QMessageBox::Yes | QMessageBox::No);
+                                       "确定要重置所有值为默认值吗？",
+                                       QMessageBox::Yes | QMessageBox::No);
 
     if (result == QMessageBox::Yes) {
         for (int row = 0; row < m_model->rowCount(); ++row) {
@@ -277,8 +262,7 @@ void DigitalChannelConfigWidget::onResetClicked()
     }
 }
 
-void DigitalChannelConfigWidget::onCellChanged(QStandardItem *item)
-{
+void DigitalChannelConfigWidget::onCellChanged(QStandardItem *item) {
     if (!item) return;
     int row = item->row();
     int col = item->column();
@@ -291,9 +275,10 @@ void DigitalChannelConfigWidget::onCellChanged(QStandardItem *item)
                 DigitalChannelConfig config = m_configCache[channelId];
                 QString triggerText;
                 switch (config.triggerMode) {
-                    case 1: triggerText = "0变1触发"; break;
-                    case 2: triggerText = "1变0触发"; break;
-                    default:  break;
+                    case 1: triggerText = "0变1触发";
+                        break;
+                    default: triggerText = "1变0触发";
+                        break;
                 }
                 item->setText(triggerText);
             }
@@ -301,8 +286,7 @@ void DigitalChannelConfigWidget::onCellChanged(QStandardItem *item)
     }
 }
 
-void DigitalChannelConfigWidget::updateConfigFromRow(int row)
-{
+void DigitalChannelConfigWidget::updateConfigFromRow(int row) {
     int channelId = m_model->item(row, 0)->text().toInt();
 
     DigitalChannelConfig config;
@@ -320,7 +304,7 @@ void DigitalChannelConfigWidget::updateConfigFromRow(int row)
     } else if (triggerText == "1变0触发") {
         config.triggerMode = 2;
     } else {
-        config.triggerMode = 3;
+        config.triggerMode = 1; // 提供默认容错处理，避免使用未定义或非法的模式
     }
 
     m_configCache[channelId] = config;
