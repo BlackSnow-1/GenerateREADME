@@ -130,22 +130,27 @@ void TransformerConfigDialog::setupUI()
     m_hvPrimaryVoltageSpin->setMinimumHeight(ctrlHeight);
     m_hvPrimaryVoltageSpin->setMinimumWidth(80);
     hvParamRow->addWidget(m_hvPrimaryVoltageSpin);
-    hvParamRow->addWidget(new QLabel("一次额定电流:"));
-    m_hvPrimaryCurrentSpin = new QDoubleSpinBox;
-    m_hvPrimaryCurrentSpin->setRange(0, 10000);
-    m_hvPrimaryCurrentSpin->setSuffix(" A");
-    m_hvPrimaryCurrentSpin->setValue(1000);
-    m_hvPrimaryCurrentSpin->setMinimumHeight(ctrlHeight);
-    m_hvPrimaryCurrentSpin->setMinimumWidth(80);
-    hvParamRow->addWidget(m_hvPrimaryCurrentSpin);
-    hvParamRow->addWidget(new QLabel("二次额定电流:"));
-    m_hvSecondaryCurrentSpin = new QDoubleSpinBox;
-    m_hvSecondaryCurrentSpin->setRange(0, 10000);
-    m_hvSecondaryCurrentSpin->setSuffix(" A");
-    m_hvSecondaryCurrentSpin->setValue(5);
-    m_hvSecondaryCurrentSpin->setMinimumHeight(ctrlHeight);
-    m_hvSecondaryCurrentSpin->setMinimumWidth(80);
-    hvParamRow->addWidget(m_hvSecondaryCurrentSpin);
+
+
+    // hvParamRow->addWidget(new QLabel("一次额定电流:"));
+    // m_hvPrimaryCurrentSpin = new QDoubleSpinBox;
+    // m_hvPrimaryCurrentSpin->setRange(0, 10000);
+    // m_hvPrimaryCurrentSpin->setSuffix(" A");
+    // m_hvPrimaryCurrentSpin->setValue(1000);
+    // m_hvPrimaryCurrentSpin->setMinimumHeight(ctrlHeight);
+    // m_hvPrimaryCurrentSpin->setMinimumWidth(80);
+    // hvParamRow->addWidget(m_hvPrimaryCurrentSpin);
+    // hvParamRow->addWidget(new QLabel("二次额定电流:"));
+    // m_hvSecondaryCurrentSpin = new QDoubleSpinBox;
+    // m_hvSecondaryCurrentSpin->setRange(0, 10000);
+    // m_hvSecondaryCurrentSpin->setSuffix(" A");
+    // m_hvSecondaryCurrentSpin->setValue(5);
+    // m_hvSecondaryCurrentSpin->setMinimumHeight(ctrlHeight);
+    // m_hvSecondaryCurrentSpin->setMinimumWidth(80);
+    // hvParamRow->addWidget(m_hvSecondaryCurrentSpin);
+
+
+
     hvParamRow->addWidget(new QLabel("电流分支数:"));
     m_hvBranchCountSpin = new QSpinBox;
     m_hvBranchCountSpin->setRange(1, 2);
@@ -250,22 +255,25 @@ void TransformerConfigDialog::setupUI()
     m_mvPrimaryVoltageSpin->setMinimumHeight(ctrlHeight);
     m_mvPrimaryVoltageSpin->setMinimumWidth(80);
     mvParamRow->addWidget(m_mvPrimaryVoltageSpin);
-    mvParamRow->addWidget(new QLabel("一次额定电流:"));
-    m_mvPrimaryCurrentSpin = new QDoubleSpinBox;
-    m_mvPrimaryCurrentSpin->setRange(0, 10000);
-    m_mvPrimaryCurrentSpin->setSuffix(" A");
-    m_mvPrimaryCurrentSpin->setValue(1000);
-    m_mvPrimaryCurrentSpin->setMinimumHeight(ctrlHeight);
-    m_mvPrimaryCurrentSpin->setMinimumWidth(80);
-    mvParamRow->addWidget(m_mvPrimaryCurrentSpin);
-    mvParamRow->addWidget(new QLabel("二次额定电流:"));
-    m_mvSecondaryCurrentSpin = new QDoubleSpinBox;
-    m_mvSecondaryCurrentSpin->setRange(0, 10000);
-    m_mvSecondaryCurrentSpin->setSuffix(" A");
-    m_mvSecondaryCurrentSpin->setValue(5);
-    m_mvSecondaryCurrentSpin->setMinimumHeight(ctrlHeight);
-    m_mvSecondaryCurrentSpin->setMinimumWidth(80);
-    mvParamRow->addWidget(m_mvSecondaryCurrentSpin);
+
+    // mvParamRow->addWidget(new QLabel("一次额定电流:"));
+    // m_mvPrimaryCurrentSpin = new QDoubleSpinBox;
+    // m_mvPrimaryCurrentSpin->setRange(0, 10000);
+    // m_mvPrimaryCurrentSpin->setSuffix(" A");
+    // m_mvPrimaryCurrentSpin->setValue(1000);
+    // m_mvPrimaryCurrentSpin->setMinimumHeight(ctrlHeight);
+    // m_mvPrimaryCurrentSpin->setMinimumWidth(80);
+    // mvParamRow->addWidget(m_mvPrimaryCurrentSpin);
+    // mvParamRow->addWidget(new QLabel("二次额定电流:"));
+    // m_mvSecondaryCurrentSpin = new QDoubleSpinBox;
+    // m_mvSecondaryCurrentSpin->setRange(0, 10000);
+    // m_mvSecondaryCurrentSpin->setSuffix(" A");
+    // m_mvSecondaryCurrentSpin->setValue(5);
+    // m_mvSecondaryCurrentSpin->setMinimumHeight(ctrlHeight);
+    // m_mvSecondaryCurrentSpin->setMinimumWidth(80);
+    // mvParamRow->addWidget(m_mvSecondaryCurrentSpin);
+
+
     mvParamRow->addWidget(new QLabel("电流分支数:"));
     m_mvBranchCountSpin = new QSpinBox;
     m_mvBranchCountSpin->setRange(1, 2);
@@ -371,22 +379,25 @@ void TransformerConfigDialog::setupUI()
     m_lvPrimaryVoltageSpin->setMinimumHeight(ctrlHeight);
     m_lvPrimaryVoltageSpin->setMinimumWidth(80);
     lvParamRow->addWidget(m_lvPrimaryVoltageSpin);
-    lvParamRow->addWidget(new QLabel("一次额定电流:"));
-    m_lvPrimaryCurrentSpin = new QDoubleSpinBox;
-    m_lvPrimaryCurrentSpin->setRange(0, 10000);
-    m_lvPrimaryCurrentSpin->setSuffix(" A");
-    m_lvPrimaryCurrentSpin->setValue(1000);
-    m_lvPrimaryCurrentSpin->setMinimumHeight(ctrlHeight);
-    m_lvPrimaryCurrentSpin->setMinimumWidth(80);
-    lvParamRow->addWidget(m_lvPrimaryCurrentSpin);
-    lvParamRow->addWidget(new QLabel("二次额定电流:"));
-    m_lvSecondaryCurrentSpin = new QDoubleSpinBox;
-    m_lvSecondaryCurrentSpin->setRange(0, 10000);
-    m_lvSecondaryCurrentSpin->setSuffix(" A");
-    m_lvSecondaryCurrentSpin->setValue(5);
-    m_lvSecondaryCurrentSpin->setMinimumHeight(ctrlHeight);
-    m_lvSecondaryCurrentSpin->setMinimumWidth(80);
-    lvParamRow->addWidget(m_lvSecondaryCurrentSpin);
+
+    // lvParamRow->addWidget(new QLabel("一次额定电流:"));
+    // m_lvPrimaryCurrentSpin = new QDoubleSpinBox;
+    // m_lvPrimaryCurrentSpin->setRange(0, 10000);
+    // m_lvPrimaryCurrentSpin->setSuffix(" A");
+    // m_lvPrimaryCurrentSpin->setValue(1000);
+    // m_lvPrimaryCurrentSpin->setMinimumHeight(ctrlHeight);
+    // m_lvPrimaryCurrentSpin->setMinimumWidth(80);
+    // lvParamRow->addWidget(m_lvPrimaryCurrentSpin);
+    // lvParamRow->addWidget(new QLabel("二次额定电流:"));
+    // m_lvSecondaryCurrentSpin = new QDoubleSpinBox;
+    // m_lvSecondaryCurrentSpin->setRange(0, 10000);
+    // m_lvSecondaryCurrentSpin->setSuffix(" A");
+    // m_lvSecondaryCurrentSpin->setValue(5);
+    // m_lvSecondaryCurrentSpin->setMinimumHeight(ctrlHeight);
+    // m_lvSecondaryCurrentSpin->setMinimumWidth(80);
+    // lvParamRow->addWidget(m_lvSecondaryCurrentSpin);
+
+
     lvParamRow->addWidget(new QLabel("电流分支数:"));
     m_lvBranchCountSpin = new QSpinBox;
     m_lvBranchCountSpin->setRange(1, 3);
@@ -915,8 +926,8 @@ QVariantMap TransformerConfigDialog::getData() const
 
     // 高压侧
     data["hv_primary_voltage"] = m_hvPrimaryVoltageSpin->value();
-    data["hv_primary_current"] = m_hvPrimaryCurrentSpin->value();
-    data["hv_secondary_current"] = m_hvSecondaryCurrentSpin->value();
+    // data["hv_primary_current"] = m_hvPrimaryCurrentSpin->value();
+    // data["hv_secondary_current"] = m_hvSecondaryCurrentSpin->value();
     data["hv_branch_count"] = m_hvBranchCountSpin->value();
     data["hv_connection"] = m_hvConnectionCombo->currentText();
     data["hv_zero_seq_current_id"] = m_hvZeroSeqCurrentCombo->currentData().toInt();
@@ -945,8 +956,8 @@ QVariantMap TransformerConfigDialog::getData() const
 
     // 中压侧
     data["mv_primary_voltage"] = m_mvPrimaryVoltageSpin->value();
-    data["mv_primary_current"] = m_mvPrimaryCurrentSpin->value();
-    data["mv_secondary_current"] = m_mvSecondaryCurrentSpin->value();
+    // data["mv_primary_current"] = m_mvPrimaryCurrentSpin->value();
+    // data["mv_secondary_current"] = m_mvSecondaryCurrentSpin->value();
     data["mv_branch_count"] = m_mvBranchCountSpin->value();
     data["mv_connection"] = m_mvConnectionCombo->currentText();
     data["mv_zero_seq_current_id"] = m_mvZeroSeqCurrentCombo->currentData().toInt();
@@ -975,8 +986,8 @@ QVariantMap TransformerConfigDialog::getData() const
 
     // 低压侧
     data["lv_primary_voltage"] = m_lvPrimaryVoltageSpin->value();
-    data["lv_primary_current"] = m_lvPrimaryCurrentSpin->value();
-    data["lv_secondary_current"] = m_lvSecondaryCurrentSpin->value();
+    // data["lv_primary_current"] = m_lvPrimaryCurrentSpin->value();
+    // data["lv_secondary_current"] = m_lvSecondaryCurrentSpin->value();
     data["lv_branch_count"] = m_lvBranchCountSpin->value();
     data["lv_connection"] = m_lvConnectionCombo->currentText();
     data["lv_zero_seq_current_id"] = m_lvZeroSeqCurrentCombo->currentData().toInt();
@@ -1017,8 +1028,8 @@ void TransformerConfigDialog::setData(const QVariantMap &data)
 
     // 高压侧
     m_hvPrimaryVoltageSpin->setValue(data["hv_primary_voltage"].toDouble());
-    m_hvPrimaryCurrentSpin->setValue(data["hv_primary_current"].toDouble());
-    m_hvSecondaryCurrentSpin->setValue(data["hv_secondary_current"].toDouble());
+    // m_hvPrimaryCurrentSpin->setValue(data["hv_primary_current"].toDouble());
+    // m_hvSecondaryCurrentSpin->setValue(data["hv_secondary_current"].toDouble());
     int hvBranchCount = data["hv_branch_count"].toInt();
     m_hvBranchCountSpin->setValue(hvBranchCount);
     m_hvConnectionCombo->setCurrentText(data["hv_connection"].toString());
@@ -1052,8 +1063,8 @@ void TransformerConfigDialog::setData(const QVariantMap &data)
 
     // 中压侧
     m_mvPrimaryVoltageSpin->setValue(data["mv_primary_voltage"].toDouble());
-    m_mvPrimaryCurrentSpin->setValue(data["mv_primary_current"].toDouble());
-    m_mvSecondaryCurrentSpin->setValue(data["mv_secondary_current"].toDouble());
+    // m_mvPrimaryCurrentSpin->setValue(data["mv_primary_current"].toDouble());
+    // m_mvSecondaryCurrentSpin->setValue(data["mv_secondary_current"].toDouble());
     int mvBranchCount = data["mv_branch_count"].toInt();
     m_mvBranchCountSpin->setValue(mvBranchCount);
     m_mvConnectionCombo->setCurrentText(data["mv_connection"].toString());
@@ -1079,8 +1090,8 @@ void TransformerConfigDialog::setData(const QVariantMap &data)
 
     // 低压侧
     m_lvPrimaryVoltageSpin->setValue(data["lv_primary_voltage"].toDouble());
-    m_lvPrimaryCurrentSpin->setValue(data["lv_primary_current"].toDouble());
-    m_lvSecondaryCurrentSpin->setValue(data["lv_secondary_current"].toDouble());
+    // m_lvPrimaryCurrentSpin->setValue(data["lv_primary_current"].toDouble());
+    // m_lvSecondaryCurrentSpin->setValue(data["lv_secondary_current"].toDouble());
     int lvBranchCount = data["lv_branch_count"].toInt();
     m_lvBranchCountSpin->setValue(lvBranchCount);
     m_lvConnectionCombo->setCurrentText(data["lv_connection"].toString());

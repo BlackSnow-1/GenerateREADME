@@ -54,8 +54,8 @@ private:
 
     // 高压侧
     QDoubleSpinBox *m_hvPrimaryVoltageSpin;
-    QDoubleSpinBox *m_hvPrimaryCurrentSpin;
-    QDoubleSpinBox *m_hvSecondaryCurrentSpin;
+    // QDoubleSpinBox *m_hvPrimaryCurrentSpin;
+    // QDoubleSpinBox *m_hvSecondaryCurrentSpin;
     QSpinBox *m_hvBranchCountSpin;
     QComboBox *m_hvConnectionCombo;
     ChannelComboBox *m_hvZeroSeqCurrentCombo;
@@ -80,8 +80,8 @@ private:
     // 中压侧
     QGroupBox *m_mvGroup;  // 中压侧分组容器（与线路配置风格一致）
     QDoubleSpinBox *m_mvPrimaryVoltageSpin;
-    QDoubleSpinBox *m_mvPrimaryCurrentSpin;
-    QDoubleSpinBox *m_mvSecondaryCurrentSpin;
+    // QDoubleSpinBox *m_mvPrimaryCurrentSpin;
+    // QDoubleSpinBox *m_mvSecondaryCurrentSpin;
     QSpinBox *m_mvBranchCountSpin;
     QComboBox *m_mvConnectionCombo;
     ChannelComboBox *m_mvZeroSeqCurrentCombo;
@@ -109,8 +109,8 @@ private:
 
     // 低压侧
     QDoubleSpinBox *m_lvPrimaryVoltageSpin;
-    QDoubleSpinBox *m_lvPrimaryCurrentSpin;
-    QDoubleSpinBox *m_lvSecondaryCurrentSpin;
+    // QDoubleSpinBox *m_lvPrimaryCurrentSpin;
+    // QDoubleSpinBox *m_lvSecondaryCurrentSpin;
     QSpinBox *m_lvBranchCountSpin;
     QComboBox *m_lvConnectionCombo;
     ChannelComboBox *m_lvZeroSeqCurrentCombo;
