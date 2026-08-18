@@ -22,11 +22,7 @@ void MyDockWidget::closeEvent(QCloseEvent *event)
 {
      emit closeSignal();
 }
-//bool MyDockWidget::event(QEvent *event)
-//{
-////    qDebug()<<"this";
-//    return true;
-//}
+
 FileWindow::FileWindow(ComtradeInfo *pComtradeInfo,QWidget *parent) : QMainWindow(parent)
 {
     m_DockIndex = DockNone;
