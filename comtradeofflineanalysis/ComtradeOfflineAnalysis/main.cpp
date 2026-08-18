@@ -31,9 +31,9 @@ void SaveLastOpenPath()
 int main(int argc, char *argv[])
 {
     // 设置Qt输入法模块和插件路径，支持中文输入
-    qputenv("QT_IM_MODULE", QByteArray("fcitx"));
-    qputenv("QT_QPA_PLATFORM_PLUGIN_PATH",
-            QFileInfo(argv[0]).absoluteDir().absoluteFilePath("platforminputcontexts").toLocal8Bit());
+    // qputenv("QT_IM_MODULE", QByteArray("fcitx"));
+    // qputenv("QT_QPA_PLATFORM_PLUGIN_PATH",
+    //         QFileInfo(argv[0]).absoluteDir().absoluteFilePath("platforminputcontexts").toLocal8Bit());
 
     QApplication a(argc, argv);
     // 设置全局图标
