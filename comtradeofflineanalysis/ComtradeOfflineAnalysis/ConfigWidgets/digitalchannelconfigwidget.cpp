@@ -18,7 +18,7 @@ QWidget *ComboBoxDelegate::createEditor(QWidget *parent,
     QComboBox *comboBox = new QComboBox(parent);
     comboBox->addItem("0变1触发", 1);
     comboBox->addItem("1变0触发", 2);
-    comboBox->addItem("变化触发", 3);
+    // comboBox->addItem("变化触发", 3);
     comboBox->setEditable(false);
 
     return comboBox;
@@ -35,7 +35,7 @@ void ComboBoxDelegate::setEditorData(QWidget *editor,
     int idx = -1;
     if (value == "0变1触发") idx = 0;
     else if (value == "1变0触发") idx = 1;
-    else if (value == "变化触发") idx = 2;
+    // else if (value == "变化触发") idx = 2;
 
     if (idx >= 0) {
         comboBox->setCurrentIndex(idx);
@@ -65,7 +65,8 @@ void ComboBoxDelegate::updateEditorGeometry(QWidget *editor,
 DigitalChannelConfigWidget::DigitalChannelConfigWidget(QWidget *parent)
     : QWidget(parent)
 {
-    m_triggerOptions << "0变1触发" << "1变0触发" << "变化触发";
+    m_triggerOptions << "0变1触发" << "1变0触发" ;
+    // << "变化触发";
     setupUI();
     QTimer::singleShot(100, this, [this]() {
         loadChannelsFromModuleConfig();
@@ -270,7 +271,7 @@ void DigitalChannelConfigWidget::onResetClicked()
     if (result == QMessageBox::Yes) {
         for (int row = 0; row < m_model->rowCount(); ++row) {
             m_model->item(row, 3)->setCheckState(Qt::Checked);
-            m_model->item(row, 4)->setText("变化触发");
+            m_model->item(row, 4)->setText("0变1触发");
         }
         QMessageBox::information(this, "提示", "已重置所有值为默认值！");
     }
@@ -292,7 +293,7 @@ void DigitalChannelConfigWidget::onCellChanged(QStandardItem *item)
                 switch (config.triggerMode) {
                     case 1: triggerText = "0变1触发"; break;
                     case 2: triggerText = "1变0触发"; break;
-                    default: triggerText = "变化触发"; break;
+                    default:  break;
                 }
                 item->setText(triggerText);
             }
