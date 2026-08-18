@@ -88,7 +88,7 @@ ImpedanceDlg::ImpedanceDlg(ComtradeInfo *pInfo, bool ps, QWidget *parent)
 
     for (int i = 0; i < 3; i++) {
         QCheckBox *pBox = new QCheckBox;
-        connect(pBox,SIGNAL(stateChanged(int)), this,SLOT(slotRowCheck(int)));
+        // connect(pBox,SIGNAL(stateChanged(int)), this,SLOT(slotRowCheck(int)));
         pBox->setChecked(true);
         pBox->setObjectName(QString("%1").arg(i));
         m_pTable1->insertRow(i);

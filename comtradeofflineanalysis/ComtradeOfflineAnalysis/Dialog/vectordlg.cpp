@@ -95,7 +95,7 @@ VectorDlg::VectorDlg(ComtradeInfo *pInfo,bool ps,QWidget *parent)
 
     m_pTableL = new QTableWidget;
     m_pTableL->setColumnCount(5);
-    connect(m_pTableL,SIGNAL(cellChanged(int, int)),this,SLOT(slotCheckBox_L(int,int)));
+    // connect(m_pTableL,SIGNAL(cellChanged(int, int)),this,SLOT(slotCheckBox_L(int,int)));
 
     QVBoxLayout *pLMain = new QVBoxLayout;
     pLMain->addLayout(pL2);
@@ -132,7 +132,7 @@ VectorDlg::VectorDlg(ComtradeInfo *pInfo,bool ps,QWidget *parent)
 
     m_pTableR = new QTableWidget;
     m_pTableR->setColumnCount(5);
-    connect(m_pTableR,SIGNAL(cellChanged(int, int)),this,SLOT(slotCheckBox_R(int,int)));
+    // connect(m_pTableR,SIGNAL(cellChanged(int, int)),this,SLOT(slotCheckBox_R(int,int)));
     QVBoxLayout *pRMain = new QVBoxLayout;
     pRMain->addLayout(pR2);
     pRMain->addWidget(m_pTableR);
