@@ -238,7 +238,8 @@ void MainWindow::setupUI() {
     // 创建实时监视页面
     m_realTimeMonitor = new RealTimeMonitor(this);
     m_realTimeMonitor->start();
-    m_tabWidget->addTab(m_realTimeMonitor, QIcon(":/FaultRecorderSystem/res/FaultRecorderSystemIcons/Real-timeMonitoring.ico"), u8"实时监视");
+    m_tabWidget->addTab(m_realTimeMonitor,
+                        QIcon(":/FaultRecorderSystem/res/FaultRecorderSystemIcons/Real-timeMonitoring.ico"), u8"实时监视");
 
 
     connect(m_realTimeMonitor, &RealTimeMonitor::openRecordingFileRequested, this, [this](const QString &cfgPath) {
@@ -248,7 +249,9 @@ void MainWindow::setupUI() {
 
     // 参数配置页面
     m_configWindow = new ConfigMainWindow(centralWidget);
-    m_tabWidget->addTab(m_configWindow, QIcon(":/FaultRecorderSystem/res/FaultRecorderSystemIcons/ParameterConfiguration.ico"), u8"参数配置");
+    m_tabWidget->addTab(m_configWindow,
+                        QIcon(":/FaultRecorderSystem/res/FaultRecorderSystemIcons/ParameterConfiguration.ico"),
+                        u8"参数配置");
 
     // 波形显示页面（TabbedView）
     QWidget *waveTab = new QWidget();
@@ -266,7 +269,8 @@ void MainWindow::setupUI() {
     m_waveMdiArea->setBackground(Qt::NoBrush);
     m_waveMdiArea->setStyleSheet("QMdiArea{border-image: url(./image/bkgnd.png);}");
     waveLayout->addWidget(m_waveMdiArea);
-    m_tabWidget->addTab(waveTab, QIcon(":/FaultRecorderSystem/res/FaultRecorderSystemIcons/WaveformDisplay.ico"), u8"波形显示");
+    m_tabWidget->addTab(waveTab, QIcon(":/FaultRecorderSystem/res/FaultRecorderSystemIcons/WaveformDisplay.ico"),
+                        u8"波形显示");
 
     // 默认显示实时监视页面（Tab 0）
     m_tabWidget->setCurrentIndex(0);
@@ -809,16 +813,24 @@ struct errunit ReadFileThread::ReadDatANSI(ComtradeData *pComtradeData, const QS
             return errunit();
         }
         for (int i = 0; i < pComtradeData->m_nChnA; i++) {
-            int val = atoi(strData.at(i + 2).toStdString().c_str());
+
+            double val = strData.at(i + 2).toDouble();
+
             pComtradeData->ChannelA[i].m_pFData[section] =
                     val * pComtradeData->ChannelA[i].m_fA + pComtradeData->ChannelA[i].m_fB;
-            if (pComtradeData->ChannelA[i].m_max < fabs(pComtradeData->ChannelA[i].m_pFData[section]))
+            if (pComtradeData->ChannelA[i].m_max < fabs(pComtradeData->ChannelA[i].m_pFData[section])) {
                 pComtradeData->ChannelA[i].m_max = fabs(pComtradeData->ChannelA[i].m_pFData[section]);
-            if (pComtradeData->ChannelA[i].m_valMax < pComtradeData->ChannelA[i].m_pFData[section])
+            }
+
+            if (pComtradeData->ChannelA[i].m_valMax < pComtradeData->ChannelA[i].m_pFData[section]) {
                 pComtradeData->ChannelA[i].m_valMax = pComtradeData->ChannelA[i].m_pFData[section];
-            if (pComtradeData->ChannelA[i].m_valMin > pComtradeData->ChannelA[i].m_pFData[section])
+            }
+            if (pComtradeData->ChannelA[i].m_valMin > pComtradeData->ChannelA[i].m_pFData[section]) {
                 pComtradeData->ChannelA[i].m_valMin = pComtradeData->ChannelA[i].m_pFData[section];
+            }
         }
+
+
         int sec1 = section / 16;
         int sec2 = section % 16;
         for (int i = 0; i < pComtradeData->m_nChnD; i++) {
@@ -1021,4 +1033,29 @@ void ReadFileThread::run() {
 void ReadFileThread::slotStopRead() {
     m_State = -1;
     exit();
+}
+
+// 将特定通道的数据导出到外部文件
+void ReadFileThread::ExportChannelDataToFile(ComtradeData *pComtradeData, int channelIndex, const QString &outputPath) {
+    if (pComtradeData == nullptr || channelIndex >= pComtradeData->m_nChnA) {
+        return;
+    }
+
+    QFile file(outputPath);
+    // 以写入模式和纯文本模式打开
+    if (file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        QTextStream out(&file);
+
+        out << "Section,Value,AbsValue\n"; // 写入表头
+
+        for (int sec = 0; sec < pComtradeData->m_nTotalSection; sec++) {
+            double val = pComtradeData->ChannelA[channelIndex].m_pFData[sec];
+            out << sec << "," << val << "," << fabs(val) << "\n";
+        }
+
+        file.close();
+        qDebug() << "数据已成功导出到：" << outputPath;
+    } else {
+        qDebug() << "无法打开文件进行写入：" << outputPath;
+    }
 }

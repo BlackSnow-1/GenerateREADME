@@ -55,6 +55,8 @@ private:
     struct errunit ReadDatBinary(ComtradeData *pComtradeData,const QString &path);
     struct errunit ReadDat(ComtradeData *pComtradeData,const QString &datapath);
     struct errunit ReadComtradeFile(ComtradeData *pComtradeData,QString cfgpath,QString datapath);
+    void ExportChannelDataToFile(ComtradeData *pComtradeData, int channelIndex, const QString &outputPath);
+
 public slots:
     void slotStopRead();
 signals:
