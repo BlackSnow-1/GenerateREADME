@@ -196,6 +196,8 @@ void VoltageAnalogConfigWidget::loadConfigs()
         // 突变量
         QStandardItem *suddenChangeValueItem = new QStandardItem(QString::number(config.suddenChangeValue, 'f', 3));
         suddenChangeValueItem->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        suddenChangeValueItem->setEditable(false);
+        suddenChangeValueItem->setEnabled(false); // <--- 新增：禁用复选框，使其变灰且不可点击
         m_model->setItem(row, 8, suddenChangeValueItem);
 
         // 突变量投入
@@ -204,6 +206,8 @@ void VoltageAnalogConfigWidget::loadConfigs()
         suddenChangeEnabledItem->setCheckState(config.suddenChangeEnabled ? Qt::Checked : Qt::Unchecked);
         suddenChangeEnabledItem->setTextAlignment(Qt::AlignCenter);
         suddenChangeEnabledItem->setEditable(false);
+        suddenChangeEnabledItem->setEditable(false);
+        suddenChangeEnabledItem->setEnabled(false); // <--- 新增：禁用复选框，使其变灰且不可点击
         m_model->setItem(row, 9, suddenChangeEnabledItem);
 
         // 2次谐波

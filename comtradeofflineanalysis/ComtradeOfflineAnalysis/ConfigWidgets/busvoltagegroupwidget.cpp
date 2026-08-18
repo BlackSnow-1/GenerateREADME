@@ -70,11 +70,11 @@ void BusVoltageGroupWidget::refreshData()
     m_tableWidget->setColumnCount(columnCount);
     QStringList headers;
     headers << "母线名称";
-    headers << "正序高越限(%)" << "投入";
-    headers << "正序低越限(%)" << "投入";
-    headers << "负序越限(%)" << "投入";
-    headers << "零序高越限(%)" << "投入";
-    headers << "零序低越限(%)" << "投入";
+    headers << "正序高越限(V)" << "投入";
+    headers << "正序低越限(V)" << "投入";
+    headers << "负序越限(V)" << "投入";
+    headers << "零序高越限(V)" << "投入";
+    headers << "零序低越限(V)" << "投入";
     headers << "零序突变(%)" << "投入";
     headers << "频率高越限(Hz)" << "投入";
     headers << "频率低越限(Hz)" << "投入";
@@ -160,6 +160,12 @@ void BusVoltageGroupWidget::refreshData()
         addCheckBox(i, 10, config["zero_low_enabled"].toBool(), zeroLowSpin);
         // 零序突变
         QDoubleSpinBox *zeroSuddenSpin = addDoubleSpinBox(i, 11, config["zero_sudden_change"].toDouble(), config["zero_sudden_enabled"].toBool());
+        QCheckBox *zeroSuddenChk = addCheckBox(i, 12, config["zero_sudden_enabled"].toBool(), zeroSuddenSpin);
+
+        // 强制禁用这两个控件，让它们变灰且不可点击
+        zeroSuddenChk->setEnabled(false);
+        zeroSuddenSpin->setEnabled(false); // 确保强制禁用（覆盖 addCheckBox 内部的联动逻辑）
+
         addCheckBox(i, 12, config["zero_sudden_enabled"].toBool(), zeroSuddenSpin);
         // 频率高
         QDoubleSpinBox *freqHighSpin = addDoubleSpinBox(i, 13, config["freq_high_limit"].toDouble(), config["freq_high_enabled"].toBool());
