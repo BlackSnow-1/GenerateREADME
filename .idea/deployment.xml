@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="PublishConfigData" remoteFilesAllowedToDisappearOnAutoupload="false">
+    <serverData>
+      <paths name="130 (873217b2-25a2-4828-8203-914bd323dcaf)">
+        <serverdata>
+          <mappings>
+            <mapping local="$PROJECT_DIR$" web="/" />
+          </mappings>
+        </serverdata>
+      </paths>
+      <paths name="172.17.64.132 (04e64009-65e1-41dd-95c3-5462198055a1)">
+        <serverdata>
+          <mappings>
+            <mapping local="$PROJECT_DIR$" web="/" />
+          </mappings>
+        </serverdata>
+      </paths>
+      <paths name="172.17.64.132 (c7420c38-867f-43f0-a38c-e5198a9836d7)">
+        <serverdata>
+          <mappings>
+            <mapping local="$PROJECT_DIR$" web="/" />
+          </mappings>
+        </serverdata>
+      </paths>
+      <paths name="172.17.64.77 (101c10ed-2684-470d-9ab0-8d3704c11642)">
+        <serverdata>
+          <mappings>
+            <mapping local="$PROJECT_DIR$" web="/" />
+          </mappings>
+        </serverdata>
+      </paths>
+      <paths name="172.17.65.78 (ad3c91b4-636c-4f22-9751-678f314dcea4)">
+        <serverdata>
+          <mappings>
+            <mapping local="$PROJECT_DIR$" web="/" />
+          </mappings>
+        </serverdata>
+      </paths>
+      <paths name="172.17.69.101 (be62d6ab-aaa2-4a01-9c18-ed42eb2f9cea)">
+        <serverdata>
+          <mappings>
+            <mapping local="$PROJECT_DIR$" web="/" />
+          </mappings>
+        </serverdata>
+      </paths>
+      <paths name="172.17.69.102 (43e98ae5-61df-4465-b003-167b44f211fb)">
+        <serverdata>
+          <mappings>
+            <mapping local="$PROJECT_DIR$" web="/" />
+          </mappings>
+        </serverdata>
+      </paths>
+      <paths name="172.17.69.130 (06f9fa21-4960-4592-be17-6185c6df8950)">
+        <serverdata>
+          <mappings>
+            <mapping local="$PROJECT_DIR$" web="/" />
+          </mappings>
+        </serverdata>
+      </paths>
+      <paths name="172.17.69.130 (a78c7c4f-b05a-4397-84bd-6c0e9255d3d4)">
+        <serverdata>
+          <mappings>
+            <mapping local="$PROJECT_DIR$" web="/" />
+          </mappings>
+        </serverdata>
+      </paths>
+      <paths name="172.17.69.180 (f086caab-73c1-4422-b0aa-c28beca2700f)">
+        <serverdata>
+          <mappings>
+            <mapping local="$PROJECT_DIR$" web="/" />
+          </mappings>
+        </serverdata>
+      </paths>
+      <paths name="172.17.76.132 (5deb4a2f-18ea-4364-ae5c-a8149a8554b2)">
+        <serverdata>
+          <mappings>
+            <mapping local="$PROJECT_DIR$" web="/" />
+          </mappings>
+        </serverdata>
+      </paths>
+      <paths name="172.17.76.155 (74fe8392-a211-4127-8d91-850d4e5b46e5)">
+        <serverdata>
+          <mappings>
+            <mapping deploy="/tmp/comtradeofflineanalysis" local="$PROJECT_DIR$" />
+          </mappings>
+          <excludedPaths>
+            <excludedPath local="true" path="$PROJECT_DIR$/cmake-build-release-kylin虚拟机" />
+            <excludedPath local="true" path="$PROJECT_DIR$/cmake-build-debug-kylin虚拟机" />
+            <excludedPath local="true" path="$PROJECT_DIR$/cmake-build-release-172.17.76.155" />
+            <excludedPath local="true" path="$PROJECT_DIR$/cmake-build-debug-172.17.76.155" />
+            <excludedPath local="true" path="$PROJECT_DIR$/cmake-build-release-172.17.76.155" />
+            <excludedPath local="true" path="$PROJECT_DIR$/cmake-build-debug-172.17.76.155" />
+          </excludedPaths>
+        </serverdata>
+      </paths>
+      <paths name="172.17.90.120 (5167418c-f4d5-4934-9f78-636ea8740580)">
+        <serverdata>
+          <mappings>
+            <mapping local="$PROJECT_DIR$" web="/" />
+          </mappings>
+        </serverdata>
+      </paths>
+      <paths name="Kylin虚拟机 (86a053e9-72a4-402e-a682-b98b0cc4c26a)">
+        <serverdata>
+          <mappings>
+            <mapping deploy="/tmp/tmp.Paz2hYvm7V/comtradeofflineanalysis" local="$PROJECT_DIR$" />
+          </mappings>
+          <excludedPaths>
+            <excludedPath local="true" path="$PROJECT_DIR$/cmake-build-debug-172.17.76.155" />
+            <excludedPath local="true" path="$PROJECT_DIR$/cmake-build-release-kylin虚拟机" />
+            <excludedPath local="true" path="$PROJECT_DIR$/cmake-build-debug-kylin虚拟机" />
+            <excludedPath local="true" path="$PROJECT_DIR$/cmake-build-release-kylin虚拟机" />
+            <excludedPath local="true" path="$PROJECT_DIR$/cmake-build-debug-kylin虚拟机" />
+          </excludedPaths>
+        </serverdata>
+      </paths>
+      <paths name="Remote Host 112 (55d8f0a5-59e1-45cd-9fc7-bd1137a07641)">
+        <serverdata>
+          <mappings>
+            <mapping local="$PROJECT_DIR$" web="/" />
+          </mappings>
+        </serverdata>
+      </paths>
+      <paths name="Remote Host 125 (e4199512-585d-4481-8435-48e5972c8cc9)">
+        <serverdata>
+          <mappings>
+            <mapping local="$PROJECT_DIR$" web="/" />
+          </mappings>
+        </serverdata>
+      </paths>
+      <paths name="Remote Host 135 (5cf4881c-6d66-46ac-9132-974ba148bee3)">
+        <serverdata>
+          <mappings>
+            <mapping local="$PROJECT_DIR$" web="/" />
+          </mappings>
+        </serverdata>
+      </paths>
+      <paths name="Remote Host 178 (62702b1d-8fd9-4dd6-a43c-f2b1bce177f2)">
+        <serverdata>
+          <mappings>
+            <mapping local="$PROJECT_DIR$" web="/" />
+          </mappings>
+        </serverdata>
+      </paths>
+      <paths name="Remote Host 90.111 (bd271771-d32e-417b-9343-f786a82471f8)">
+        <serverdata>
+          <mappings>
+            <mapping local="$PROJECT_DIR$" web="/" />
+          </mappings>
+        </serverdata>
+      </paths>
+      <paths name="Remote-12k">
+        <serverdata>
+          <mappings>
+            <mapping local="$PROJECT_DIR$" web="/" />
+          </mappings>
+        </serverdata>
+      </paths>
+      <paths name="远程主机 (2daf6f39-4309-4a1b-99b1-f55da1657b76)">
+        <serverdata>
+          <mappings>
+            <mapping local="$PROJECT_DIR$" web="/" />
+          </mappings>
+        </serverdata>
+      </paths>
+    </serverData>
+  </component>
+</project>
